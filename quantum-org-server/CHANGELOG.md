@@ -2,7 +2,7 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
-## [2.0.0] — Unreleased
+## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.
 
@@ -10,6 +10,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - **Docker: save your Server ID and Auth Token first.** Earlier versions kept the generated values inside the container, so replacing it disconnects every member. Follow the steps under [Updating](README.md#option-a--docker-recommended-for-vps--linux)
 - **Officers need the new Admin Token** to approve members or change settings. After the first start, find `ADMIN_TOKEN` in the data folder's `.env` and sign in to the dashboard with it. Members don't need to change anything
 - **Discord bot:** it is now part of this server. If you ran the separate `quantum-discord-bot`, stop it, then paste its token into the dashboard's **Settings**. See [Discord bot](DISCORD.md)
+- **The Discord bot hasn't been tried on a real Discord server yet**, only against a stand-in. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
 
 ### Added
 - Before this update changes the database, the server saves a copy next to it as `backup-before-update-2.db`. Deleting a member's data also deletes that copy

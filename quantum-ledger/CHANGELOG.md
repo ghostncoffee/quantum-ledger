@@ -2,7 +2,7 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
-## [2.0.0] — Unreleased
+## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.
 
