@@ -144,10 +144,26 @@ export const contractsApi = {
   removeCrew: (contractId: number, rowId: number) => del(`/contracts/${contractId}/crew/${rowId}`),
 };
 
+export interface LogImportCounts {
+  missions: number;
+  blueprints: number;
+  /** The game version that wrote the log: LIVE, PTU and so on. Null when it doesn't say. */
+  environment: string | null;
+  skipped: { missions: number; blueprints: number };
+  beforeWipe: number;
+}
+
+export interface LogStatus {
+  path: string | null;
+  environment: string | null;
+  skipped: { missions: number; blueprints: number };
+}
+
 // Missions read from the game log
 export const missionsApi = {
   list: (params?: Record<string, unknown>) => get('/missions', params),
-  importLog: (gameId: number, lines: string[]): Promise<{ missions: number; blueprints: number }> =>
+  logStatus: (): Promise<LogStatus> => get('/missions/log-status'),
+  importLog: (gameId: number, lines: string[]): Promise<LogImportCounts> =>
     post('/missions/import-log', { gameId, lines }),
   remove: (id: number) => del(`/missions/${id}`),
 };

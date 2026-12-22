@@ -20,6 +20,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
   - You're asked about money that moves during an active run, so you can log it
   - Accounting → Add Entry can start from a recent in-game balance change
 - Missions from Star Citizen's Game.log are saved and listed on the Contracts page, live and from older logs
+- Only LIVE is tracked. Blueprints, missions, balance and location from PTU, EPTU and other test versions are left out, even if you renamed your LIVE folder. The app shows when it is skipping a test version
 - A **New Run** button in the sidebar, on every page. **All Runs** opens the runs list again
 - Runs can be renamed from their page
 - An **About** page below Settings, with the version, licence, credits and links
@@ -47,6 +48,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
 - A delivered haul is uploaded to the org server only once, and inert material is no longer included in mining uploads
 - Blueprints not tied to a mission are no longer added again on every app start
+- The game log is found again after you rename or move the game folder, without restarting the app
 - Blueprints are no longer missed after the game restarts and starts a new log
 - A log line that is still being written is no longer read before it is complete
 

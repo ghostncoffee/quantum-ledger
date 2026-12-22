@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { importLogLines } from '../lib/logMonitor';
+import { importLogLines, logStatus } from '../lib/logMonitor';
 
 const router = Router();
 
@@ -16,6 +16,11 @@ router.get('/', async (req, res) => {
     q += ' ORDER BY accepted_at DESC, id DESC';
     res.json(await db.all(q, args));
   } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /missions/log-status — which Game.log is being read, and from which version of the game
+router.get('/log-status', (_req, res) => {
+  res.json(logStatus());
 });
 
 // POST /missions/import-log — save the missions and blueprints in one log file's lines

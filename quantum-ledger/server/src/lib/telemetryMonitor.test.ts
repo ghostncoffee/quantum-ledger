@@ -85,6 +85,7 @@ async function connectionTest(): Promise<void> {
 
   let balance = 1000;
   let mode = 'SC_Default';
+  let testVersion: string | null = null;
   let calls = 0;
   let sequence = 0;
   let open: grpc.ServerWritableStream<Buffer, Buffer> | null = null;
@@ -121,10 +122,10 @@ async function connectionTest(): Promise<void> {
   refused.stop();
 
   const changes: Array<[number, string | null]> = [];
-  const monitor = new TelemetryMonitor('right words', (c, l) => changes.push([c.amount, l]), address);
+  const monitor = new TelemetryMonitor('right words', (c, l) => changes.push([c.amount, l]), address, () => testVersion);
   monitor.start();
   await until(() => monitor.status().balance === 1000, 'first balance');
-  assert.deepEqual(monitor.status(), { state: 'connected', inGame: true, balance: 1000, location: 'New Babbage' });
+  assert.deepEqual(monitor.status(), { state: 'connected', inGame: true, balance: 1000, location: 'New Babbage', testVersion: null });
   assert.equal(monitor.balanceSince(Date.now() + 1000), null);
 
   balance = 880;
@@ -139,6 +140,18 @@ async function connectionTest(): Promise<void> {
   assert.equal(monitor.status().balance, 880);
   mode = 'SC_Default';
   balance = 880;
+
+  // So is a test version of the game, and coming back from it is not a change.
+  await until(() => monitor.status().inGame, 'back in the universe');
+  testVersion = 'PTU';
+  balance = 15_000_000;
+  await until(() => !monitor.status().inGame, 'starting PTU');
+  assert.equal(monitor.status().balance, 880);
+  await new Promise(r => setTimeout(r, 1_000));
+  testVersion = null;
+  balance = 880;
+  await until(() => monitor.status().inGame, 'back on LIVE');
+  assert.equal(changes.length, 1);
 
   // It reconnects after the game closes the stream, without inventing a change.
   await until(() => monitor.status().inGame, 'back in the universe');

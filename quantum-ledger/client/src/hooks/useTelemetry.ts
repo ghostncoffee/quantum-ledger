@@ -6,9 +6,11 @@ export interface TelemetryStatus {
   inGame: boolean;
   balance: number | null;
   location: string | null;
+  /** Set while the game is a test version such as PTU, which isn't tracked. */
+  testVersion: string | null;
 }
 
-const OFF: TelemetryStatus = { state: 'off', inGame: false, balance: null, location: null };
+const OFF: TelemetryStatus = { state: 'off', inGame: false, balance: null, location: null, testVersion: null };
 
 /** Money that moved in the game and hasn't been recorded yet. */
 export interface BalanceChange {

@@ -15,7 +15,7 @@ const STATUS_TEXT = {
 
 export function TelemetrySettings({ settings }: { settings: any }) {
   const qc = useQueryClient();
-  const { state } = useTelemetry();
+  const { state, testVersion } = useTelemetry();
   const [enabled, setEnabled] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const savedEnabled = settings?.telemetryEnabled === 'true';
@@ -32,6 +32,9 @@ export function TelemetrySettings({ settings }: { settings: any }) {
       qc.invalidateQueries({ queryKey: ['telemetry'] });
     },
   });
+  const statusText = state === 'connected' && testVersion
+    ? `Connected to ${testVersion}, a test version. Its balance and location aren't used.`
+    : STATUS_TEXT[state];
   const isProblem = state === 'bad_passphrase' || state === 'error';
 
   return (
@@ -44,7 +47,7 @@ export function TelemetrySettings({ settings }: { settings: any }) {
       changed={enabled !== savedEnabled || passphrase !== ''}
       saved={save.isSuccess}
       error={save.error && ((save.error as any).response?.data?.error ?? 'Failed to save game telemetry settings.')}
-      status={STATUS_TEXT[state] && <span className={isProblem ? 'text-red-400' : 'text-slate-400'}>{STATUS_TEXT[state]}</span>}
+      status={statusText && <span className={isProblem ? 'text-red-400' : 'text-slate-400'}>{statusText}</span>}
     >
       <Field
         label="Passphrase"

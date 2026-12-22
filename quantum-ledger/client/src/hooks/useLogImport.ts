@@ -6,11 +6,15 @@ export interface LogImportResult {
   files: number;
   missions: number;
   blueprints: number;
+  /** What was left out and why, as sentences. */
+  notes: string[];
 }
+
+const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 // The server does the parsing (see logMonitor.ts). This only drops the lines it
 // never reads, because a Game.log can be hundreds of megabytes.
-const RELEVANT_LINE = /CreateMarker|<EndMission>|"Contract Accepted:|"Received Blueprint:/;
+const RELEVANT_LINE = /\[Trace\] Environment:|--envtag=|CreateMarker|<EndMission>|"Contract Accepted:|"Received Blueprint:/;
 
 /** Reads a folder of Star Citizen logs picked by the user and saves the missions and blueprints in them. */
 export function useLogImport(gameId: number | undefined) {
@@ -36,14 +40,26 @@ export function useLogImport(gameId: number | undefined) {
 
     setImporting(true);
     try {
-      const total: LogImportResult = { files: files.length, missions: 0, blueprints: 0 };
+      const total: LogImportResult = { files: files.length, missions: 0, blueprints: 0, notes: [] };
+      const testVersions = new Set<string>();
+      let testLogs = 0, unknownLogs = 0, beforeWipe = 0;
       for (const file of files) {
         const lines = (await file.text()).split(/\r?\n/).filter(l => RELEVANT_LINE.test(l));
         if (lines.length === 0) continue;
         const added = await missionsApi.importLog(gameId, lines);
         total.missions += added.missions;
         total.blueprints += added.blueprints;
+        beforeWipe += added.beforeWipe;
+        if (added.environment && added.environment !== 'LIVE') {
+          testLogs++;
+          testVersions.add(added.environment);
+        } else if (added.skipped.missions + added.skipped.blueprints > 0) {
+          unknownLogs++;
+        }
       }
+      if (testLogs) total.notes.push(`Skipped ${count(testLogs, 'log')} from test versions of the game (${[...testVersions].join(', ')}).`);
+      if (unknownLogs) total.notes.push(`Skipped ${count(unknownLogs, 'log')} with no game version recorded.`);
+      if (beforeWipe) total.notes.push(`Skipped ${count(beforeWipe, 'blueprint')} from before your last wipe.`);
       setResult(total);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

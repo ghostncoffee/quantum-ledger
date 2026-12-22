@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blueprintsApi, gamesApi } from '@/lib/api';
 import { findStarCitizenGame, fmtDatetime } from '@/lib/utils';
 import { useLogImport } from '@/hooks/useLogImport';
+import { TestVersionNotice } from '@/components/TestVersionNotice';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
@@ -71,6 +72,8 @@ export function Blueprints() {
         </div>
       </div>
 
+      <TestVersionNotice />
+
       {importError && <Notice kind="error">Import failed: {importError}</Notice>}
 
       {importResult && (
@@ -85,6 +88,7 @@ export function Blueprints() {
             <StatCard className="bg-[#0f1629]" label="New missions" value={String(importResult.missions)} />
           </div>
           <p className="mt-3 text-sm text-slate-400">Missions are listed on the Contracts page; anything already saved was skipped.</p>
+          {importResult.notes.map(note => <p key={note} className="mt-1 text-sm text-amber-400">{note}</p>)}
         </Card>
       )}
 
