@@ -1,7 +1,8 @@
 import express from 'express';
 import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
-import { testClanConnection, syncBlueprintsBatch, syncHangar } from '../lib/clanSync';
+import { applyTelemetrySettings } from '../lib/telemetryMonitor';
+import { testClanConnection, syncBlueprintsBatch, queueHangarSync } from '../lib/clanSync';
 
 const router = express.Router();
 
@@ -26,15 +27,8 @@ async function pushInitialData(serverUrl: string): Promise<void> {
       }
 
       // Vehicles / hangar
-      const vRows = await db.all(
-        'SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ?',
-        [scGame.id],
-      ) as Array<{ name: string; nickname: string | null; type: string; scu_capacity: number | null }>;
-
-      if (vRows.length > 0) {
-        await syncHangar(vRows);
-        console.log(`[clan-sync] Initial push: ${vRows.length} vehicle(s) sent to ${serverUrl}`);
-      }
+      const vehicle = await db.get('SELECT id FROM vehicles WHERE game_id = ? LIMIT 1', [scGame.id]);
+      if (vehicle) await queueHangarSync(scGame.id);
     }
   } catch (err) {
     console.error('[clan-sync] Initial push failed', err);
@@ -52,6 +46,8 @@ router.get('/', async (_req, res) => {
     // Never return the raw clan-sync auth token — only whether one is set.
     settings.clanAuthTokenSet = settings.clanAuthToken ? 'true' : 'false';
     delete settings.clanAuthToken;
+    settings.telemetryPassphraseSet = settings.telemetryPassphrase ? 'true' : 'false';
+    delete settings.telemetryPassphrase;
 
     res.json(settings);
   } catch (err) {
@@ -82,7 +78,7 @@ router.put('/', async (req, res) => {
 
       if (enabled) {
         if (!handle || !serverUrl || !serverId || !authToken) {
-          return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to enable clan sync' });
+          return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to turn on org sync' });
         }
         const test = await testClanConnection(serverUrl, serverId, authToken);
         if (!test.ok) {
@@ -113,6 +109,27 @@ router.put('/', async (req, res) => {
         clanServerId: serverId,
         clanAuthTokenSet: Boolean(authToken),
       });
+    }
+
+    if ('telemetryEnabled' in body) {
+      const enabled = Boolean(body.telemetryEnabled);
+      // As with the clan token, blank means "keep the saved one".
+      let passphrase = String(body.telemetryPassphrase ?? '').trim();
+      if (!passphrase) {
+        const existing = await db.get('SELECT value FROM settings WHERE key = ?', ['telemetryPassphrase']);
+        passphrase = existing?.value ?? '';
+      }
+      if (enabled && !passphrase) {
+        return res.status(400).json({ error: "Paste the passphrase from the game's options first" });
+      }
+      // The game's own limits. Anything else can't be sent as a gRPC header.
+      if (!/^[\x20-\x7e]{0,128}$/.test(passphrase)) {
+        return res.status(400).json({ error: "That doesn't look like a game passphrase. Copy it from the game again" });
+      }
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['telemetryEnabled', String(enabled)]);
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['telemetryPassphrase', passphrase]);
+      await applyTelemetrySettings();
+      return res.json({ success: true });
     }
 
     const { logPath } = body;

@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn, fmtLabel } from '@/lib/utils';
 
 const colorMap: Record<string, string> = {
   active: 'bg-blue-900/50 text-blue-300 border-blue-700',
@@ -15,6 +15,10 @@ const colorMap: Record<string, string> = {
   trading: 'bg-cyan-900/50 text-cyan-300 border-cyan-700',
   crafting: 'bg-violet-900/50 text-violet-300 border-violet-700',
   contract: 'bg-pink-900/50 text-pink-300 border-pink-700',
+  salvage: 'bg-orange-900/50 text-orange-300 border-orange-700',
+  hauling: 'bg-sky-900/50 text-sky-300 border-sky-700',
+  income: 'bg-emerald-900/50 text-emerald-300 border-emerald-700',
+  expense: 'bg-red-900/50 text-red-300 border-red-700',
   complete: 'bg-emerald-900/50 text-emerald-300 border-emerald-700',
 };
 
@@ -26,8 +30,8 @@ interface BadgeProps {
 export function Badge({ label, className }: BadgeProps) {
   const color = colorMap[label] ?? 'bg-slate-800 text-slate-400 border-slate-600';
   return (
-    <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium', color, className)}>
-      {label}
+    <span className={cn('inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium', color, className)}>
+      {fmtLabel(label)}
     </span>
   );
 }

@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { db } from '../db';
+import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
 const ALLOWED_KEYS = ['clanName'] as const;
-const DEFAULTS: Record<string, string> = { clanName: 'Clan Server' };
 
 router.get('/', async (_req, res) => {
   try {
@@ -15,8 +15,9 @@ router.get('/', async (_req, res) => {
       `SELECT key, value FROM server_settings WHERE key IN (${ALLOWED_KEYS.map(() => '?').join(',')})`,
       [...ALLOWED_KEYS],
     );
-    const map: Record<string, string> = { ...DEFAULTS };
+    const map: Record<string, string> = {};
     for (const r of rows as any[]) map[r.key] = r.value;
+    map.clanName = orgName(map.clanName);
     res.json(map);
   } catch (e: unknown) { routeError(res, e); }
 });

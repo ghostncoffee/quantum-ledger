@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { Button } from '@/components/ui/Button';
+import { NewRunModal } from '@/pages/Runs';
 import {
   LayoutDashboard, Pickaxe, TrendingUp, Wrench, FileText,
   Package, MapPin, Users, Car, BookOpen, ChevronDown, Gamepad2,
-  FlaskConical, Recycle, Zap, List,
+  FlaskConical, Recycle, Zap, List, Plus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { TelemetryIndicator } from './TelemetryIndicator';
 import logoSvg from '@/assets/logo.svg';
 
 function GithubIcon({ size = 14, className = '' }: { size?: number; className?: string }) {
@@ -56,6 +59,7 @@ export function Sidebar() {
     location.pathname === p || location.pathname.startsWith(p + '/'),
   );
   const [runsOpen, setRunsOpen] = useState(isRunActive);
+  const [newRunOpen, setNewRunOpen] = useState(false);
 
   useEffect(() => {
     if (isRunActive) setRunsOpen(true);
@@ -66,12 +70,16 @@ export function Sidebar() {
       <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[#1e2d4f]">
         <img src={logoSvg} alt="Quantum Ledger" className="h-8 w-8 rounded-lg shrink-0" />
         <div className="min-w-0">
-          <span className="font-bold text-slate-100 text-sm leading-tight block">SC Ledger</span>
+          <span className="font-bold text-slate-100 text-sm leading-tight block">Quantum Ledger</span>
           <span className="text-[10px] text-slate-600 leading-tight block">Star Citizen</span>
         </div>
       </div>
 
       <nav className="flex-1 overflow-y-auto py-3 px-2">
+        <Button className="w-full justify-center mb-2" onClick={() => setNewRunOpen(true)}>
+          <Plus size={15} /> New Run
+        </Button>
+
         <NavItem to="/" icon={LayoutDashboard} label="Dashboard" end />
 
         <Divider />
@@ -82,23 +90,32 @@ export function Sidebar() {
 
         <Divider />
 
-        {/* All Runs — collapsible */}
-        <button
-          onClick={() => setRunsOpen(o => !o)}
+        {/* All Runs — opens the list; the chevron folds the group */}
+        <div
           className={cn(
-            'w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors mb-0.5',
+            'flex items-center rounded-lg text-sm font-medium transition-colors mb-0.5',
             isRunActive
               ? 'bg-blue-600/20 text-blue-300 border border-blue-700/40'
               : 'text-slate-400 hover:bg-[#141c35] hover:text-slate-200',
           )}
         >
-          <List size={15} />
-          <span className="flex-1 text-left">All Runs</span>
-          <ChevronDown
-            size={13}
-            className={cn('transition-transform duration-200', runsOpen && 'rotate-180')}
-          />
-        </button>
+          <NavLink to="/runs" className="flex flex-1 items-center gap-2.5 py-2 pl-3">
+            <List size={15} />
+            All Runs
+          </NavLink>
+          <button
+            type="button"
+            aria-label="Show run types"
+            aria-expanded={runsOpen}
+            onClick={() => setRunsOpen(o => !o)}
+            className="self-stretch px-3"
+          >
+            <ChevronDown
+              size={13}
+              className={cn('transition-transform duration-200', runsOpen && 'rotate-180')}
+            />
+          </button>
+        </div>
 
         {runsOpen && (
           <div className="ml-3 pl-2 border-l border-[#1e2d4f]/70 mb-0.5">
@@ -120,6 +137,8 @@ export function Sidebar() {
         <NavItem to="/settings" icon={Gamepad2} label="Settings" />
       </nav>
 
+      <TelemetryIndicator />
+
       <div className="px-4 py-3 border-t border-[#1e2d4f] flex items-center justify-between">
         <p className="text-xs text-slate-600">v{import.meta.env.VITE_APP_VERSION} · local only</p>
         <a
@@ -132,6 +151,8 @@ export function Sidebar() {
           <GithubIcon size={14} />
         </a>
       </div>
+
+      {newRunOpen && <NewRunModal open onClose={() => setNewRunOpen(false)} />}
     </aside>
   );
 }

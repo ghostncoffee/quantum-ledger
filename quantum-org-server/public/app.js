@@ -128,7 +128,7 @@
   async function loadSettings() {
     try {
       const settings = await api('/api/settings');
-      document.getElementById('setting-clan-name').value = settings.clanName ?? '';
+      document.getElementById('setting-org-name').value = settings.clanName ?? '';
       renderDiscord(await api('/api/discord'));
     } catch (e) { handleAuthError(e); }
   }
@@ -197,15 +197,15 @@
       await api('/api/settings', {
         method: 'PATCH',
         body: JSON.stringify({
-          clanName: document.getElementById('setting-clan-name').value.trim(),
+          clanName: document.getElementById('setting-org-name').value.trim(),
         }),
       });
       const saved = document.getElementById('settings-saved');
       saved.hidden = false;
       setTimeout(() => { saved.hidden = true; }, 2500);
-      // Reflect clan name change immediately in the header
-      const name = document.getElementById('setting-clan-name').value.trim();
-      if (name) document.getElementById('clan-title').textContent = name;
+      // Reflect org name change immediately in the header
+      const name = document.getElementById('setting-org-name').value.trim();
+      if (name) document.getElementById('org-title').textContent = name;
     } catch (e) { handleAuthError(e); }
   });
 
@@ -228,9 +228,9 @@
         api('/api/stats/activity/recent?limit=50'),
       ]);
 
-      const clanName = health.clanName || 'Clan Server';
-      document.getElementById('clan-title').textContent = clanName;
-      document.title = clanName + ' — Dashboard';
+      const orgName = health.clanName || 'Quantum Org Server';
+      document.getElementById('org-title').textContent = orgName;
+      document.title = orgName + ' — Dashboard';
 
       document.getElementById('server-info').innerHTML =
         '<span>' + esc(health.serverId) + '</span> · uptime ' +

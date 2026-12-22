@@ -218,6 +218,22 @@ CREATE TABLE IF NOT EXISTS contracts (
   completed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS missions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  guid TEXT NOT NULL,
+  title TEXT,
+  debug_name TEXT,
+  generator TEXT,
+  contract_definition_id TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  accepted_at TEXT NOT NULL,
+  ended_at TEXT,
+  last_event_at TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, guid)
+);
+
 CREATE TABLE IF NOT EXISTS contract_crew (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
@@ -320,6 +336,17 @@ CREATE TABLE IF NOT EXISTS blueprints (
   mission_trigger TEXT,
   discovered_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS balance_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+  amount INTEGER NOT NULL,
+  balance_after INTEGER NOT NULL,
+  location TEXT,
+  occurred_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  ledger_entry_id INTEGER
+);
 `;
 
 export async function initDb() {
@@ -348,6 +375,11 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN scu_capacity REAL NOT NULL DEFAULT 0',
     'ALTER TABLE vehicles ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE vehicles ADD COLUMN nickname TEXT',
+    'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
+    'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
+    'ALTER TABLE mining_bags ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE salvage_hauls ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE refinery_sessions ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }
@@ -411,6 +443,26 @@ export async function initDb() {
       FROM crafting_jobs`);
     await db.run('DROP TABLE crafting_jobs');
     await db.run('ALTER TABLE crafting_jobs_new RENAME TO crafting_jobs');
+  }
+
+  // Migrate balance_changes: make run_id nullable, so changes outside a run can be kept
+  const bcCols = await db.all('PRAGMA table_info(balance_changes)');
+  if (!(bcCols as any[]).some((c: any) => c.name === 'ledger_entry_id')) {
+    await db.run('DROP TABLE IF EXISTS balance_changes_new'); // left over if an earlier try was cut short
+    await db.run(`CREATE TABLE balance_changes_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+      amount INTEGER NOT NULL,
+      balance_after INTEGER NOT NULL,
+      location TEXT,
+      occurred_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      ledger_entry_id INTEGER
+    )`);
+    await db.run(`INSERT INTO balance_changes_new (id, run_id, amount, balance_after, location, occurred_at, status)
+      SELECT id, run_id, amount, balance_after, location, occurred_at, status FROM balance_changes`);
+    await db.run('DROP TABLE balance_changes');
+    await db.run('ALTER TABLE balance_changes_new RENAME TO balance_changes');
   }
 
   // Deduplicate existing blueprints before enforcing the unique index

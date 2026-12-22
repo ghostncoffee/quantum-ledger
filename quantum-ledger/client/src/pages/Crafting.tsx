@@ -4,6 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { craftingApi, gamesApi, blueprintsApi, clanApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { formProblem } from '@/lib/formProblem';
 import { Badge } from '@/components/ui/Badge';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, profitColor, findStarCitizenGame } from '@/lib/utils';
@@ -112,10 +114,10 @@ export function Crafting() {
   const completed  = (jobs as any[]).filter((j: any) => j.status === 'complete');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Crafting Workshop</h1>
+          <h1 className="text-2xl font-bold text-slate-100">Crafting</h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Track manufacturing jobs independently of any run
           </p>
@@ -151,22 +153,24 @@ export function Crafting() {
             onChange={e => setJobForm(f => ({ ...f, estimatedValue: e.target.value }))}
           />
         </div>
-        <Button
+        <SubmitButton
           className="mt-2"
           size="sm"
-          onClick={() => {
-            if (!scGameId || !jobForm.outputItem || !jobForm.outputQuantity) return;
+          disabled={addJob.isPending} problem={formProblem({
+            text: { blueprint: jobForm.outputItem },
+            amount: { 'output quantity': jobForm.outputQuantity },
+            optional: { 'estimated sell value': jobForm.estimatedValue },
+          })} onSubmit={() => {
             addJob.mutate({
               gameId: scGameId,
               outputItem: jobForm.outputItem,
               outputQuantity: Number(jobForm.outputQuantity),
               estimatedValue: jobForm.estimatedValue ? Number(jobForm.estimatedValue) : undefined,
-            });
-            setJobForm(f => ({ ...f, outputItem: '', outputQuantity: '', estimatedValue: '' }));
+            }, { onSuccess: () => setJobForm(f => ({ ...f, outputItem: '', outputQuantity: '', estimatedValue: '' })) });
           }}
         >
           <Plus size={13} /> Create Job
-        </Button>
+        </SubmitButton>
       </Card>
 
       {/* ── In-progress jobs ── */}
@@ -176,7 +180,7 @@ export function Crafting() {
 
       {inProgress.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">In Progress</h2>
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">In Progress</h2>
           {inProgress.map((job: any) => {
             const currency = getCurrency(job);
             const totalInputCost = job.total_input_cost ?? 0;
@@ -288,11 +292,14 @@ export function Crafting() {
                         value={inf.costPerUnit}
                         onChange={ev => setInputForms(f => ({ ...f, [job.id]: { ...f[job.id], costPerUnit: ev.target.value } }))}
                       />
-                      <Button
+                      <SubmitButton
                         size="sm"
                         variant="secondary"
-                        onClick={() => {
-                          if (!inf.material || !inf.quantityRequired) return;
+                        disabled={addInput.isPending} problem={formProblem({
+                          text: { material: inf.material },
+                          amount: { quantity: inf.quantityRequired },
+                          optional: { 'cost per unit': inf.costPerUnit },
+                        })} onSubmit={() => {
                           addInput.mutate({
                             jobId: job.id,
                             d: {
@@ -300,12 +307,11 @@ export function Crafting() {
                               quantityRequired: Number(inf.quantityRequired),
                               costPerUnit: inf.costPerUnit ? Number(inf.costPerUnit) : undefined,
                             },
-                          });
-                          setInputForms(f => ({ ...f, [job.id]: { material: '', quantityRequired: '', costPerUnit: '' } }));
+                          }, { onSuccess: () => setInputForms(f => ({ ...f, [job.id]: { material: '', quantityRequired: '', costPerUnit: '' } })) });
                         }}
                       >
                         <Plus size={12} /> Add Input
-                      </Button>
+                      </SubmitButton>
                     </div>
                   </>
                 )}
@@ -318,7 +324,7 @@ export function Crafting() {
       {/* ── Completed jobs ── */}
       {completed.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">
             Completed ({completed.length})
           </h2>
           <Card className="p-0">

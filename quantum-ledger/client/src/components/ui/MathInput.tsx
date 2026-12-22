@@ -1,26 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-
-/**
- * Safely evaluate a basic arithmetic expression.
- * Supports: + - * / x X × and parentheses.
- * Returns null if the expression is invalid or result is non-finite.
- */
-function evalMath(expr: string): number | null {
-  // Normalise: x/X/× → *, strip commas/spaces
-  const normalized = expr.replace(/[xX×]/g, '*').replace(/,/g, '').trim();
-  if (!normalized) return null;
-  // Whitelist: digits, operators, parentheses, decimal point, whitespace only
-  if (!/^[\d\s+\-*/.()\t]+$/.test(normalized)) return null;
-  try {
-    // eslint-disable-next-line no-new-func
-    const result = new Function(`"use strict"; return (${normalized})`)() as unknown;
-    if (typeof result !== 'number' || !isFinite(result)) return null;
-    // Round to 3 decimal places to avoid floating-point noise
-    return Math.round(result * 1000) / 1000;
-  } catch {
-    return null;
-  }
-}
+import { evalMath } from '@/lib/evalMath';
+import { isNumber } from '@/lib/formProblem';
 
 /**
  * Returns true when the string contains an arithmetic operator
@@ -39,13 +19,21 @@ interface MathInputProps extends InputHTMLProps {
 
 /**
  * Drop-in replacement for `<input type="number">` that evaluates arithmetic
- * expressions (e.g. "6*57000", "100+50", "1000000/4") on blur or Enter/Tab.
+ * expressions (e.g. "6*57000", "100+50", "1000000/4"), and shows the result on blur or Enter/Tab.
  * Shows a live "= N" preview while typing.
+ * Text that isn't a number is marked, stops a <form> from being sent, and reaches the parent as typed.
  */
 export function MathInput({ value, onChange, className, ...rest }: MathInputProps) {
   const [raw, setRaw] = useState(value);
   const [preview, setPreview] = useState<number | null>(null);
   const lastReported = useRef(value);
+  const input = useRef<HTMLInputElement>(null);
+  const [left, setLeft] = useState(false);
+
+  const invalid = raw.trim() !== '' && !isNumber(raw) && evalMath(raw) === null;
+  useEffect(() => {
+    input.current?.setCustomValidity(invalid ? 'Enter a number, or a sum such as 6*57000.' : '');
+  }, [invalid]);
 
   // Sync when the parent resets the field (e.g. form clear after submit)
   useEffect(() => {
@@ -56,32 +44,24 @@ export function MathInput({ value, onChange, className, ...rest }: MathInputProp
     }
   }, [value]);
 
-  /** Evaluate `expr` and flush the result to parent state. */
+  /** What a sum, or a number with thousands separators, comes to. Null for anything else. */
+  const evaluate = (expr: string) => (hasMathOp(expr) || expr.includes(',') ? evalMath(expr) : null);
+
+  /** Replace a finished sum with its result. */
   const commit = (expr: string) => {
-    if (hasMathOp(expr)) {
-      const result = evalMath(expr);
-      if (result !== null) {
-        const str = String(result);
-        setRaw(str);
-        setPreview(null);
-        lastReported.current = str;
-        onChange({ target: { value: str } });
-        return;
-      }
-    }
+    const result = evaluate(expr);
+    if (result !== null) setRaw(String(result));
     setPreview(null);
   };
 
+  // The parent hears the result while the user types, so it is up to date before the field is left.
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
+    const result = evaluate(v);
     setRaw(v);
-    if (hasMathOp(v)) {
-      setPreview(evalMath(v));
-    } else {
-      setPreview(null);
-      lastReported.current = v;
-      onChange({ target: { value: v } });
-    }
+    setPreview(result);
+    lastReported.current = result === null ? v : String(result);
+    onChange({ target: { value: lastReported.current } });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -91,7 +71,7 @@ export function MathInput({ value, onChange, className, ...rest }: MathInputProp
     }
   };
 
-  const handleBlur = () => commit(raw);
+  const handleBlur = () => { setLeft(true); commit(raw); };
 
   const showPreview = preview !== null && hasMathOp(raw);
 
@@ -99,10 +79,14 @@ export function MathInput({ value, onChange, className, ...rest }: MathInputProp
     <div className={`relative ${className ?? ''}`}>
       <input
         {...rest}
+        ref={input}
+        aria-invalid={invalid && left ? true : undefined}
+        title={invalid ? 'Enter a number, or a sum such as 6*57000' : rest.title}
         type="text"
         inputMode="decimal"
         value={raw}
         onChange={handleChange}
+        onFocus={() => setLeft(false)}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         style={showPreview ? { paddingRight: '4.5rem' } : undefined}

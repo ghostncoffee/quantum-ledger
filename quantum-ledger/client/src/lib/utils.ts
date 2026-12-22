@@ -6,12 +6,12 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function fmt(n: number | null | undefined, decimals = 0): string {
-  if (n == null) return '—';
+  if (n == null || Number.isNaN(n)) return '—';
   return n.toLocaleString('en-US', { maximumFractionDigits: decimals });
 }
 
 export function fmtCurrency(n: number | null | undefined, currency = 'UEC'): string {
-  if (n == null) return '—';
+  if (n == null || Number.isNaN(n)) return '—';
   return `${fmt(n)} ${currency}`;
 }
 
@@ -27,6 +27,17 @@ export function fmtDuration(hours: number | null | undefined): string {
 export function fmtDatetime(dt: string | null | undefined): string {
   if (!dt) return '—';
   return new Date(dt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+export function fmtDate(dt: string | null | undefined): string {
+  if (!dt) return '—';
+  return new Date(dt).toLocaleDateString('en-GB');
+}
+
+/** Turns a stored value such as "crew_payout" into "Crew payout". */
+export function fmtLabel(value: string): string {
+  const words = value.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function profitColor(n: number): string {

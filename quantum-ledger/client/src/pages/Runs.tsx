@@ -1,18 +1,20 @@
 ﻿import { MathInput } from '@/components/ui/MathInput';
+import { LocationInput } from '@/components/ui/LocationInput';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { runsApi, gamesApi, vehiclesApi, crewApi } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
+import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
 import { Plus, Play, CheckCircle, Trash2 } from 'lucide-react';
 
-function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: gamesApi.list });
   const { data: vehicles = [] } = useQuery({ queryKey: ['vehicles'], queryFn: () => vehiclesApi.list() });
   const { data: crew = [] } = useQuery({ queryKey: ['crew'], queryFn: () => crewApi.list() });
@@ -27,11 +29,26 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const mut = useMutation({
     mutationFn: (data: unknown) => runsApi.create(data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['runs'] }); qc.invalidateQueries({ queryKey: ['runs-recent'] }); onClose(); },
+    onSuccess: ({ id }: { id: number }) => {
+      for (const key of ['runs', 'runs-recent', 'runs-active', 'runs-report']) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+      onClose();
+      navigate(`/runs/${id}`);
+    },
   });
+
+  const [refused, setRefused] = useState(false);
+  const crewProblem = selectedCrew.every(c => Number(c.crewMemberId))
+    ? null
+    : (crew as any[]).length === 0
+      ? 'You have no crew members yet. Add them on the Crew page first, or remove the empty crew row.'
+      : 'Choose who is in the crew, or remove the empty crew row.';
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    setRefused(crewProblem !== null);
+    if (crewProblem) return;
     mut.mutate({
       gameId: scGameId,
       vehicleId: form.vehicleId ? Number(form.vehicleId) : undefined,
@@ -63,7 +80,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Run Type *</label>
             <select value={form.type} onChange={e => set('type', e.target.value)} required>
-              {RUN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              {RUN_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
             </select>
           </div>
         </div>
@@ -85,7 +102,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Location</label>
-            <input value={form.location} onChange={e => set('location', e.target.value)} placeholder="e.g. Yela Belt" />
+            <LocationInput value={form.location} onChange={v => set('location', v)} placeholder="e.g. Yela Belt" />
           </div>
           <div className="flex items-end gap-2">
             <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer pb-2">
@@ -109,7 +126,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           {selectedCrew.map((c, i) => (
             <div key={i} className="grid grid-cols-5 gap-2 mb-2 items-center">
               <div className="col-span-2">
-                <select value={c.crewMemberId} onChange={e => updateCrew(i, 'crewMemberId', e.target.value)}>
+                <select aria-label="Crew member" aria-invalid={refused && !Number(c.crewMemberId) ? true : undefined} value={c.crewMemberId} onChange={e => updateCrew(i, 'crewMemberId', e.target.value)}>
                   <option value={0}>Select crew</option>
                   {(crew as any[]).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
@@ -125,6 +142,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
               </div>
             </div>
           ))}
+          {refused && crewProblem && <p role="alert" className="text-sm text-red-400">{crewProblem}</p>}
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
@@ -171,7 +189,7 @@ export function Runs() {
       <div className="flex gap-2">
         <select className="w-40" value={filter.type} onChange={e => setFilter(f => ({ ...f, type: e.target.value }))}>
           <option value="">All types</option>
-          {RUN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          {RUN_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
         </select>
         <select className="w-40" value={filter.status} onChange={e => setFilter(f => ({ ...f, status: e.target.value }))}>
           <option value="">All statuses</option>

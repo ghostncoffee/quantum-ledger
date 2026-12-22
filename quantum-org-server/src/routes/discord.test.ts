@@ -109,7 +109,7 @@ async function main(): Promise<void> {
   const state = (await call('GET', '/discord')).body;
   assert.deepEqual(state.channels, channels);
   assert.ok(Date.now() - Date.parse(state.botSeenAt) < 10_000);
-  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Clan Server' });
+  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server' });
 
   console.log('discord posts: ok');
 }

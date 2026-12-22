@@ -144,6 +144,14 @@ export const contractsApi = {
   removeCrew: (contractId: number, rowId: number) => del(`/contracts/${contractId}/crew/${rowId}`),
 };
 
+// Missions read from the game log
+export const missionsApi = {
+  list: (params?: Record<string, unknown>) => get('/missions', params),
+  importLog: (gameId: number, lines: string[]): Promise<{ missions: number; blueprints: number }> =>
+    post('/missions/import-log', { gameId, lines }),
+  remove: (id: number) => del(`/missions/${id}`),
+};
+
 // Expenses
 export const expensesApi = {
   list: (params?: Record<string, unknown>) => get('/expenses', params),
@@ -205,11 +213,19 @@ export const clanApi = {
   blueprints: () => get('/clan/blueprints'),
 };
 
+// Game telemetry
+export const telemetryApi = {
+  status: () => get('/telemetry/status'),
+  changes: () => get('/telemetry/changes'),
+  logExpense: (id: number, d: { category: string; itemName?: string }) => post(`/telemetry/changes/${id}/expense`, d),
+  dismiss: (id: number) => post(`/telemetry/changes/${id}/dismiss`),
+  dismissAll: () => post('/telemetry/changes/dismiss-all'),
+};
+
 // Blueprints
 export const blueprintsApi = {
   list: (params?: Record<string, unknown>) => get('/blueprints', params),
   summary: (params?: Record<string, unknown>) => get('/blueprints/summary', params),
-  import: (gameId: number, blueprints: unknown[]) => post('/blueprints', { gameId, blueprints }),
   remove: (id: number) => del(`/blueprints/${id}`),
   defaults: () => get('/blueprints/defaults'),
   matrix: () => get('/blueprints/matrix'),
