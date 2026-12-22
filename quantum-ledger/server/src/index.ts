@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { initDb, db } from './db';
 import { startLogMonitor, stopLogMonitor } from './lib/logMonitor';
+import { applyTelemetrySettings, stopTelemetry } from './lib/telemetryMonitor';
 
 import gamesRouter from './routes/games';
 import crewRouter from './routes/crew';
@@ -23,6 +24,7 @@ import salvageRouter from './routes/salvage';
 import blueprintsRouter from './routes/blueprints';
 import settingsRouter from './routes/settings';
 import clanRouter from './routes/clan';
+import telemetryRouter from './routes/telemetry';
 
 export async function startServer(port?: number, clientDist?: string): Promise<void> {
   const app = express();
@@ -70,6 +72,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   app.use('/api/blueprints', blueprintsRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/clan', clanRouter);
+  app.use('/api/telemetry', telemetryRouter);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
@@ -103,6 +106,12 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
     console.error('[server] Failed to start log monitor:', err);
   }
 
+  try {
+    await applyTelemetrySettings();
+  } catch (err) {
+    console.error('[server] Failed to start game telemetry:', err);
+  }
+
   return new Promise((resolve, reject) => {
     const server = app.listen(listenPort, '127.0.0.1', () => {
       console.log(`Quantum Ledger API running on http://127.0.0.1:${listenPort}`);
@@ -111,6 +120,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
     server.on('error', reject);
     server.on('close', () => {
       stopLogMonitor();
+      stopTelemetry();
     });
   });
 }

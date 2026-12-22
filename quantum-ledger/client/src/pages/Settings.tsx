@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { TelemetrySettings } from '@/components/TelemetrySettings';
 import { settingsApi } from '@/lib/api';
 
 export function Settings() {
@@ -113,6 +114,8 @@ export function Settings() {
           </p>
         </div>
       </Card>
+
+      <TelemetrySettings settings={settings} />
 
       <Card>
         <CardHeader><CardTitle>Clan sync</CardTitle></CardHeader>

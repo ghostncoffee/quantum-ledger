@@ -5,6 +5,7 @@ import { salvageApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { LocationInput } from '@/components/ui/LocationInput';
 import { ChevronRight, CheckCircle, RotateCcw, Trash2, ExternalLink } from 'lucide-react';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -83,11 +84,11 @@ export function Salvaging() {
         {/* Check-in form */}
         {isCommitting && (
           <div className="mt-2 flex gap-2 items-center ml-2">
-            <input
+            <LocationInput
               className="flex-1"
               placeholder="Station / location"
               value={commitLoc[h.id] || ''}
-              onChange={e => setCommitLoc(f => ({ ...f, [h.id]: e.target.value }))}
+              onChange={v => setCommitLoc(f => ({ ...f, [h.id]: v }))}
             />
             <Button size="sm" onClick={() => {
               commitHaul.mutate({ id: h.id, loc: commitLoc[h.id] || '' });

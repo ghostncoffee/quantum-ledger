@@ -2,6 +2,14 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Added
+- Game telemetry (optional, off by default): read your balance and location from the running game
+- Location fields on runs, check-ins, purchases and sales start with your current in-game location
+- Runs record your balance at the start and end, and show how much of the change isn't logged
+- Prompts to log money spent in the game during an active run
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

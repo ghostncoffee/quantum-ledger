@@ -6,6 +6,7 @@ import {
   FlaskConical, Recycle, Zap, List,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { TelemetryIndicator } from './TelemetryIndicator';
 import logoSvg from '@/assets/logo.svg';
 
 function GithubIcon({ size = 14, className = '' }: { size?: number; className?: string }) {
@@ -119,6 +120,8 @@ export function Sidebar() {
 
         <NavItem to="/settings" icon={Gamepad2} label="Settings" />
       </nav>
+
+      <TelemetryIndicator />
 
       <div className="px-4 py-3 border-t border-[#1e2d4f] flex items-center justify-between">
         <p className="text-xs text-slate-600">v{import.meta.env.VITE_APP_VERSION} · local only</p>

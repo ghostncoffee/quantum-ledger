@@ -1,4 +1,5 @@
 ﻿import { MathInput } from '@/components/ui/MathInput';
+import { LocationInput } from '@/components/ui/LocationInput';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -85,7 +86,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Location</label>
-            <input value={form.location} onChange={e => set('location', e.target.value)} placeholder="e.g. Yela Belt" />
+            <LocationInput value={form.location} onChange={v => set('location', v)} placeholder="e.g. Yela Belt" />
           </div>
           <div className="flex items-end gap-2">
             <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer pb-2">
