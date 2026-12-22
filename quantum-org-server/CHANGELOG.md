@@ -37,8 +37,11 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The dashboard says "Org" instead of "Clan"
 - The server and desktop app now share one version number
 - The server stops right away when Docker or Ctrl+C asks it to
+- Large orgs load faster: the member list, the SCU leaderboards and `/me` no longer slow down the server, and uploads are saved in one go
+- A dashboard in a background tab no longer keeps loading everything. It catches up when you return to it
 
 ### Removed
+- The background job that calculated org stats every 15 minutes, because nothing used its results
 - `DISCORD_WEBHOOK_URL`, which never did anything. Discord posts replace it
 - The separate `quantum-discord-bot` project and Docker image, which only had test versions
 

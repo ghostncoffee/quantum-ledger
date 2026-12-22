@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 import { db, deleteBackup } from '../db';
-import { aggregate } from '../jobs/aggregateStats';
 import { logger } from './logger';
 
 // A deleted member's app may still be syncing, and would bring everything back. So their
@@ -48,11 +47,9 @@ export async function deleteMember(id: string): Promise<boolean> {
     ...['uploaded_sessions', 'activity_log', 'session_totals', 'member_ships', 'member_blueprints', 'member_tokens']
       .map(table => ({ sql: `DELETE FROM ${table} WHERE member_id = ?`, args: [id] })),
     { sql: 'DELETE FROM members WHERE id = ?', args: [id] },
-    { sql: 'DELETE FROM clan_stats', args: [] }, // names the most active members
   ]);
 
   // SQLite leaves deleted rows readable in the file until it is rewritten.
   await db.run('VACUUM').catch(err => logger.warn("Deleted a member's data, but could not clean up the database file", err));
-  await aggregate();
   return true;
 }

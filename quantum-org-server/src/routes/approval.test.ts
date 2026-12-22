@@ -15,7 +15,6 @@ async function main(): Promise<void> {
   process.env.ADMIN_TOKEN = 'test-admin';
 
   const { db, initDb } = await import('../db');
-  const { aggregate } = await import('../jobs/aggregateStats');
   await initDb();
 
   const app = express().use(express.json());
@@ -92,7 +91,7 @@ async function main(): Promise<void> {
   await upload('ben', 'hauling', { agreed_payout: 1_000 }, hoursAgo(24.1));
   assert.deepEqual(await board('hauling', 'today'), { unit: 'UEC', ana: 55_000, ben: 0 });
 
-  // Pending and rejected members stay out of activity, counts and cached stats.
+  // Pending and rejected members stay out of activity and counts.
   const assertEveHidden = async () => {
     const activity = await get('/stats/activity/recent');
     assert.deepEqual([...new Set(activity.map((a: any) => a.username))].sort(), ['ana', 'ben']);
@@ -102,11 +101,6 @@ async function main(): Promise<void> {
     assert.equal(stats.sessionCount, 9);
     assert.equal((await get('/health')).memberCount, 2);
     assert.equal((await fetch(`${base}/stats/member/eve`)).status, 404);
-    await aggregate();
-    const cached = JSON.parse((await db.get("SELECT value FROM clan_stats WHERE time_period = 'week'")).value);
-    assert.equal(cached.memberCount, 2);
-    assert.equal(cached.sessionCount, 9);
-    assert.deepEqual(cached.topByActivity.map((m: any) => m.username).sort(), ['ana', 'ben']);
   };
   await assertEveHidden();
   await setStatus('eve', 'rejected');

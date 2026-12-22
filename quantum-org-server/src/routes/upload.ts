@@ -175,30 +175,27 @@ router.post('/blueprints', async (req, res) => {
     const { username } = member;
 
     const wipe = await getGameWipe();
-    let inserted = 0;
-    const justUnlocked: string[] = [];
-    for (const bp of blueprints) {
-      if (isWiped(bp.discovered_at, wipe)) continue;
-      const result = await db.run(
-        `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT (member_id, product_name) DO NOTHING`,
-        [member.id, bp.product_name, bp.mission_trigger ?? null, bp.discovered_at ?? null]
-      );
-      if (result.rowsAffected > 0) {
-        inserted++;
-        const description = `${username} discovered blueprint: ${bp.product_name}`;
-        const occurredAt = bp.discovered_at ?? new Date().toISOString();
-        // Apps send everything again after a wipe is undone, and that isn't news either.
-        const logged = await db.run(
-          `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
-           SELECT ?, ?, 'blueprint', ?, ?
-            WHERE NOT EXISTS (SELECT 1 FROM activity_log WHERE member_id = ? AND description = ? AND occurred_at = ?)`,
-          [crypto.randomUUID(), member.id, description, occurredAt, member.id, description, occurredAt]
-        );
-        if (logged.rowsAffected > 0 && isRecent(bp.discovered_at)) justUnlocked.push(bp.product_name);
-      }
-    }
+    const current = blueprints.filter(bp => !isWiped(bp.discovered_at, wipe));
+    const added = await db.batch(current.map(bp => ({
+      sql: `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (member_id, product_name) DO NOTHING`,
+      args: [member.id, bp.product_name, bp.mission_trigger ?? null, bp.discovered_at ?? null],
+    })));
+    const fresh = current.filter((_bp, i) => added[i] > 0);
+    // Apps send everything again after a wipe is undone, and that isn't news either.
+    const logged = await db.batch(fresh.map(bp => {
+      const description = `${username} discovered blueprint: ${bp.product_name}`;
+      const occurredAt = bp.discovered_at ?? new Date().toISOString();
+      return {
+        sql: `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
+              SELECT ?, ?, 'blueprint', ?, ?
+               WHERE NOT EXISTS (SELECT 1 FROM activity_log WHERE member_id = ? AND description = ? AND occurred_at = ?)`,
+        args: [crypto.randomUUID(), member.id, description, occurredAt, member.id, description, occurredAt],
+      };
+    }));
+    const inserted = fresh.length;
+    const justUnlocked = fresh.filter((bp, i) => logged[i] > 0 && isRecent(bp.discovered_at)).map(bp => bp.product_name);
 
     if (justUnlocked.length && member.status === 'approved') {
       await queuePost('blueprints', { username, blueprints: justUnlocked });
@@ -223,14 +220,14 @@ router.post('/hangar', async (req, res) => {
     if (!member) return;
     const { username } = member;
 
-    await db.run('DELETE FROM member_ships WHERE member_id = ?', [member.id]);
-    for (const ship of ships) {
-      await db.run(
-        `INSERT INTO member_ships (member_id, name, nickname, type, scu_capacity)
-         VALUES (?, ?, ?, ?, ?)`,
-        [member.id, ship.name, ship.nickname ?? null, ship.type, ship.scu_capacity ?? null]
-      );
-    }
+    await db.batch([
+      { sql: 'DELETE FROM member_ships WHERE member_id = ?', args: [member.id] },
+      ...ships.map(ship => ({
+        sql: `INSERT INTO member_ships (member_id, name, nickname, type, scu_capacity)
+              VALUES (?, ?, ?, ?, ?)`,
+        args: [member.id, ship.name, ship.nickname ?? null, ship.type, ship.scu_capacity ?? null],
+      })),
+    ]);
 
     logger.info(`Hangar synced for ${username}: ${ships.length} ship(s)`);
     res.status(200).json({ ok: true, count: ships.length });

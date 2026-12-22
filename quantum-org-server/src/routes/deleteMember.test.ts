@@ -16,7 +16,6 @@ async function main(): Promise<void> {
   const { requireAuth, requireAdmin } = await import('../middleware/auth');
   const { collectPosts, savePostSettings } = await import('../lib/discordPosts');
   const { cleanup } = await import('../jobs/cleanupOldData');
-  const { aggregate } = await import('../jobs/aggregateStats');
   await initDb();
   const backup = path.join(dataDir, 'backup-before-update-2.db');
   fs.writeFileSync(backup, 'still names members');
@@ -70,7 +69,6 @@ async function main(): Promise<void> {
   const own = as((await admin('POST', `/members/${id}/token`)).body.token);
   await admin('POST', `/members/${(await find('Bystander')).id}/token`);
   await db.run("INSERT INTO link_requests (discord_id, discord_name, username) VALUES ('3', 'rival', 'zebulon')");
-  await aggregate();
   await db.run("DELETE FROM server_settings WHERE key = 'discordSummaryFor'");
   const summary = async () => (await collectPosts()).find(p => p.category === 'summary')!.items[0];
   assert.ok(JSON.stringify(await summary()).includes('Zebulon'));
@@ -86,7 +84,7 @@ async function main(): Promise<void> {
   };
   const inFiles = (needle: string) => fs.readdirSync(dataDir).some(f => fs.readFileSync(path.join(dataDir, f)).includes(needle));
   // Fails when a new table starts to hold member data, so that deleting is extended to it too.
-  const everywhere = ['activity_log', 'clan_stats', 'discord_posts', 'link_requests', 'member_blueprints', 'member_ships',
+  const everywhere = ['activity_log', 'discord_posts', 'link_requests', 'member_blueprints', 'member_ships',
     'member_tokens', 'members', 'op_signups', 'session_totals', 'uploaded_sessions'];
   assert.deepEqual(await mentions(id, 'Zebulon', 'zebulon', '777001'), everywhere);
   const bystander = [(await find('Bystander')).id, 'Bystander', '888002'];

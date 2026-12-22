@@ -322,27 +322,32 @@ async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
 // a hangar change. Stored in the database so it survives an app restart.
 const HANGAR_PENDING_KEY = 'clanHangarPending';
 const HANGAR_RETRY_MS = 60_000;
+/** While the server is away or refuses this app, wait longer after each try, up to this. */
+const HANGAR_RETRY_MAX_MS = 15 * 60_000;
 
 let hangarQueue: Promise<void> = Promise.resolve();
 let hangarRetryTimer: NodeJS.Timeout | null = null;
 let orgWipeCheckedAt = 0;
+let failedTries = 0;
+let retryAt = 0;
 
 const markHangarPending = (gameId: number | string) => db.run(
   'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
   [HANGAR_PENDING_KEY, `${gameId}:${randomUUID()}`],
 );
 
-async function sendPendingHangar(): Promise<void> {
+/** Returns false when it has to be tried again. */
+async function sendPendingHangar(): Promise<boolean> {
   const config = await loadClanSyncConfig();
-  if (!config) return;
+  if (!config) return true;
   const pending = () => db.get('SELECT value FROM settings WHERE key = ?', [HANGAR_PENDING_KEY]);
-  if (!await pending() && Date.now() - orgWipeCheckedAt < ORG_WIPE_CHECK_MS) return;
+  if (!await pending() && Date.now() - orgWipeCheckedAt < ORG_WIPE_CHECK_MS) return true;
 
   // First, so that ships from before a wipe aren't sent to a server that was just cleared.
-  if (!await checkOrgWipe(config)) return;
+  if (!await checkOrgWipe(config)) return false;
   orgWipeCheckedAt = Date.now();
   const row = await pending();
-  if (!row) return;
+  if (!row) return true;
 
   const { wipe, settled } = await loadOrgWipe();
   const cutoff = settled ? null : wipe?.shipsBefore ?? null;
@@ -352,17 +357,22 @@ async function sendPendingHangar(): Promise<void> {
     [Number(String(row.value).split(':')[0]), ...(cutoff ? [cutoff] : [])],
   ) as HangarShip[];
 
-  if (await pushHangar(config, ships)) {
-    // Matching the value keeps the marker if another change arrived mid-push.
-    await db.run('DELETE FROM settings WHERE key = ? AND value = ?', [HANGAR_PENDING_KEY, row.value]);
-  }
+  if (!await pushHangar(config, ships)) return false;
+  // Matching the value keeps the marker if another change arrived mid-push.
+  await db.run('DELETE FROM settings WHERE key = ? AND value = ?', [HANGAR_PENDING_KEY, row.value]);
+  return true;
 }
 
 /** Sends the pending hangar, if any, and looks for a wipe on the org server. Runs one push at a time so an older list can't land last. */
 export function flushHangar(): Promise<void> {
   hangarQueue = hangarQueue
     .then(sendPendingHangar)
-    .catch(err => console.error('[clan-sync] hangar sync failed', err));
+    .catch(err => { console.error('[clan-sync] hangar sync failed', err); return false; })
+    .then(done => {
+      failedTries = done ? 0 : failedTries + 1;
+      // Half a minute early, so that the timer's own turn a minute later isn't just too soon.
+      retryAt = done ? 0 : Date.now() + Math.min(HANGAR_RETRY_MS * 2 ** (failedTries - 1), HANGAR_RETRY_MAX_MS) - HANGAR_RETRY_MS / 2;
+    });
   return hangarQueue;
 }
 
@@ -382,11 +392,11 @@ export async function queueHangarSync(gameId: number | string | null | undefined
   await flushHangar();
 }
 
-/** Sends anything left from the last session, then checks once a minute. */
+/** Sends anything left from the last session, then checks once a minute, or less often while that fails. */
 export function startHangarRetry(): void {
   stopHangarRetry();
   void flushHangar();
-  hangarRetryTimer = setInterval(() => void flushHangar(), HANGAR_RETRY_MS);
+  hangarRetryTimer = setInterval(() => { if (Date.now() >= retryAt) void flushHangar(); }, HANGAR_RETRY_MS);
   hangarRetryTimer.unref();
 }
 

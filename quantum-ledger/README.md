@@ -173,7 +173,7 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
 - The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
-- If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried every minute until the server has them; session and blueprint uploads are not queued or retried.
+- If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried until the server has them, first after a minute and then less often, up to every 15 minutes; session and blueprint uploads are not queued or retried.
 
 To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. If your org gave you a personal token, for example through `/token` in Discord, use that as the Auth Token. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
 
