@@ -61,6 +61,10 @@
       {
         "from": "../third_party",
         "to": "third_party"
+      },
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE.txt"
       }
     ],
     "win": {

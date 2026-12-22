@@ -53,6 +53,6 @@ The versioned tags work with image-update-automation tools (e.g. Keel, Flux, Arg
 
 MIT — free to use, modify, and distribute.
 
-The exception is the telemetry schema in the desktop app, which is covered by the [Star Citizen Developer Terms and Licence](quantum-ledger/third_party/starcitizen-sdk/).
+See [LICENSE](LICENSE) for the full text. Based on [Star Citizen Ledger](https://github.com/Axiomancer/star-citizen-ledger) by Axiomancer. The exception is the telemetry schema in the desktop app, which is covered by the [Star Citizen Developer Terms and Licence](quantum-ledger/third_party/starcitizen-sdk/).
 
 *Not affiliated with Cloud Imperium Games or the Star Citizen project.*
