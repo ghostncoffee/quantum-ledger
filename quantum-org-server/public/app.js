@@ -110,15 +110,17 @@
       '<td>' + fmtTime(m.first_seen) + '</td>' +
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       '<td>' +
-        '<button class="btn-approve" onclick="window.__approve(\'' + esc(m.id) + '\')">Approve</button>' +
-        '<button class="btn-reject"  onclick="window.__reject(\''  + esc(m.id) + '\')">Reject</button>'  +
+        '<button class="btn-approve" data-id="' + esc(m.id) + '" data-status="approved">Approve</button>' +
+        '<button class="btn-reject"  data-id="' + esc(m.id) + '" data-status="rejected">Reject</button>'  +
       '</td>'
     );
   }
 
-  // Expose approve/reject to onclick handlers inside renderRows HTML
-  window.__approve = id => setMemberStatus(id, 'approved');
-  window.__reject  = id => setMemberStatus(id, 'rejected');
+  // One listener for all rows: the server's Content-Security-Policy blocks inline onclick handlers
+  document.getElementById('pending-table').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-status]');
+    if (btn) setMemberStatus(btn.dataset.id, btn.dataset.status);
+  });
 
   // ── Settings ───────────────────────────────────────────────────────────────
 

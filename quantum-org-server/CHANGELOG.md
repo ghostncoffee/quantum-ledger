@@ -14,6 +14,7 @@ All notable changes to Quantum Org Server will be documented here.
 ### Fixed
 - Members who aren't approved no longer appear in recent activity or the org member count (also used by the Discord bot)
 - `today`, `week` and `month` could include up to a day too much
+- The dashboard's **Approve** and **Reject** buttons did nothing, because the server's own security policy blocked them
 - The dashboard's activity and counts refresh as soon as a member is approved or rejected
 
 ## [1.1.0] — 2026-06-11
