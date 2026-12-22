@@ -238,6 +238,18 @@ CREATE TABLE IF NOT EXISTS missions (
   UNIQUE (game_id, guid)
 );
 
+CREATE TABLE IF NOT EXISTS log_payouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  occurred_at TEXT NOT NULL,
+  notice_id INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  mission_id INTEGER REFERENCES missions(id),
+  ledger_entry_id INTEGER,
+  dismissed INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, occurred_at, notice_id)
+);
+
 CREATE TABLE IF NOT EXISTS contract_crew (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
@@ -399,6 +411,10 @@ export async function initDb() {
     'ALTER TABLE inventory ADD COLUMN added_at TEXT',
     'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
     'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
+    'ALTER TABLE missions ADD COLUMN payout INTEGER',
+    'ALTER TABLE missions ADD COLUMN payout_source TEXT', // 'log' or 'balance'
+    'ALTER TABLE missions ADD COLUMN ledger_entry_id INTEGER', // stays set when the entry is deleted
+    'ALTER TABLE missions ADD COLUMN balance_change_id INTEGER',
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }
@@ -482,6 +498,8 @@ export async function initDb() {
     await db.run('DROP TABLE balance_changes');
     await db.run('ALTER TABLE balance_changes_new RENAME TO balance_changes');
   }
+  // When the balance moved, or NULL if it moved more than once before it settled
+  try { await db.run('ALTER TABLE balance_changes ADD COLUMN changed_at TEXT'); } catch { /* column already exists */ }
 
   // Deduplicate existing blueprints before enforcing the unique index
   try {

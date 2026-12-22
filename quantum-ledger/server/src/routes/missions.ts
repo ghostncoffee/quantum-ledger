@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { importLogLines, logStatus } from '../lib/logMonitor';
+import { addMissionIncome, removeMissionIncome, settlePayout, unclearPayouts, withPayoutState } from '../lib/payouts';
 
 const router = Router();
 
@@ -14,7 +15,7 @@ router.get('/', async (req, res) => {
     if (gameId) { q += ' AND game_id = ?'; args.push(gameId); }
     if (status) { q += ' AND status = ?'; args.push(status); }
     q += ' ORDER BY accepted_at DESC, id DESC';
-    res.json(await db.all(q, args));
+    res.json(await withPayoutState(await db.all(q, args)));
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -31,6 +32,40 @@ router.post('/import-log', async (req, res) => {
   }
   try {
     res.json(await importLogLines(Number(gameId), lines));
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /missions/unclear-payouts?gameId= — payouts in the log that don't belong to one clear mission
+router.get('/unclear-payouts', async (req, res) => {
+  try {
+    res.json(await unclearPayouts(Number(req.query.gameId)));
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// POST /missions/unclear-payouts/:id — { asIncome }. Adds it to income, or leaves it out for good.
+router.post('/unclear-payouts/:id', async (req, res) => {
+  try {
+    if (!await settlePayout(Number(req.params.id), req.body.asIncome === true)) {
+      return res.status(409).json({ error: 'That payout has already been dealt with' });
+    }
+    res.json({ ok: true });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// POST and DELETE /missions/:id/income — count a mission's payout in Accounting, or stop counting it
+router.post('/:id/income', async (req, res) => {
+  try {
+    if (!await addMissionIncome(Number(req.params.id))) {
+      return res.status(409).json({ error: 'That payout is already in your income' });
+    }
+    res.json({ ok: true });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+router.delete('/:id/income', async (req, res) => {
+  try {
+    await removeMissionIncome(Number(req.params.id));
+    res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
 

@@ -1,6 +1,8 @@
 export interface BalanceChange {
   amount: number;
   balanceAfter: number;
+  /** When it moved, or null if it moved more than once before settling, so the amount is a mix. */
+  changedAt: number | null;
 }
 
 /** A balance must hold this long before it counts, so a burst of purchases becomes one change. */
@@ -14,6 +16,7 @@ export class BalanceTracker {
   private settled: { value: number; at: number } | null = null;
   private candidate: { value: number; since: number } | null = null;
   private hasBaseline = false;
+  private moves = 0;
 
   /** Feeds one reading. Returns the change if a new balance has just settled. */
   read(player: string, value: number, now: number): BalanceChange | null {
@@ -25,14 +28,17 @@ export class BalanceTracker {
     }
     if (!this.candidate || this.candidate.value !== value) {
       this.candidate = { value, since: now };
+      this.moves++;
     }
     if (now - this.candidate.since < (value === 0 ? ZERO_SETTLE_MS : SETTLE_MS)) return null;
 
     const previous = this.hasBaseline ? this.settled : null;
     this.settled = { value, at: now };
     this.hasBaseline = true;
+    const changedAt = this.moves === 1 ? this.candidate.since : null;
+    this.moves = 0;
     if (!previous || previous.value === value) return null;
-    return { amount: value - previous.value, balanceAfter: value };
+    return { amount: value - previous.value, balanceAfter: value, changedAt };
   }
 
   /**

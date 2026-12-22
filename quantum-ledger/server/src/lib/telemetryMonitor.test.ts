@@ -43,11 +43,17 @@ function frame(sequence: number, balance: number, over: { mode?: string; places?
   // Two quick purchases settle as one change.
   assert.equal(t.read('Pilot', 900, 4_000), null);
   assert.equal(t.read('Pilot', 750, 5_000), null);
-  assert.deepEqual(t.read('Pilot', 750, 8_000), { amount: -250, balanceAfter: 750 });
+  assert.deepEqual(t.read('Pilot', 750, 8_000), { amount: -250, balanceAfter: 750, changedAt: null });
   assert.equal(t.read('Pilot', 750, 9_000), null); // reported once
 
+  // A single one says when it happened, also after a mix.
+  assert.equal(t.read('Pilot', 800, 9_100), null);
+  assert.deepEqual(t.read('Pilot', 800, 12_100), { amount: 50, balanceAfter: 800, changedAt: 9_100 });
+  assert.equal(t.read('Pilot', 750, 12_200), null);
+  assert.deepEqual(t.read('Pilot', 750, 15_200), { amount: -50, balanceAfter: 750, changedAt: 12_200 });
+
   // A brief zero while the game loads data is not a purchase.
-  assert.equal(t.read('Pilot', 0, 10_000), null);
+  assert.equal(t.read('Pilot', 0, 16_000), null);
   assert.equal(t.read('Pilot', 0, 20_000), null);
   assert.equal(t.read('Pilot', 750, 21_000), null);
   assert.equal(t.read('Pilot', 750, 24_000), null);
