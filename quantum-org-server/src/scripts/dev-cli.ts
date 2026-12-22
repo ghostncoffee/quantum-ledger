@@ -108,7 +108,7 @@ async function main() {
       console.log('Commands:');
       console.log('  list-users         List all members and their session/ship counts');
       console.log('  list-ships         List all ships synced from member hangars');
-      console.log('  list-blueprints    List all blueprints across the clan (optional: -- <name filter>)');
+      console.log('  list-blueprints    List all blueprints across the org (optional: -- <name filter>)');
       process.exitCode = 1;
   }
   await client.close();

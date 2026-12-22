@@ -1,17 +1,18 @@
 import { Router } from 'express';
 import { db } from '../db';
+import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
 
 const router = Router();
 
 const ALLOWED_KEYS = ['clanName'] as const;
-const DEFAULTS: Record<string, string> = { clanName: 'Clan Server' };
 
 router.get('/', async (_req, res) => {
   try {
     const rows = await db.all('SELECT key, value FROM server_settings');
-    const map: Record<string, string> = { ...DEFAULTS };
+    const map: Record<string, string> = {};
     for (const r of rows as any[]) map[r.key] = r.value;
+    map.clanName = orgName(map.clanName);
     res.json(map);
   } catch (e: unknown) { routeError(res, e); }
 });

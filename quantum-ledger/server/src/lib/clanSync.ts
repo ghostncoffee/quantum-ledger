@@ -138,7 +138,7 @@ export async function fetchClanBlueprints(): Promise<any[] | null> {
   const res = await fetch(`${config.serverUrl}/api/blueprints`, {
     headers: { Authorization: `Bearer ${config.authToken}` },
   });
-  if (!res.ok) throw new Error(`Clan server responded with HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Org server responded with HTTP ${res.status}`);
   const body: any = await res.json();
   const data = Array.isArray(body) ? body : [];
   blueprintsCache = { data, fetchedAt: Date.now() };
@@ -161,7 +161,7 @@ export async function fetchClanMembers(): Promise<any[] | null> {
   const res = await fetch(`${config.serverUrl}/api/members?limit=200`, {
     headers: { Authorization: `Bearer ${config.authToken}` },
   });
-  if (!res.ok) throw new Error(`Clan server responded with HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Org server responded with HTTP ${res.status}`);
   const body: any = await res.json();
   const data = Array.isArray(body) ? body : [];
   membersCache = { data, fetchedAt: Date.now() };
