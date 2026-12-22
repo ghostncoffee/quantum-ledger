@@ -13,3 +13,8 @@ export function joinWithLimit(lines: string[], maxLength: number): string {
 export function truncate(text: string, maxLength: number): string {
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }
+
+export function formatAmount(value: number, unit: string): string {
+  const amount = value.toLocaleString('en-US');
+  return unit === 'count' ? `${amount} ${value === 1 ? 'session' : 'sessions'}` : `${amount} ${unit}`;
+}

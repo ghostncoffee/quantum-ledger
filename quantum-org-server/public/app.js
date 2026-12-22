@@ -201,26 +201,41 @@
     } catch (e) { handleAuthError(e); }
   }
 
+  const boardMetric = document.getElementById('board-metric');
+  const boardPeriod = document.getElementById('board-period');
+
+  async function refreshLeaderboard() {
+    const metric = boardMetric.value;
+    const period = boardPeriod.value;
+    try {
+      const board = await api('/api/leaderboard/' + metric + '?limit=10&period=' + period);
+      if (metric !== boardMetric.value || period !== boardPeriod.value) return; // a newer pick is loading
+      document.getElementById('board-unit').textContent = board.unit === 'count' ? 'Sessions' : board.unit;
+      renderRows('leaderboard-table', 'leaderboard-empty', board.entries.filter(e => e.value > 0), e =>
+        '<td class="rank">' + esc(e.rank) + '</td>' +
+        '<td>' + esc(e.username) + '</td>' +
+        '<td>' + esc(Number(e.value).toLocaleString()) + '</td>'
+      );
+    } catch (e) { handleAuthError(e); }
+  }
+
+  boardMetric.addEventListener('change', refreshLeaderboard);
+  boardPeriod.addEventListener('change', refreshLeaderboard);
+
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [allMembers, ships, blueprints, leaderboard] = await Promise.all([
+      const [allMembers, ships, blueprints] = await Promise.all([
         api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
         api('/api/members/ships'),
         api('/api/blueprints'),
-        api('/api/leaderboard/sessions?period=week&limit=10'),
+        refreshLeaderboard(),
       ]);
 
       const pending  = (allMembers || []).filter(m => m.status === 'pending');
       const approved = (allMembers || []).filter(m => m.status === 'approved');
 
       renderPending(pending);
-
-      renderRows('leaderboard-table', 'leaderboard-empty', leaderboard.entries, e =>
-        '<td class="rank">' + esc(e.rank) + '</td>' +
-        '<td>' + esc(e.username) + '</td>' +
-        '<td>' + esc(e.value) + '</td>'
-      );
 
       renderRows('members-table', 'members-empty', approved, m =>
         '<td>' + esc(m.username) + '</td>' +

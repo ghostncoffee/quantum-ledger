@@ -22,6 +22,11 @@ export interface BlueprintEntry {
   members: string[];
 }
 
+export interface Leaderboard {
+  unit: string;
+  entries: { rank: number; username: string; value: number }[];
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${config.orgServerUrl}${path}`, {
     headers: { Authorization: `Bearer ${config.orgServerAuthToken}` },
@@ -36,6 +41,10 @@ async function get<T>(path: string): Promise<T> {
 
 export function fetchClanStats(period: StatsPeriod): Promise<ClanStats> {
   return get<ClanStats>(`/api/stats/clan?period=${period}`);
+}
+
+export function fetchLeaderboard(metric: string, period: StatsPeriod): Promise<Leaderboard> {
+  return get<Leaderboard>(`/api/leaderboard/${metric}?period=${period}&limit=10`);
 }
 
 export function fetchFleet(): Promise<FleetShip[]> {

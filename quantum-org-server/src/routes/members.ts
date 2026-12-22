@@ -31,7 +31,8 @@ router.get('/', async (req, res) => {
   try {
     const rows = await db.all(
       `SELECT m.id, m.username, m.status, m.first_seen, m.last_seen,
-              COUNT(DISTINCT s.id)  AS session_count,
+              COUNT(DISTINCT s.id)
+                + COALESCE((SELECT SUM(t.session_count) FROM session_totals t WHERE t.member_id = m.id), 0) AS session_count,
               COUNT(DISTINCT sh.id) AS ship_count
          FROM members m
          LEFT JOIN uploaded_sessions s  ON s.member_id  = m.id

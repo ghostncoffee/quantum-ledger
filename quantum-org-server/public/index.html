@@ -47,12 +47,31 @@
         <h2>Overview <span class="pill">last 7 days</span></h2>
         <div class="stats-row" id="stats-row"></div>
 
-        <h2 style="margin-top:20px">Leaderboard <span class="pill">sessions this week</span></h2>
+        <div class="panel-heading">
+          <h2>Leaderboard</h2>
+          <div class="pickers">
+            <select id="board-metric" aria-label="Leaderboard">
+              <option value="sessions">Sessions</option>
+              <option value="payout">Payout</option>
+              <option value="hauling">Hauling</option>
+              <option value="contract">Contracts</option>
+              <option value="mining">Mining</option>
+              <option value="salvage">Salvage</option>
+              <option value="refining">Refining</option>
+            </select>
+            <select id="board-period" aria-label="Period">
+              <option value="today">Last 24 hours</option>
+              <option value="week" selected>Last 7 days</option>
+              <option value="month">Last 30 days</option>
+              <option value="all_time">All time</option>
+            </select>
+          </div>
+        </div>
         <table id="leaderboard-table">
-          <thead><tr><th>#</th><th>Member</th><th>Sessions</th></tr></thead>
+          <thead><tr><th>#</th><th>Member</th><th id="board-unit">Sessions</th></tr></thead>
           <tbody></tbody>
         </table>
-        <div class="empty" id="leaderboard-empty" hidden>No sessions logged yet.</div>
+        <div class="empty" id="leaderboard-empty" hidden>Nothing logged for this period yet.</div>
       </section>
 
       <!-- Activity -->
