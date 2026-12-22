@@ -46,7 +46,23 @@ async function main(): Promise<void> {
     assert.deepEqual(await ships(), [['Bought', 'Bea', 'in_game'], ['Pledged', null, 'pledge']]);
   }
 
-  console.log('vehicle origin: ok');
+  // Crew sizes survive a restart, which runs initDb again.
+  const crew = async (name: string) => {
+    const v = await db.get('SELECT crew_min, crew_max FROM vehicles WHERE name = ?', [name]);
+    return [v.crew_min, v.crew_max];
+  };
+  await send('POST', '', { gameId, name: 'Crewed', type: 'multi', crew_min: 2, crew_max: 5 });
+  await initDb();
+  assert.deepEqual(await crew('Crewed'), [2, 5]);
+
+  // A database that has only the older single crew count gets it copied to both, once.
+  await db.run('ALTER TABLE vehicles DROP COLUMN crew_min');
+  await db.run('ALTER TABLE vehicles DROP COLUMN crew_max');
+  await db.run("UPDATE vehicles SET crew_count = 3 WHERE name = 'Crewed'");
+  await initDb();
+  assert.deepEqual(await crew('Crewed'), [3, 3]);
+
+  console.log('vehicles: ok');
 }
 
 main().then(() => process.exit(0), err => { console.log(err); process.exit(1); });
