@@ -62,14 +62,16 @@ export async function inventoryOut(
       [gameId, item],
     );
     if (!existing) return;
-    const newQty = Math.max(0, (existing.quantity ?? 0) - quantity);
+    // Only what was there is taken and logged, so that deleting the run puts back the same amount.
+    const taken = Math.min(quantity, existing.quantity ?? 0);
+    if (taken <= 0) return;
     await db.run(
-      "UPDATE inventory SET quantity = ?, updated_at = datetime('now') WHERE id = ?",
-      [newQty, existing.id],
+      "UPDATE inventory SET quantity = quantity - ?, updated_at = datetime('now') WHERE id = ?",
+      [taken, existing.id],
     );
     await db.run(
       'INSERT INTO inventory_transactions (inventory_id, run_id, type, quantity, reason) VALUES (?, ?, ?, ?, ?)',
-      [existing.id, runId, 'out', quantity, reason ?? 'Auto-tracked from run'],
+      [existing.id, runId, 'out', taken, reason ?? 'Auto-tracked from run'],
     );
   } catch {
     // Best-effort
