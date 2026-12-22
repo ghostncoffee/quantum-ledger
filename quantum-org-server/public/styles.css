@@ -66,7 +66,7 @@ main { padding: 24px; max-width: 1100px; margin: 0 auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 th { color: var(--muted); font-weight: 500; }
-tr:last-child td { border-bottom: none; }
+tr:last-child td, tbody tr:last-child th { border-bottom: none; }
 .empty { color: var(--muted); padding: 12px 0; font-size: 13px; }
 .stats-row { display: flex; gap: 16px; flex-wrap: wrap; }
 .stat { flex: 1; min-width: 120px; }
@@ -140,7 +140,7 @@ tr:last-child td { border-bottom: none; }
 }
 .btn-approve  { background: var(--ok);     color: #fff; }
 .btn-reject   { background: var(--err);    color: #fff; }
-.btn-pending  { background: var(--border); color: var(--muted); }
+.btn-pending  { background: var(--border); color: var(--text); }
 .btn-approve:hover, .btn-reject:hover, .btn-pending:hover { opacity: 0.75; }
 
 /* ── Settings form ───────────────────────────────────────────────────────── */
@@ -235,3 +235,15 @@ select:focus { outline: none; border-color: var(--accent); }
 .post-toggle strong { display: block; font-weight: 500; }
 .post-toggle small { color: var(--muted); font-size: 12px; }
 #discord-form .form-actions { margin-top: 16px; }
+
+/* ── Member tokens and operations ────────────────────────────────────────── */
+.token-box { margin-bottom: 16px; padding: 12px; border: 1px solid var(--accent); border-radius: 6px; font-size: 13px; }
+.token-box > div { display: flex; gap: 8px; margin-top: 8px; }
+.token-box input { flex: 1; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: monospace; }
+.op { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.op:last-child { border-bottom: none; }
+.op h3 { margin: 0 0 4px; font-size: 15px; }
+.op th { width: 160px; }
+.op td:nth-child(2) { width: 70px; color: var(--muted); }
+.op small { color: var(--muted); }
+#personal-only-status:not(:empty) { margin-top: 8px; }

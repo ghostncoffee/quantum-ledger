@@ -23,3 +23,13 @@ export const TYPE_EMOJI: Record<string, string> = {
   trading: '📦',
   crafting: '🛠️',
 };
+
+export const BOARDS: Record<string, string> = {
+  sessions: 'Sessions',
+  payout: 'Payout',
+  hauling: 'Hauling',
+  contract: 'Contracts',
+  mining: 'Mining',
+  salvage: 'Salvage',
+  refining: 'Refining',
+};

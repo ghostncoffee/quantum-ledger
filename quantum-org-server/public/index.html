@@ -25,7 +25,7 @@
     </header>
 
     <div id="view-only" class="notice" hidden>
-      <span><strong>View only.</strong> You're signed in with the token every member has. Approving members and changing settings needs the admin token, which is <code>ADMIN_TOKEN</code> in the <code>.env</code> file in the server's data folder.</span>
+      <span><strong>View only.</strong> You're signed in with a member token. Approving members and changing settings needs the admin token, which is <code>ADMIN_TOKEN</code> in the <code>.env</code> file in the server's data folder.</span>
       <button id="admin-sign-in" class="btn-plain">Use admin token</button>
     </div>
 
@@ -38,6 +38,7 @@
       </button>
       <button class="tab" data-tab="ships">Ships</button>
       <button class="tab" data-tab="blueprints">Blueprints</button>
+      <button class="tab" data-tab="ops">Operations</button>
       <button class="tab" data-tab="settings" id="settings-tab" hidden>Settings</button>
     </nav>
 
@@ -90,18 +91,32 @@
         <div id="pending-section" hidden>
           <h2>Pending Approvals</h2>
           <table id="pending-table">
-            <thead><tr><th>Username</th><th>First seen</th><th>Last seen</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Username</th><th>Request</th><th>Since</th><th>Actions</th></tr></thead>
             <tbody></tbody>
           </table>
           <div class="section-divider"></div>
         </div>
 
         <h2>Approved Members</h2>
+        <div id="new-token" class="token-box" hidden>
+          <label for="new-token-value" id="new-token-label"></label>
+          <div><input type="text" id="new-token-value" readonly /><button id="new-token-done" class="btn-plain">Done</button></div>
+        </div>
         <table id="members-table">
-          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>First seen</th><th>Last seen</th></tr></thead>
+          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only">Actions</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="members-empty" hidden>No approved members yet.</div>
+
+        <div id="removed-section" hidden>
+          <div class="section-divider"></div>
+          <h2>Removed Members</h2>
+          <p class="hint">Their data is kept but hidden, and their personal token no longer works.</p>
+          <table id="removed-table">
+            <thead><tr><th>Username</th><th>Last seen</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </section>
 
       <!-- Ships -->
@@ -124,6 +139,13 @@
         <div class="empty" id="blueprints-empty" hidden>No blueprints synced yet.</div>
       </section>
 
+      <!-- Operations -->
+      <section class="panel tab-content" id="tab-ops">
+        <h2>Upcoming Operations</h2>
+        <div id="ops-list"></div>
+        <div class="empty" id="ops-empty" hidden>Nothing planned. Officers can plan an operation with <code>/op create</code> in Discord.</div>
+      </section>
+
       <!-- Settings -->
       <section class="panel tab-content" id="tab-settings">
         <h2>Server Settings</h2>
@@ -137,6 +159,14 @@
             <span id="settings-saved" hidden class="ok-text">Saved!</span>
           </div>
         </form>
+
+        <div class="section-divider"></div>
+        <h2>Member tokens</h2>
+        <label class="post-toggle">
+          <input type="checkbox" id="personal-only" />
+          <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first. The Discord bot needs ORG_SERVER_ADMIN_TOKEN.</small></span>
+        </label>
+        <p class="hint" id="personal-only-status"></p>
 
         <div class="section-divider"></div>
         <h2>Discord posts</h2>
@@ -159,7 +189,7 @@
             <div class="post-row" data-category="approvals">
               <label class="post-toggle">
                 <input type="checkbox" />
-                <span><strong>Approval requests</strong><small>When someone new is waiting to be approved.</small></span>
+                <span><strong>Approval requests</strong><small>When someone new, or a Discord link, is waiting for an officer.</small></span>
               </label>
               <select aria-label="Channel for approval requests"></select>
             </div>

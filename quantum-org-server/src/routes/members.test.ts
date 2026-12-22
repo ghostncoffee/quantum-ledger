@@ -102,7 +102,7 @@ async function main(): Promise<void> {
   assert.equal((await shared('POST', '/ops', plan)).status, 403);
   assert.equal((await admin('POST', '/ops', { ...plan, endsAt: inHours(0) })).status, 400);
   const op = (await admin('POST', '/ops', plan)).body;
-  const signUp = (id: string, role: string) => admin('PUT', `/ops/${op.id}/signups/${id}`, { name: `user${id}`, role });
+  const signUp = (id: string, role: string) => admin('PUT', `/ops/${op.id}/signups/${id}`, { name: `user${id}`, roleIndex: ['Pilot', 'Crew'].indexOf(role) });
   const both = await Promise.all([signUp('1', 'Pilot'), signUp('5', 'Pilot')]);
   assert.deepEqual(both.map(r => r.status).sort(), [200, 409]); // one place, one winner
   await admin('DELETE', `/ops/${op.id}/signups/5`);

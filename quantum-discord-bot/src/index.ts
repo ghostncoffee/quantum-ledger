@@ -1,11 +1,10 @@
-import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { config } from './config';
-import { commands } from './commands';
+import { handleInteraction } from './interactions';
 import { startAutomaticPosts } from './posts';
 import { logger } from './lib/logger';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-const commandMap = new Map(commands.map((command) => [command.data.name, command]));
 
 client.once(Events.ClientReady, (readyClient) => {
   logger.info(`Logged in as ${readyClient.user.tag}`);
@@ -13,21 +12,15 @@ client.once(Events.ClientReady, (readyClient) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  if (!interaction.isChatInputCommand()) return;
-
-  const command = commandMap.get(interaction.commandName);
-  if (!command) return;
-
   try {
-    await command.execute(interaction);
+    await handleInteraction(interaction);
   } catch (err) {
-    logger.error(`Error executing /${interaction.commandName}`, err);
-    const message = { content: 'Something went wrong running that command.', ephemeral: true };
-    if (interaction.deferred || interaction.replied) {
-      await interaction.editReply(message);
-    } else {
-      await interaction.reply(message);
-    }
+    logger.error('Error handling an interaction', err);
+    if (!interaction.isRepliable()) return;
+    const message = { content: 'Something went wrong. Try again in a moment.', flags: MessageFlags.Ephemeral } as const;
+    // A failed button must not replace the message it's on, so this is always a separate reply.
+    await (interaction.deferred || interaction.replied ? interaction.followUp(message) : interaction.reply(message))
+      .catch((replyErr) => logger.error('Could not report the error', replyErr));
   }
 });
 

@@ -19,7 +19,7 @@ const opSchema = z.object({
   })).min(1).max(8).refine(r => new Set(r.map(x => x.name.toLowerCase())).size === r.length, 'Two roles have the same name'),
 }).refine(op => op.endsAt > op.startsAt, 'It has to end after it starts');
 const postSchema = z.object({ channelId: discordId, messageId: discordId, eventId: discordId.nullable() });
-const signupSchema = z.object({ name: z.string().trim().min(1).max(100), role: z.string() });
+const signupSchema = z.object({ name: z.string().trim().min(1).max(100), roleIndex: z.number().int().min(0) });
 
 async function loadOps(where: string, args: unknown[]) {
   const ops = await db.all(`SELECT * FROM ops WHERE ${where} ORDER BY starts_at`, args);
@@ -91,19 +91,20 @@ router.post('/:id/cancel', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// PUT /api/ops/:id/signups/:discordId — { name, role }, also to switch role
+// PUT /api/ops/:id/signups/:discordId — { name, roleIndex }, also to switch role
 router.put('/:id/signups/:discordId', async (req, res) => {
   const parsed = signupSchema.safeParse(req.body);
   if (!parsed.success || !discordId.safeParse(req.params.discordId).success) {
     res.status(400).json({ error: 'Invalid payload' });
     return;
   }
-  const { name, role } = parsed.data;
+  const { name, roleIndex } = parsed.data;
   try {
     const op = await loadOp(req.params.id);
     if (!op || !isOpen(op)) { res.status(410).json({ error: 'This operation is over or was cancelled' }); return; }
-    const wanted = op.roles.find(r => r.name === role);
+    const wanted = op.roles[roleIndex];
     if (!wanted) { res.status(400).json({ error: 'No such role' }); return; }
+    const role = wanted.name;
 
     // Counts and signs up in one statement, so two people can't both get the last place.
     const { rowsAffected } = await db.run(

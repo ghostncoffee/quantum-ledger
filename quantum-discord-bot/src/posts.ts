@@ -4,6 +4,7 @@ import { AutomaticPost, BotChannel, confirmPosted, pollPosts } from './lib/orgCl
 import { capitalize, formatAmount, joinWithLimit, truncate } from './lib/format';
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from './lib/logger';
+import { buildRequests } from './requests';
 
 const POLL_MS = 60_000;
 const MAX_DESCRIPTION_LENGTH = 4096;
@@ -82,10 +83,11 @@ async function send(client: Client<true>, post: AutomaticPost): Promise<void> {
   const channel = client.channels.cache.get(post.channelId);
   if (!channel?.isSendable()) throw new Error('the channel is gone or the bot cannot see it');
   // Names come from members' apps, so never let one ping anybody.
-  await channel.send({ embeds: [buildEmbed(post)], allowedMentions: { parse: [] } });
+  const content = post.category === 'approvals' ? buildRequests(post.items) : { embeds: [buildEmbed(post)] };
+  await channel.send({ ...content, allowedMentions: { parse: [] } });
 }
 
-export function buildEmbed(post: AutomaticPost): EmbedBuilder {
+function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' }>): EmbedBuilder {
   const embed = new EmbedBuilder().setColor(EMBED_COLOR).setFooter({ text: 'Quantum Org Server' }).setTimestamp();
 
   switch (post.category) {
@@ -95,12 +97,6 @@ export function buildEmbed(post: AutomaticPost): EmbedBuilder {
           truncate(`**${escapeMarkdown(username)}** unlocked ${escapeMarkdown(blueprints.join(', '))}`, 1000),
       );
       return embed.setTitle('📘 New blueprints').setDescription(joinWithLimit(lines, MAX_DESCRIPTION_LENGTH));
-    }
-    case 'approvals': {
-      const names = post.items.map(({ username }) => `• ${escapeMarkdown(username)}`);
-      return embed
-        .setTitle(names.length === 1 ? '👋 Someone is waiting for approval' : `👋 ${names.length} people are waiting for approval`)
-        .setDescription(joinWithLimit(names, 3500) + "\n\nApprove or reject them in the dashboard's Members tab.");
     }
     case 'summary': {
       const week = post.items[0];

@@ -79,49 +79,120 @@
     });
   });
 
-  // ── Member approval ────────────────────────────────────────────────────────
+  // ── Member management ──────────────────────────────────────────────────────
 
-  async function setMemberStatus(id, status) {
+  async function change(path, method, body) {
     try {
-      await api('/api/members/' + id + '/status', {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
-      refreshSlow();
-      refreshFast(); // approval also changes the member count, stats and activity
-    } catch (e) { handleAuthError(e); }
+      return await api(path, { method, body: JSON.stringify(body || {}) });
+    } catch (e) {
+      handleAuthError(e); // anything else, such as "already handled", shows after the refresh
+      return null;
+    } finally {
+      if (token) {
+        refreshSlow();
+        refreshFast(); // this also changes the member count, stats and activity
+      }
+    }
   }
 
-  function renderPending(pending) {
-    const section = document.getElementById('pending-section');
-    const badge   = document.getElementById('pending-badge');
+  const button = (kind, action, id, text) =>
+    '<button class="btn-' + kind + '" data-action="' + action + '" data-id="' + esc(id) + '">' + text + '</button>';
 
-    if (!pending.length) {
-      section.hidden = true;
-      badge.hidden = true;
+  const ACTIONS = {
+    'approve-member': id => change('/api/requests/member/' + id, 'POST', { approve: true }),
+    'reject-member':  id => change('/api/requests/member/' + id, 'POST', { approve: false }),
+    'approve-link':   id => change('/api/requests/link/' + id, 'POST', { approve: true }),
+    'reject-link':    id => change('/api/requests/link/' + id, 'POST', { approve: false }),
+    'remove':         id => change('/api/members/' + id + '/status', 'PATCH', { status: 'rejected' }),
+    'restore':        id => change('/api/members/' + id + '/status', 'PATCH', { status: 'approved' }),
+    'token': async id => {
+      const created = await change('/api/members/' + id + '/token', 'POST');
+      if (!created) return;
+      document.getElementById('new-token-label').textContent =
+        'Token for ' + created.username + '. Copy it now, it is only shown once. They paste it into Settings in the app, as the org\'s Auth token.' +
+        (created.replaced ? ' Their earlier token has stopped working.' : '');
+      const value = document.getElementById('new-token-value');
+      value.value = created.token;
+      document.getElementById('new-token').hidden = false;
+      value.select();
+    },
+  };
+
+  // One listener for all rows: the server's Content-Security-Policy blocks inline onclick handlers
+  document.getElementById('tab-members').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const { action, id } = btn.dataset;
+    const question = { 'Remove': 'Really remove?', 'Replace token': 'Really replace?' }[btn.textContent];
+    if (question) {
+      btn.textContent = question; // a second click goes ahead
       return;
     }
+    btn.disabled = true;
+    ACTIONS[action](id);
+  });
 
-    section.hidden = false;
-    badge.hidden = false;
+  function hideNewToken() {
+    document.getElementById('new-token').hidden = true;
+    document.getElementById('new-token-value').value = '';
+  }
+  document.getElementById('new-token-done').addEventListener('click', hideNewToken);
+
+  function renderPending(pending) {
+    document.getElementById('pending-section').hidden = !pending.length;
+    const badge = document.getElementById('pending-badge');
+    badge.hidden = !pending.length;
     badge.textContent = pending.length;
 
-    renderRows('pending-table', null, pending, m =>
-      '<td>' + esc(m.username) + '</td>' +
-      '<td>' + fmtTime(m.first_seen) + '</td>' +
-      '<td>' + fmtTime(m.last_seen) + '</td>' +
-      '<td>' +
-        '<button class="btn-approve" data-id="' + esc(m.id) + '" data-status="approved">Approve</button>' +
-        '<button class="btn-reject"  data-id="' + esc(m.id) + '" data-status="rejected">Reject</button>'  +
-      '</td>'
+    renderRows('pending-table', null, pending, r =>
+      '<td>' + esc(r.username) + '</td>' +
+      '<td>' + (r.kind === 'link' ? 'Discord user <strong>' + esc(r.discordName) + '</strong> says this is them' : 'New member') + '</td>' +
+      '<td>' + fmtTime(r.createdAt) + '</td>' +
+      '<td>' + button('approve', 'approve-' + r.kind, r.id, 'Approve') + button('reject', 'reject-' + r.kind, r.id, 'Reject') + '</td>'
     );
   }
 
-  // One listener for all rows: the server's Content-Security-Policy blocks inline onclick handlers
-  document.getElementById('pending-table').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-status]');
-    if (btn) setMemberStatus(btn.dataset.id, btn.dataset.status);
-  });
+  function renderMembers(members) {
+    renderRows('members-table', 'members-empty', members.filter(m => m.status === 'approved'), m =>
+      '<td>' + esc(m.username) + '</td>' +
+      '<td>' + esc(m.session_count) + '</td>' +
+      '<td>' + esc(m.ship_count) + '</td>' +
+      '<td>' + fmtTime(m.last_seen) + '</td>' +
+      (isAdmin
+        ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
+          '<td>' + (m.has_token ? 'Yes' : '—') + '</td>' +
+          '<td>' + button('pending', 'token', m.id, m.has_token ? 'Replace token' : 'Create token') +
+            button('reject', 'remove', m.id, 'Remove') + '</td>'
+        : '')
+    );
+    document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
+
+    const removed = members.filter(m => m.status === 'rejected');
+    document.getElementById('removed-section').hidden = !removed.length;
+    renderRows('removed-table', null, removed, m =>
+      '<td>' + esc(m.username) + '</td>' +
+      '<td>' + fmtTime(m.last_seen) + '</td>' +
+      '<td>' + button('approve', 'restore', m.id, 'Restore') + '</td>'
+    );
+  }
+
+  // ── Operations ─────────────────────────────────────────────────────────────
+
+  function renderOps(ops) {
+    document.getElementById('ops-empty').hidden = ops.length > 0;
+    document.getElementById('ops-list').innerHTML = ops.map(op =>
+      '<article class="op">' +
+        '<h3>' + esc(op.title) + '</h3>' +
+        '<p class="hint">' + esc(new Date(op.startsAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })) + '</p>' +
+        (op.description ? '<p>' + esc(op.description) + '</p>' : '') +
+        '<table><tbody>' + op.roles.map(role => {
+          const people = op.signups.filter(s => s.role === role.name);
+          return '<tr><th>' + esc(role.name) + '</th>' +
+            '<td>' + people.length + (role.slots ? ' / ' + role.slots : '') + '</td>' +
+            '<td>' + (people.map(s => esc(s.name) + (s.ship ? ' <small>(' + esc(s.ship) + ')</small>' : '')).join(', ') || '—') + '</td></tr>';
+        }).join('') + '</tbody></table>' +
+      '</article>').join('');
+  }
 
   // ── Settings ───────────────────────────────────────────────────────────────
 
@@ -129,9 +200,22 @@
     try {
       const settings = await api('/api/settings');
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
+      document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
       renderDiscord(await api('/api/discord'));
     } catch (e) { handleAuthError(e); }
   }
+
+  document.getElementById('personal-only').addEventListener('change', async e => {
+    const status = document.getElementById('personal-only-status');
+    const on = e.target.checked;
+    try {
+      await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ personalTokensOnly: on }) });
+      status.textContent = on ? 'Saved. The shared token no longer works.' : 'Saved. The shared token works again.';
+    } catch (err) {
+      e.target.checked = !on;
+      if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
+    }
+  });
 
   const BOT_OFFLINE_MS = 5 * 60_000; // the bot checks in every minute
   const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
@@ -284,25 +368,18 @@
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [allMembers, ships, blueprints] = await Promise.all([
+      const [members, requests, ships, blueprints, ops] = await Promise.all([
         api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
+        isAdmin ? api('/api/requests') : [],
         api('/api/members/ships'),
         api('/api/blueprints'),
+        api('/api/ops'),
         refreshLeaderboard(),
       ]);
 
-      const pending  = (allMembers || []).filter(m => m.status === 'pending');
-      const approved = (allMembers || []).filter(m => m.status === 'approved');
-
-      renderPending(pending);
-
-      renderRows('members-table', 'members-empty', approved, m =>
-        '<td>' + esc(m.username) + '</td>' +
-        '<td>' + esc(m.session_count) + '</td>' +
-        '<td>' + esc(m.ship_count) + '</td>' +
-        '<td>' + fmtTime(m.first_seen) + '</td>' +
-        '<td>' + fmtTime(m.last_seen) + '</td>'
-      );
+      renderPending(requests);
+      renderMembers(members);
+      renderOps(ops);
 
       renderRows('ships-table', 'ships-empty', ships, s =>
         '<td>' + esc(s.name) + '</td>' +
@@ -340,6 +417,7 @@
     localStorage.removeItem(TOKEN_KEY);
     token = '';
     isAdmin = false;
+    hideNewToken();
     tokenInput.value = '';
     dashboard.hidden = true;
     authGate.hidden = false;
