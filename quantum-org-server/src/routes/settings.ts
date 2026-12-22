@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../db';
 import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
@@ -9,7 +10,11 @@ const ALLOWED_KEYS = ['clanName'] as const;
 
 router.get('/', async (_req, res) => {
   try {
-    const rows = await db.all('SELECT key, value FROM server_settings');
+    // Other keys hold internal state that members shouldn't see.
+    const rows = await db.all(
+      `SELECT key, value FROM server_settings WHERE key IN (${ALLOWED_KEYS.map(() => '?').join(',')})`,
+      [...ALLOWED_KEYS],
+    );
     const map: Record<string, string> = {};
     for (const r of rows as any[]) map[r.key] = r.value;
     map.clanName = orgName(map.clanName);
@@ -17,7 +22,7 @@ router.get('/', async (_req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-router.patch('/', async (req, res) => {
+router.patch('/', requireAdmin, async (req, res) => {
   try {
     for (const key of ALLOWED_KEYS) {
       if (req.body[key] !== undefined) {

@@ -25,6 +25,11 @@ export const db = {
     const r = await client.execute({ sql, args: args as any });
     return { lastInsertRowid: Number(r.lastInsertRowid ?? 0), rowsAffected: r.rowsAffected };
   },
+  /** Runs the statements in one transaction: all of them, or none. */
+  batch: async (stmts: { sql: string; args: unknown[] }[]): Promise<number[]> => {
+    const results = await client.batch(stmts as any, 'write');
+    return results.map(r => r.rowsAffected);
+  },
   exec: async (sql: string): Promise<void> => {
     // ponytail: naive split — breaks if a statement contains a ';' inside a string
     // literal or trigger body. Fine for our static DDL; switch to client.executeMultiple
@@ -96,6 +101,21 @@ CREATE TABLE IF NOT EXISTS member_blueprints (
 
 CREATE INDEX IF NOT EXISTS idx_blueprints_member ON member_blueprints(member_id);
 CREATE INDEX IF NOT EXISTS idx_blueprints_name ON member_blueprints(product_name);
+
+CREATE TABLE IF NOT EXISTS session_totals (
+  member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  session_type TEXT NOT NULL,
+  session_count INTEGER NOT NULL,
+  amount REAL NOT NULL,
+  PRIMARY KEY (member_id, session_type)
+);
+
+CREATE TABLE IF NOT EXISTS discord_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 CREATE TABLE IF NOT EXISTS clan_stats (
   id TEXT PRIMARY KEY,

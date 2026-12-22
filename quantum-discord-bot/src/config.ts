@@ -16,4 +16,5 @@ export const config = {
   guildId: process.env.DISCORD_GUILD_ID || null,
   orgServerUrl: (process.env.ORG_SERVER_URL ?? 'http://localhost:3100').replace(/\/+$/, ''),
   orgServerAuthToken: requireEnv('ORG_SERVER_AUTH_TOKEN'),
+  orgServerAdminToken: process.env.ORG_SERVER_ADMIN_TOKEN || null,
 };

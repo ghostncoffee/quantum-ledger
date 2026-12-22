@@ -1,42 +1,14 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { parsePeriod, periodFilter } from '../lib/period';
+import { getClanStats } from '../lib/clanStats';
+import { parsePeriod } from '../lib/period';
 import { routeError } from '../lib/routeError';
 
 const router = Router();
 
 router.get('/clan', async (req, res) => {
-  const period = parsePeriod(req.query.period);
-  const { clause, args } = periodFilter('s.occurred_at', period);
-
   try {
-    const totals = await db.get(
-      `SELECT COUNT(*) as session_count, COUNT(DISTINCT s.member_id) as active_members
-         FROM uploaded_sessions s
-         JOIN members m ON s.member_id = m.id
-        WHERE m.status = 'approved' ${clause}`,
-      args,
-    );
-
-    const byType = await db.all(
-      `SELECT s.session_type, COUNT(*) as count
-         FROM uploaded_sessions s
-         JOIN members m ON s.member_id = m.id
-        WHERE m.status = 'approved' ${clause}
-        GROUP BY s.session_type
-        ORDER BY count DESC`,
-      args,
-    );
-
-    const memberCount = await db.get("SELECT COUNT(*) as count FROM members WHERE status = 'approved'");
-
-    res.json({
-      period,
-      sessionCount: totals?.session_count ?? 0,
-      activeMembers: totals?.active_members ?? 0,
-      memberCount: memberCount?.count ?? 0,
-      sessionsByType: byType,
-    });
+    res.json(await getClanStats(parsePeriod(req.query.period)));
   } catch (e: unknown) { routeError(res, e); }
 });
 

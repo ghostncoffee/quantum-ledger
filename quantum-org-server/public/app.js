@@ -10,6 +10,7 @@
   const authStatus = document.getElementById('auth-status');
 
   let token = localStorage.getItem(TOKEN_KEY) || '';
+  let isAdmin = false;
   let fastTimer = null;
   let slowTimer = null;
 
@@ -128,8 +129,67 @@
     try {
       const settings = await api('/api/settings');
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
+      renderDiscord(await api('/api/discord'));
     } catch (e) { handleAuthError(e); }
   }
+
+  const BOT_OFFLINE_MS = 5 * 60_000; // the bot checks in every minute
+  const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
+    category: el.dataset.category,
+    toggle: el.querySelector('input'),
+    channel: el.querySelector('select'),
+  }));
+
+  function renderDiscord({ posts, channels, botSeenAt, nextSummaryAt }) {
+    const online = botSeenAt && Date.now() - new Date(botSeenAt) < BOT_OFFLINE_MS;
+    document.getElementById('bot-status').textContent = online
+      ? 'The Discord bot is connected. Each kind of post can go to its own channel.'
+      : botSeenAt
+        ? 'The Discord bot was last connected ' + fmtTime(botSeenAt) + '. Posts wait up to 7 days for it.'
+        : 'Set ORG_SERVER_ADMIN_TOKEN in the Discord bot\'s .env and restart it. Its channels then appear here within a minute.';
+    document.getElementById('summary-hint').textContent =
+      'Activity and top members of the last 7 days, every ' +
+      new Date(nextSummaryAt).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + ' your time.';
+
+    for (const { category, toggle, channel } of postRows) {
+      const { enabled, channelId } = posts[category];
+      toggle.checked = enabled;
+      channel.replaceChildren(new Option('Pick a channel', ''));
+      for (const c of channels) {
+        channel.add(new Option('#' + c.name + (c.canPost ? '' : ' (bot can\'t post here)'), c.id));
+      }
+      if (channelId && !channels.some(c => c.id === channelId)) {
+        channel.add(new Option('Channel no longer available', channelId));
+      }
+      channel.value = channelId ?? '';
+    }
+  }
+
+  document.getElementById('discord-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const saved = document.getElementById('discord-saved');
+    const show = (text, ok) => {
+      saved.textContent = text;
+      saved.className = ok ? 'ok-text' : 'err-text';
+    };
+    const unset = postRows.find(r => r.toggle.checked && !r.channel.value);
+    if (unset) {
+      show('Pick a channel for each post you switch on.', false);
+      unset.channel.focus();
+      return;
+    }
+    try {
+      await api('/api/discord', {
+        method: 'PATCH',
+        body: JSON.stringify(Object.fromEntries(postRows.map(r =>
+          [r.category, { enabled: r.toggle.checked, channelId: r.channel.value || null }]))),
+      });
+      show('Saved!', true);
+      setTimeout(() => show('', true), 2500);
+    } catch (e) {
+      if (!handleAuthError(e)) show('Could not save. Try again in a moment.', false);
+    }
+  });
 
   document.getElementById('settings-form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -153,12 +213,7 @@
 
   function handleAuthError(e) {
     if (e.status === 401) {
-      stopPolling();
-      localStorage.removeItem(TOKEN_KEY);
-      token = '';
-      dashboard.hidden = true;
-      authGate.hidden = false;
-      setStatus('Invalid auth token.', 'error');
+      signOut('That token isn\'t valid.', 'error');
       return true;
     }
     return false;
@@ -205,26 +260,41 @@
     } catch (e) { handleAuthError(e); }
   }
 
+  const boardMetric = document.getElementById('board-metric');
+  const boardPeriod = document.getElementById('board-period');
+
+  async function refreshLeaderboard() {
+    const metric = boardMetric.value;
+    const period = boardPeriod.value;
+    try {
+      const board = await api('/api/leaderboard/' + metric + '?limit=10&period=' + period);
+      if (metric !== boardMetric.value || period !== boardPeriod.value) return; // a newer pick is loading
+      document.getElementById('board-unit').textContent = board.unit === 'count' ? 'Sessions' : board.unit;
+      renderRows('leaderboard-table', 'leaderboard-empty', board.entries.filter(e => e.value > 0), e =>
+        '<td class="rank">' + esc(e.rank) + '</td>' +
+        '<td>' + esc(e.username) + '</td>' +
+        '<td>' + esc(Number(e.value).toLocaleString()) + '</td>'
+      );
+    } catch (e) { handleAuthError(e); }
+  }
+
+  boardMetric.addEventListener('change', refreshLeaderboard);
+  boardPeriod.addEventListener('change', refreshLeaderboard);
+
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [allMembers, ships, blueprints, leaderboard] = await Promise.all([
-        api('/api/members?status=all&limit=500'),
+      const [allMembers, ships, blueprints] = await Promise.all([
+        api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
         api('/api/members/ships'),
         api('/api/blueprints'),
-        api('/api/leaderboard/sessions?period=week&limit=10'),
+        refreshLeaderboard(),
       ]);
 
       const pending  = (allMembers || []).filter(m => m.status === 'pending');
       const approved = (allMembers || []).filter(m => m.status === 'approved');
 
       renderPending(pending);
-
-      renderRows('leaderboard-table', 'leaderboard-empty', leaderboard.entries, e =>
-        '<td class="rank">' + esc(e.rank) + '</td>' +
-        '<td>' + esc(e.username) + '</td>' +
-        '<td>' + esc(e.value) + '</td>'
-      );
 
       renderRows('members-table', 'members-empty', approved, m =>
         '<td>' + esc(m.username) + '</td>' +
@@ -238,7 +308,8 @@
         '<td>' + esc(s.name) + '</td>' +
         '<td>' + esc(s.type) + '</td>' +
         '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
-        '<td>' + esc(s.count) + '</td>'
+        '<td>' + esc(s.count) + '</td>' +
+        '<td>' + esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) + '</td>'
       );
 
       renderRows('blueprints-table', 'blueprints-empty', blueprints, b =>
@@ -264,13 +335,46 @@
 
   // ── Auth ───────────────────────────────────────────────────────────────────
 
+  function signOut(message, kind) {
+    stopPolling();
+    localStorage.removeItem(TOKEN_KEY);
+    token = '';
+    isAdmin = false;
+    tokenInput.value = '';
+    dashboard.hidden = true;
+    authGate.hidden = false;
+    setStatus(message || '', kind);
+  }
+
+  // Finds out what the token may do before loading anything that depends on it
+  async function connect() {
+    try {
+      isAdmin = (await api('/api/session')).isAdmin;
+    } catch (e) {
+      if (!handleAuthError(e)) setStatus('Could not reach the server. Try again in a moment.', 'error');
+      return;
+    }
+    localStorage.setItem(TOKEN_KEY, token);
+    document.getElementById('view-only').hidden = isAdmin;
+    document.getElementById('settings-tab').hidden = !isAdmin;
+    if (!isAdmin && document.getElementById('settings-tab').classList.contains('active')) {
+      document.querySelector('.tab[data-tab="overview"]').click();
+    }
+    startPolling();
+  }
+
   tokenSave.addEventListener('click', () => {
     const value = tokenInput.value.trim();
     if (!value) { setStatus('Enter a token.', 'error'); return; }
     token = value;
-    localStorage.setItem(TOKEN_KEY, token);
     setStatus('Connecting…', '');
-    startPolling();
+    connect();
+  });
+
+  document.getElementById('sign-out').addEventListener('click', () => signOut());
+  document.getElementById('admin-sign-in').addEventListener('click', () => {
+    signOut();
+    tokenInput.focus();
   });
 
   tokenInput.addEventListener('keydown', e => {
@@ -279,6 +383,6 @@
 
   if (token) {
     tokenInput.value = token;
-    startPolling();
+    connect();
   }
 })();

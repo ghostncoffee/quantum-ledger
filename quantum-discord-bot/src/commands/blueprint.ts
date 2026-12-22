@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchBlueprints, BlueprintEntry } from '../lib/orgClient';
 import { joinWithLimit, truncate } from '../lib/format';
+import { findClosest } from '../lib/match';
 
 const MAX_DESCRIPTION_LENGTH = 4096;
 const MAX_FIELD_LENGTH = 1024;
@@ -28,7 +29,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   const query = interaction.options.getString('name');
 
   const embed = query
-    ? buildMatchEmbed(query, findClosestBlueprint(query, blueprints))
+    ? buildMatchEmbed(query, findClosest(query, blueprints, (bp) => bp.product_name))
     : buildListEmbed(blueprints);
 
   await interaction.editReply({ embeds: [embed] });
@@ -58,45 +59,4 @@ function buildMatchEmbed(query: string, match: BlueprintEntry): EmbedBuilder {
   }
 
   return embed;
-}
-
-// Exact match, then substring containment (shortest name wins), then Levenshtein distance.
-function findClosestBlueprint(query: string, blueprints: BlueprintEntry[]): BlueprintEntry {
-  const q = query.toLowerCase();
-
-  const exact = blueprints.find((bp) => bp.product_name.toLowerCase() === q);
-  if (exact) return exact;
-
-  const substringMatches = blueprints.filter((bp) => bp.product_name.toLowerCase().includes(q));
-  if (substringMatches.length) {
-    return substringMatches.sort((a, b) => a.product_name.length - b.product_name.length)[0];
-  }
-
-  let best = blueprints[0];
-  let bestDistance = levenshtein(q, best.product_name.toLowerCase());
-  for (const bp of blueprints.slice(1)) {
-    const distance = levenshtein(q, bp.product_name.toLowerCase());
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = bp;
-    }
-  }
-  return best;
-}
-
-function levenshtein(a: string, b: string): number {
-  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-
-  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
-  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
-
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      dp[i][j] = a[i - 1] === b[j - 1]
-        ? dp[i - 1][j - 1]
-        : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
-    }
-  }
-
-  return dp[a.length][b.length];
 }

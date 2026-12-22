@@ -8,17 +8,28 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 
 ### Before you update
 - **Docker: save your Server ID and Auth Token first.** Earlier versions kept the generated values inside the container, so replacing it disconnects every member. Follow the steps under [Updating](README.md#option-a--docker-recommended-for-vps--linux)
+- **Officers need the new Admin Token** to approve members or change settings. After the first start, find `ADMIN_TOKEN` in the data folder's `.env` and sign in to the dashboard with it. Members don't need to change anything
+- **Discord bot:** update it too, then [follow its own steps](../quantum-discord-bot/CHANGELOG.md)
 
 ### Added
 - `payout` leaderboard, which the README listed but the server rejected
 - Leaderboard responses include the `unit` of their values
+- **Admin token:** approving members and changing settings needs the new `ADMIN_TOKEN`, generated on first start and saved in the data folder's `.env`. The shared token still syncs apps and opens the dashboard, view only
+- **Discord posts:** weekly summaries, blueprint unlocks and approval requests, each with its own switch and channel under **Settings**. Needs the updated [Quantum Discord Bot](../quantum-discord-bot/)
+- The dashboard shows every leaderboard, for any period
+- The dashboard's **Ships** tab shows who owns each ship
+- The dashboard has a **Sign out** button
 - Docker images are also tagged with their version number, so update tools can follow new versions
-- The new optional [Quantum Discord Bot](../quantum-discord-bot/) can post org stats, ships and blueprints from this server
+- The new optional [Quantum Discord Bot](../quantum-discord-bot/) shows org stats, leaderboards, ships and blueprints from this server
 
 ### Changed
 - The `mining`, `salvage` and `refining` leaderboards rank by SCU. They always showed 0 before, because sessions have no price when they are logged. Sessions already on the server count too
+- "All time" keeps counting sessions after they are deleted at the end of the retention period. Sessions deleted before this update can't be recovered
 - The dashboard says "Org" instead of "Clan"
 - The server, desktop app and Discord bot now share one version number
+
+### Removed
+- `DISCORD_WEBHOOK_URL`, which never did anything. Discord posts replace it
 
 ### Fixed
 - Members who aren't approved no longer appear in recent activity or the org member count (also used by the Discord bot)

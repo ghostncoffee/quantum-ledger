@@ -177,3 +177,61 @@ tr:last-child td { border-bottom: none; }
 }
 .form-actions button:hover { opacity: 0.85; }
 .ok-text { color: var(--ok); font-size: 13px; }
+
+/* ── Sign-in state ───────────────────────────────────────────────────────── */
+.header-side { display: flex; align-items: center; gap: 16px; }
+.btn-plain {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-plain:hover { border-color: var(--accent); }
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+.notice strong { color: var(--text); }
+
+/* ── Leaderboard pickers ─────────────────────────────────────────────────── */
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
+.panel-heading h2 { margin: 0; }
+.pickers { display: flex; gap: 8px; }
+select {
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+select:focus { outline: none; border-color: var(--accent); }
+
+/* ── Discord posts ───────────────────────────────────────────────────────── */
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.err-text { color: var(--err); font-size: 13px; }
+.post-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.post-row select { width: 260px; max-width: 45%; }
+.post-toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+.post-toggle input { margin: 3px 0 0; accent-color: var(--accent); }
+.post-toggle strong { display: block; font-weight: 500; }
+.post-toggle small { color: var(--muted); font-size: 12px; }
+#discord-form .form-actions { margin-top: 16px; }

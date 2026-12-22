@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+
+async function main(): Promise<void> {
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'org-discord-test-'));
+  process.env.SERVER_ID = 'test';
+  process.env.AUTH_TOKEN = 'member-token';
+  process.env.ADMIN_TOKEN = 'admin-token';
+
+  const { db, initDb } = await import('../db');
+  const { lastSummaryTime } = await import('../lib/discordPosts');
+  const { requireAuth, requireAdmin } = await import('../middleware/auth');
+  await initDb();
+
+  const app = express().use(express.json(), requireAuth);
+  app.use('/upload', (await import('./upload')).default);
+  app.use('/settings', (await import('./settings')).default);
+  app.use('/discord', requireAdmin, (await import('./discord')).default);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+
+  const call = async (method: string, url: string, body?: object, token = 'admin-token') => {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${url}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: body && JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() as any };
+  };
+  const channels = [{ id: '11', name: 'news', canPost: true }, { id: '22', name: 'officers', canPost: true }];
+  const poll = async () => (await call('POST', '/discord/poll', { channels })).body.posts;
+  const now = () => new Date().toISOString();
+  const blueprints = (username: string, ...names: [string, string | null][]) =>
+    call('POST', '/upload/blueprints', { username, blueprints: names.map(([product_name, discovered_at]) => ({ product_name, discovered_at })) });
+  const approve = (username: string) => db.run("UPDATE members SET status = 'approved' WHERE username = ?", [username]);
+
+  // Mondays 09:00 UTC, also on the day itself.
+  const last = (iso: string) => lastSummaryTime(new Date(iso)).toISOString();
+  assert.equal(last('2026-12-22T13:00:00Z'), '2026-12-21T09:00:00.000Z');
+  assert.equal(last('2026-12-21T09:00:00Z'), '2026-12-21T09:00:00.000Z');
+  assert.equal(last('2026-12-21T08:59:59Z'), '2026-12-14T09:00:00.000Z');
+  assert.equal(last('2026-12-20T23:00:00Z'), '2026-12-14T09:00:00.000Z');
+
+  // Only an admin can see or change any of this.
+  assert.equal((await call('GET', '/discord', undefined, 'member-token')).status, 403);
+  assert.equal((await call('POST', '/discord/poll', { channels }, 'member-token')).status, 403);
+
+  // Everything is off to begin with, and nothing from before is posted once it's switched on.
+  await call('POST', '/upload/hangar', { username: 'ana', ships: [] });
+  assert.deepEqual(await poll(), []);
+  assert.equal((await call('PATCH', '/discord', { summary: { enabled: true, channelId: null } })).status, 400);
+  assert.equal((await call('PATCH', '/discord', { approvals: { enabled: true, channelId: '22' } })).status, 200);
+  assert.deepEqual(await poll(), []);
+
+  // One switch doesn't affect the others, and each goes to its own channel.
+  await approve('ana');
+  await blueprints('ana', ['Gadget', now()]);
+  await call('POST', '/upload/hangar', { username: 'eve', ships: [] });
+  await call('POST', '/upload/hangar', { username: 'bob', ships: [] });
+  await blueprints('eve', ['Gizmo', now()]);
+  let posts = await poll();
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].channelId, '22');
+  assert.deepEqual(posts[0].items, [{ username: 'eve' }, { username: 'bob' }]);
+
+  // Unconfirmed posts are offered again. Someone already dealt with is dropped.
+  await approve('eve');
+  posts = await poll();
+  assert.deepEqual(posts[0].items, [{ username: 'bob' }]);
+  await call('POST', '/discord/posted', { ids: posts[0].ids });
+  assert.deepEqual(await poll(), []);
+
+  // Only new unlocks by approved members, not the history an app sends when it first connects.
+  await call('PATCH', '/discord', { blueprints: { enabled: true, channelId: '11' } });
+  const sqliteNow = (await db.get("SELECT datetime('now') AS t")).t;
+  await blueprints('ana', ['Old', '2026-01-01T00:00:00Z'], ['Undated', null], ['New', now()], ['Newer', sqliteNow], ['Gadget', now()]);
+  await blueprints('bob', ['Secret', now()]);
+  posts = await poll();
+  assert.deepEqual(posts.map((p: any) => [p.category, p.channelId, p.items]), [
+    ['blueprints', '11', [{ username: 'ana', blueprints: ['New', 'Newer'] }]],
+  ]);
+
+  // Switching a category off drops what it had waiting.
+  await call('PATCH', '/discord', { blueprints: { enabled: false, channelId: '11' } });
+  await call('PATCH', '/discord', { blueprints: { enabled: true, channelId: '11' } });
+  assert.deepEqual(await poll(), []);
+
+  // The weekly summary waits for the next Monday, then comes once.
+  await call('POST', '/upload/session', { username: 'ana', session_type: 'hauling', occurred_at: now(), data: { agreed_payout: 5000 } });
+  await call('PATCH', '/discord', { summary: { enabled: true, channelId: '11' } });
+  assert.deepEqual(await poll(), []);
+  await db.run(`UPDATE server_settings SET value = '"2026-01-05T09:00:00.000Z"' WHERE key = 'discordSummaryFor'`);
+  posts = await poll();
+  assert.equal(posts[0].category, 'summary');
+  assert.equal(posts[0].items[0].sessionCount, 1);
+  assert.equal(posts[0].items[0].blueprintCount, 4);
+  assert.deepEqual(posts[0].items[0].leaders, [
+    { metric: 'sessions', unit: 'count', username: 'ana', value: 1 },
+    { metric: 'payout', unit: 'UEC', username: 'ana', value: 5000 },
+  ]);
+  await call('POST', '/discord/posted', { ids: posts[0].ids });
+  assert.deepEqual(await poll(), []);
+
+  // The dashboard gets the bot's channels. Members don't see any of it in the org settings.
+  const state = (await call('GET', '/discord')).body;
+  assert.deepEqual(state.channels, channels);
+  assert.ok(Date.now() - Date.parse(state.botSeenAt) < 10_000);
+  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server' });
+
+  console.log('discord posts: ok');
+}
+
+main().then(() => process.exit(0), err => { console.error(err); process.exit(1); });

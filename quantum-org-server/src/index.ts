@@ -3,7 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { config } from './config/env';
 import { initDb } from './db';
-import { requireAuth } from './middleware/auth';
+import { requireAdmin, requireAuth } from './middleware/auth';
 import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit';
 import { logger } from './lib/logger';
 import { startAggregationJob } from './jobs/aggregateStats';
@@ -16,6 +16,7 @@ import statsRouter       from './routes/stats';
 import blueprintsRouter  from './routes/blueprints';
 import leaderboardRouter from './routes/leaderboard';
 import settingsRouter    from './routes/settings';
+import discordRouter     from './routes/discord';
 
 async function main(): Promise<void> {
   await initDb();
@@ -40,12 +41,16 @@ async function main(): Promise<void> {
   app.use('/api/health', healthLimiter, healthRouter);
 
   // Authenticated + rate-limited
+  app.get('/api/session',     apiLimiter,    requireAuth, (_req, res) => {
+    res.json({ isAdmin: res.locals.isAdmin });
+  });
   app.use('/api/upload',      uploadLimiter, requireAuth, uploadRouter);
   app.use('/api/members',     apiLimiter,    requireAuth, membersRouter);
   app.use('/api/stats',       apiLimiter,    requireAuth, statsRouter);
   app.use('/api/blueprints',  apiLimiter,    requireAuth, blueprintsRouter);
   app.use('/api/leaderboard', apiLimiter,    requireAuth, leaderboardRouter);
   app.use('/api/settings',   apiLimiter,    requireAuth, settingsRouter);
+  app.use('/api/discord',    apiLimiter,    requireAuth, requireAdmin, discordRouter);
 
   // Global error handler — never leak internal details to the client
   app.use((err: any, _req: any, res: any, _next: any) => {
@@ -57,6 +62,10 @@ async function main(): Promise<void> {
     logger.info(`Quantum Org Server listening on port ${config.port}`);
     logger.info(`Server ID: ${config.serverId}`);
     logger.info(`Auth token is AUTH_TOKEN in .env, or in the data folder's .env if it was generated — share it with org members so they can configure the desktop app.`);
+    logger.info(`Admin token is ADMIN_TOKEN in the same place — it approves members and changes settings, so only give it to officers.`);
+    if (config.adminToken === config.authToken) {
+      logger.warn('ADMIN_TOKEN is the same as AUTH_TOKEN, so every member can approve people and change settings.');
+    }
   });
 
   // Background jobs

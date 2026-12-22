@@ -12,12 +12,14 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'org-server-test-'));
   process.env.SERVER_ID = 'test';
   process.env.AUTH_TOKEN = 'test';
+  process.env.ADMIN_TOKEN = 'test-admin';
 
   const { db, initDb } = await import('../db');
   const { aggregate } = await import('../jobs/aggregateStats');
   await initDb();
 
   const app = express().use(express.json());
+  app.use((_req, res, next) => { res.locals.isAdmin = true; next(); });
   app.use('/upload', (await import('./upload')).default);
   app.use('/members', (await import('./members')).default);
   app.use('/stats', (await import('./stats')).default);
@@ -115,6 +117,23 @@ async function main(): Promise<void> {
   assert.equal((await get('/stats/clan')).memberCount, 3);
   assert.ok((await get('/stats/activity/recent')).some((a: any) => a.username === 'eve'));
   assert.equal((await board('payout')).eve, 999_999);
+
+  // Old sessions are deleted, but "all time" still counts them. A second cleanup adds nothing.
+  const allTime = async () => [
+    await board('payout', 'all_time'), await board('mining', 'all_time'), await board('salvage', 'all_time'),
+    await board('refining', 'all_time'), await board('sessions', 'all_time'),
+    await get('/stats/clan?period=all_time'),
+    (await get('/members')).map((m: any) => [m.username, m.session_count]).sort(),
+  ];
+  const before = await allTime();
+  const { cleanup } = await import('../jobs/cleanupOldData');
+  await db.run("UPDATE uploaded_sessions SET uploaded_at = datetime('now', '-91 days') WHERE occurred_at < ? OR session_type <> 'contract'", [hoursAgo(24)]);
+  await cleanup();
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM uploaded_sessions')).n, 3);
+  assert.deepEqual(await allTime(), before);
+  await cleanup();
+  assert.deepEqual(await allTime(), before);
+  assert.deepEqual(await board('mining'), { unit: 'SCU', ana: 0, ben: 0, eve: 0 });
 
   console.log('leaderboards and member approval: ok');
 }

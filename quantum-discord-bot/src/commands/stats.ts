@@ -1,22 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchClanStats, StatsPeriod } from '../lib/orgClient';
-
-const PERIOD_LABELS: Record<StatsPeriod, string> = {
-  today: 'Today',
-  week: 'This Week',
-  month: 'This Month',
-  all_time: 'All Time',
-};
-
-const TYPE_EMOJI: Record<string, string> = {
-  mining: '⛏️',
-  hauling: '🚚',
-  contract: '💥',
-  salvage: '♻️',
-  refining: '🔧',
-  trading: '📦',
-  crafting: '🛠️',
-};
+import { capitalize } from '../lib/format';
+import { EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS, TYPE_EMOJI } from '../lib/labels';
 
 export const data = new SlashCommandBuilder()
   .setName('stats')
@@ -24,13 +9,8 @@ export const data = new SlashCommandBuilder()
   .addStringOption((option) =>
     option
       .setName('period')
-      .setDescription('Time range (defaults to this week)')
-      .addChoices(
-        { name: 'Today', value: 'today' },
-        { name: 'This Week', value: 'week' },
-        { name: 'This Month', value: 'month' },
-        { name: 'All Time', value: 'all_time' },
-      ),
+      .setDescription('Time range (defaults to the last 7 days)')
+      .addChoices(...PERIOD_CHOICES),
   );
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -48,7 +28,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 
   const embed = new EmbedBuilder()
     .setTitle(`📊 Org Activity — ${PERIOD_LABELS[period]}`)
-    .setColor(0x5865f2)
+    .setColor(EMBED_COLOR)
     .addFields(
       { name: 'Sessions logged', value: String(stats.sessionCount), inline: true },
       { name: 'Active members', value: `${stats.activeMembers} / ${stats.memberCount}`, inline: true },
@@ -58,8 +38,4 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     .setTimestamp();
 
   await interaction.editReply({ embeds: [embed] });
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }

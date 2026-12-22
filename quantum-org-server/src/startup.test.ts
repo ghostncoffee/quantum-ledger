@@ -26,7 +26,7 @@ async function startOnce(name: string, env: Record<string, string>, envFile = ''
   fs.writeFileSync(path.join(app, '.env'), envFile);
 
   const port = await freePort();
-  const { SERVER_ID, AUTH_TOKEN, DATA_DIR, ...inherited } = process.env;
+  const { SERVER_ID, AUTH_TOKEN, ADMIN_TOKEN, DATA_DIR, ...inherited } = process.env;
   const child = spawn(process.execPath, ['--import', 'tsx', path.join(app, 'src/index.ts')], {
     cwd: app,
     env: { ...inherited, SERVER_PORT: String(port), ...env },
@@ -42,11 +42,19 @@ async function startOnce(name: string, env: Record<string, string>, envFile = ''
       try {
         const health: any = await (await fetch(`${base}/api/health`)).json();
         const page = await fetch(`${base}/`);
+        const isAdmin = async (token: string | null) => {
+          const res = await fetch(`${base}/api/session`, { headers: { Authorization: `Bearer ${token}` } });
+          return ((await res.json()) as any).isAdmin;
+        };
+        const generatedToken = output.match(/Generated AUTH_TOKEN: (\w+)/)?.[1] ?? null;
+        const adminToken = output.match(/Generated ADMIN_TOKEN: (\w+)/)?.[1] ?? null;
         const accepts = async (token: string) =>
           (await fetch(`${base}/api/members`, { headers: { Authorization: `Bearer ${token}` } })).status === 200;
         return {
           serverId: health.serverId as string,
-          generatedToken: output.match(/Generated AUTH_TOKEN: (\w+)/)?.[1] ?? null,
+          generatedToken,
+          adminToken,
+          tokensAreAdmin: [await isAdmin(generatedToken), await isAdmin(adminToken)],
           csp: page.headers.get('content-security-policy') ?? '',
           acceptsConfigured: await accepts('configured'),
           acceptsFirst: first ? await accepts(first) : null,
@@ -70,6 +78,10 @@ async function main(): Promise<void> {
   const original = await startOnce('first', { DATA_DIR });
   assert.ok(original.generatedToken);
   first = original.generatedToken;
+
+  // The admin token is a separate one, and only it is an admin.
+  assert.notEqual(original.adminToken, original.generatedToken);
+  assert.deepEqual(original.tokensAreAdmin, [false, true]);
 
   // Over plain http, this directive makes browsers request the script over https and fail.
   assert.match(original.csp, /script-src 'self'/);

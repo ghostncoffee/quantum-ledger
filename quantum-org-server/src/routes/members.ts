@@ -2,17 +2,23 @@ import { Router } from 'express';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
 // GET /api/members
 //   ?status=approved (default) — only approved members (used by ledger proxy)
-//   ?status=pending             — only pending
-//   ?status=all                 — all members (used by admin dashboard)
+//   ?status=pending             — only pending (admin)
+//   ?status=all                 — all members (admin, used by the dashboard)
 router.get('/', async (req, res) => {
   const limit  = Math.min(Number(req.query.limit ?? 200), 500);
   const offset = Math.max(Number(req.query.offset ?? 0), 0);
   const status = String(req.query.status ?? 'approved');
+
+  if ((status === 'pending' || status === 'all') && !res.locals.isAdmin) {
+    res.status(403).json({ error: 'Only an admin can see members who aren\'t approved' });
+    return;
+  }
 
   const params: unknown[] = [];
   let statusFilter = '';
@@ -25,7 +31,8 @@ router.get('/', async (req, res) => {
   try {
     const rows = await db.all(
       `SELECT m.id, m.username, m.status, m.first_seen, m.last_seen,
-              COUNT(DISTINCT s.id)  AS session_count,
+              COUNT(DISTINCT s.id)
+                + COALESCE((SELECT SUM(t.session_count) FROM session_totals t WHERE t.member_id = m.id), 0) AS session_count,
               COUNT(DISTINCT sh.id) AS ship_count
          FROM members m
          LEFT JOIN uploaded_sessions s  ON s.member_id  = m.id
@@ -40,25 +47,33 @@ router.get('/', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// GET /api/members/ships — clan fleet aggregated by ship name (must be before /:username)
+// GET /api/members/ships — clan fleet aggregated by ship name, with who owns each (must be before /:username)
 router.get('/ships', async (_req, res) => {
   try {
     const rows = await db.all(`
-      SELECT sh.name, sh.type,
+      SELECT sh.name, sh.type, m.username,
              COALESCE(MAX(sh.scu_capacity), 0) AS scu_capacity,
              COUNT(*) AS count
       FROM member_ships sh
       JOIN members m ON sh.member_id = m.id
       WHERE m.status = 'approved'
-      GROUP BY sh.name
-      ORDER BY count DESC, sh.name
+      GROUP BY sh.name, m.id
+      ORDER BY count DESC, m.username
     `);
-    res.json(rows);
+    const ships = new Map<string, any>();
+    for (const { name, type, username, scu_capacity, count } of rows) {
+      const ship = ships.get(name) ?? { name, type, scu_capacity: 0, count: 0, owners: [] };
+      ship.scu_capacity = Math.max(ship.scu_capacity, scu_capacity);
+      ship.count += count;
+      ship.owners.push({ username, count });
+      ships.set(name, ship);
+    }
+    res.json([...ships.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)));
   } catch (e: unknown) { routeError(res, e); }
 });
 
 // PATCH /api/members/:id/status — approve, reject, or reset to pending
-router.patch('/:id/status', async (req, res) => {
+router.patch('/:id/status', requireAdmin, async (req, res) => {
   const { status } = req.body;
   if (!['approved', 'rejected', 'pending'].includes(status)) {
     res.status(400).json({ error: 'status must be approved, rejected, or pending' });
@@ -79,7 +94,10 @@ router.get('/:username', async (req, res) => {
       'SELECT id, username, status, first_seen, last_seen, metadata FROM members WHERE username = ?',
       [req.params.username],
     );
-    if (!member) { res.status(404).json({ error: 'Member not found' }); return; }
+    if (!member || (member.status !== 'approved' && !res.locals.isAdmin)) {
+      res.status(404).json({ error: 'Member not found' });
+      return;
+    }
 
     const [sessionCounts, recentActivity, ships] = await Promise.all([
       db.all(

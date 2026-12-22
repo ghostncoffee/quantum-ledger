@@ -48,6 +48,7 @@ export const config = {
   dataDir,
   serverId: ensurePersisted('SERVER_ID', () => crypto.randomUUID()),
   authToken: ensurePersisted('AUTH_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
-  discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || null,
+  // Approving members and changing settings needs this one instead of the shared token.
+  adminToken: ensurePersisted('ADMIN_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
   dataRetentionDays: Number(process.env.DATA_RETENTION_DAYS ?? 90),
 };
