@@ -43,9 +43,9 @@ Head to [**Releases**](https://github.com/ghostncoffee/Quantum-Ledger/releases) 
 | `*-arm64.dmg` | macOS Apple Silicon | Drag to Applications |
 
 > Your data is stored locally and never uploaded anywhere:
-> - **Windows**: `%APPDATA%\quantum-ledger\data\`
-> - **Linux**: `~/.config/quantum-ledger/data/`
-> - **macOS**: `~/Library/Application Support/quantum-ledger/data/`
+> - **Windows**: `%APPDATA%\Quantum Ledger\data\`
+> - **Linux**: `~/.config/Quantum Ledger/data/`
+> - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 
 ### Virus scan results
 
@@ -97,13 +97,13 @@ Output lands in `release/`. The pipeline:
 
 ## Org sync (optional)
 
-The app can optionally sync activity to a self-hosted **Quantum Org Server** run by your org/clan leader. When configured:
+The app can optionally sync activity to a self-hosted **Quantum Org Server** run by your org leader. When configured:
 
 - Each completed session (mining bag, haul delivery, contract, etc.) is uploaded immediately in the background.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
 - If the server is unreachable, the app continues working offline — uploads are not queued or retried, the local record is always authoritative.
 
-To configure, go to **Settings → Clan Sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. The auth token never leaves the desktop app — it is proxied through the local Express backend and never reaches the browser renderer.
+To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. The auth token never leaves the desktop app — it is proxied through the local Express backend and never reaches the browser renderer.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
 

@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Native parts such as date pickers, dropdowns and scrollbars follow the dark theme. */
+:root {
+  color-scheme: dark;
+}
+
 body {
   background-color: #0a0e1a;
   color: #e2e8f0;
@@ -32,6 +37,9 @@ input:focus, select:focus, textarea:focus {
 }
 input::placeholder, textarea::placeholder {
   color: #64748b;
+}
+input[type='checkbox'] {
+  accent-color: #3b82f6;
 }
 select option {
   background: #0f1629;

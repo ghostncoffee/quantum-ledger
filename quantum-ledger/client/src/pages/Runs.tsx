@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
+import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
 import { Plus, Play, CheckCircle, Trash2 } from 'lucide-react';
 
 function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -64,7 +64,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Run Type *</label>
             <select value={form.type} onChange={e => set('type', e.target.value)} required>
-              {RUN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              {RUN_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
             </select>
           </div>
         </div>
@@ -172,7 +172,7 @@ export function Runs() {
       <div className="flex gap-2">
         <select className="w-40" value={filter.type} onChange={e => setFilter(f => ({ ...f, type: e.target.value }))}>
           <option value="">All types</option>
-          {RUN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          {RUN_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
         </select>
         <select className="w-40" value={filter.status} onChange={e => setFilter(f => ({ ...f, status: e.target.value }))}>
           <option value="">All statuses</option>

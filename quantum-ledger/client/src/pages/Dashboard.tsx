@@ -5,7 +5,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, fmtDuration, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
+import { fmtCurrency, fmtLabel, fmtDuration, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 
 export function Dashboard() {
@@ -40,7 +40,7 @@ export function Dashboard() {
   const recentRuns = (allRuns as any[]).slice(0, 10);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-100">Dashboard</h1>
@@ -51,7 +51,7 @@ export function Dashboard() {
           <span className="text-xs text-slate-500">Filter activity:</span>
           <select className="w-36" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
             <option value="">All types</option>
-            {RUN_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            {RUN_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
           </select>
         </div>
       </div>

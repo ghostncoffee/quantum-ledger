@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { SettingsSection } from '@/components/SettingsSection';
+import { Field } from '@/components/ui/Field';
+import { settingsApi } from '@/lib/api';
+
+/** The saved settings keep their original "clan" names, so existing setups carry on working. */
+export function OrgSyncSettings({ settings }: { settings: any }) {
+  const qc = useQueryClient();
+  const savedEnabled = settings?.clanSyncEnabled === 'true';
+  const savedHandle: string = settings?.clanHandle ?? '';
+  const savedUrl: string = settings?.clanServerUrl ?? '';
+  const savedServerId: string = settings?.clanServerId ?? '';
+  const hasToken = settings?.clanAuthTokenSet === 'true';
+
+  const [enabled, setEnabled] = useState(false);
+  const [handle, setHandle] = useState('');
+  const [serverUrl, setServerUrl] = useState('');
+  const [serverId, setServerId] = useState('');
+  const [authToken, setAuthToken] = useState('');
+
+  useEffect(() => {
+    setEnabled(savedEnabled);
+    setHandle(savedHandle);
+    setServerUrl(savedUrl);
+    setServerId(savedServerId);
+  }, [savedEnabled, savedHandle, savedUrl, savedServerId]);
+
+  const save = useMutation({
+    mutationFn: () => settingsApi.update({
+      clanSyncEnabled: enabled,
+      clanHandle: handle,
+      clanServerUrl: serverUrl,
+      clanServerId: serverId,
+      clanAuthToken: authToken,
+    }),
+    onSuccess: (result: any) => {
+      // The server trims what was typed, so show what it kept.
+      setHandle(result.clanHandle);
+      setServerUrl(result.clanServerUrl);
+      setServerId(result.clanServerId);
+      setAuthToken('');
+      qc.invalidateQueries({ queryKey: ['settings'] });
+    },
+  });
+
+  return (
+    <SettingsSection
+      title="Org sync"
+      description="Share completed sessions, blueprints and your ships with your org's Quantum Org Server. Your org leader can give you the server details."
+      toggle={{ label: 'Share with my org', checked: enabled, onChange: setEnabled }}
+      onSave={() => save.mutate()}
+      saving={save.isPending}
+      savingLabel={enabled ? 'Checking connection…' : undefined}
+      changed={enabled !== savedEnabled || handle !== savedHandle || serverUrl !== savedUrl || serverId !== savedServerId || authToken !== ''}
+      saved={save.isSuccess}
+      error={save.error && ((save.error as any).response?.data?.error ?? 'Failed to save org sync settings.')}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Your handle">
+          <input type="text" value={handle} onChange={e => setHandle(e.target.value)} placeholder="In-game handle shown to your org" />
+        </Field>
+        <Field label="Server URL">
+          <input type="text" value={serverUrl} onChange={e => setServerUrl(e.target.value)} placeholder="https://org.example.com" />
+        </Field>
+        <Field label="Server ID">
+          <input type="text" value={serverId} onChange={e => setServerId(e.target.value)} placeholder="Shown on the server's dashboard" />
+        </Field>
+        <Field label="Auth token">
+          <input
+            type="password"
+            value={authToken}
+            onChange={e => setAuthToken(e.target.value)}
+            placeholder={hasToken ? 'Saved. Leave blank to keep it' : 'From your org leader'}
+            autoComplete="off"
+          />
+        </Field>
+      </div>
+    </SettingsSection>
+  );
+}

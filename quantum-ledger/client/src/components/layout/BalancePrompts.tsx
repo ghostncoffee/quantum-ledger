@@ -5,7 +5,7 @@ import { telemetryApi } from '@/lib/api';
 import { useBalanceChanges, type BalanceChange } from '@/hooks/useTelemetry';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { EXPENSE_CATEGORIES, fmtCurrency } from '@/lib/utils';
+import { EXPENSE_CATEGORIES, fmtCurrency, fmtLabel } from '@/lib/utils';
 
 const SHOWN = 3;
 
@@ -36,7 +36,7 @@ function Prompt({ change, onDone }: { change: BalanceChange; onDone: () => void 
       {spent && (
         <>
           <select aria-label="Expense category" className="w-32" value={category} onChange={e => setCategory(e.target.value)}>
-            {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{fmtLabel(c)}</option>)}
           </select>
           <input
             aria-label="Item name" className="w-40" placeholder="Item (optional)"

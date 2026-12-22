@@ -4,12 +4,16 @@ interface StatCardProps {
   label: string;
   value: string;
   sub?: string;
-  trend?: 'up' | 'down' | 'neutral';
+  trend?: 'up' | 'down' | 'neutral' | 'info' | 'warn';
   className?: string;
 }
 
 export function StatCard({ label, value, sub, trend, className }: StatCardProps) {
-  const trendColor = trend === 'up' ? 'text-emerald-400' : trend === 'down' ? 'text-red-400' : 'text-slate-300';
+  const trendColor = trend === 'up' ? 'text-emerald-400'
+    : trend === 'down' ? 'text-red-400'
+    : trend === 'info' ? 'text-blue-400'
+    : trend === 'warn' ? 'text-amber-400'
+    : 'text-slate-300';
   return (
     <div className={cn('rounded-xl border border-[#1e2d4f] bg-[#141c35] p-4', className)}>
       <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{label}</p>

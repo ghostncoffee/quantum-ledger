@@ -55,6 +55,10 @@
         "filter": ["**/*"]
       },
       {
+        "from": "build-assets/icon.png",
+        "to": "icon.png"
+      },
+      {
         "from": "../third_party",
         "to": "third_party"
       }

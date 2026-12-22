@@ -5,7 +5,7 @@ import { locationsApi, gamesApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, fmt, findStarCitizenGame } from '@/lib/utils';
+import { fmtCurrency, fmt, fmtDate, findStarCitizenGame } from '@/lib/utils';
 import {
   MapPin, Package, Flame, Truck, TrendingUp, Activity,
   ChevronDown, ChevronRight, ExternalLink, Pickaxe,
@@ -172,7 +172,7 @@ function LocationCard({ loc, currency }: { loc: any; currency: string }) {
                     </Link>
                   )}
                 </Td>
-                <Td className="text-slate-500 text-xs">{b.committed_at ? new Date(b.committed_at).toLocaleDateString() : '—'}</Td>
+                <Td className="text-slate-500 text-xs">{fmtDate(b.committed_at)}</Td>
               </Tr>
             ))}
           </tbody>
