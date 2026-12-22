@@ -15,6 +15,7 @@ export interface FleetShip {
   type: string;
   scu_capacity: number;
   count: number;
+  owners?: { username: string; count: number }[]; // missing on older org servers
 }
 
 export interface BlueprintEntry {

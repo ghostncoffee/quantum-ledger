@@ -47,20 +47,28 @@ router.get('/', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// GET /api/members/ships — clan fleet aggregated by ship name (must be before /:username)
+// GET /api/members/ships — clan fleet aggregated by ship name, with who owns each (must be before /:username)
 router.get('/ships', async (_req, res) => {
   try {
     const rows = await db.all(`
-      SELECT sh.name, sh.type,
+      SELECT sh.name, sh.type, m.username,
              COALESCE(MAX(sh.scu_capacity), 0) AS scu_capacity,
              COUNT(*) AS count
       FROM member_ships sh
       JOIN members m ON sh.member_id = m.id
       WHERE m.status = 'approved'
-      GROUP BY sh.name
-      ORDER BY count DESC, sh.name
+      GROUP BY sh.name, m.id
+      ORDER BY count DESC, m.username
     `);
-    res.json(rows);
+    const ships = new Map<string, any>();
+    for (const { name, type, username, scu_capacity, count } of rows) {
+      const ship = ships.get(name) ?? { name, type, scu_capacity: 0, count: 0, owners: [] };
+      ship.scu_capacity = Math.max(ship.scu_capacity, scu_capacity);
+      ship.count += count;
+      ship.owners.push({ username, count });
+      ships.set(name, ship);
+    }
+    res.json([...ships.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)));
   } catch (e: unknown) { routeError(res, e); }
 });
 

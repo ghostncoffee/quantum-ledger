@@ -33,6 +33,10 @@ async function main(): Promise<void> {
   const member = call('member-token');
   const admin = call('admin-token');
 
+  await db.run(`INSERT INTO member_ships (member_id, name, type, scu_capacity) VALUES
+    ('1', 'Caterpillar', 'trading', 576), ('1', 'Prospector', 'mining', 32), ('1', 'Prospector', 'mining', NULL),
+    ('2', 'Prospector', 'mining', 32)`);
+
   assert.equal((await call('wrong')('GET', '/members')).status, 401);
 
   // What the desktop app and an un-updated bot use keeps working with the shared token.
@@ -52,6 +56,12 @@ async function main(): Promise<void> {
   assert.equal((await member('GET', '/settings')).body.clanName, 'Nine Tails');
   assert.equal((await admin('PATCH', '/members/2/status', { status: 'approved' })).status, 200);
   assert.equal((await member('GET', '/members')).body.length, 2);
+
+  // Each ship lists its owners, including eve's now they are approved.
+  assert.deepEqual((await member('GET', '/members/ships')).body, [
+    { name: 'Prospector', type: 'mining', scu_capacity: 32, count: 3, owners: [{ username: 'ana', count: 2 }, { username: 'eve', count: 1 }] },
+    { name: 'Caterpillar', type: 'trading', scu_capacity: 576, count: 1, owners: [{ username: 'ana', count: 1 }] },
+  ]);
 
   console.log('admin access: ok');
 }

@@ -249,7 +249,8 @@
         '<td>' + esc(s.name) + '</td>' +
         '<td>' + esc(s.type) + '</td>' +
         '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
-        '<td>' + esc(s.count) + '</td>'
+        '<td>' + esc(s.count) + '</td>' +
+        '<td>' + esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) + '</td>'
       );
 
       renderRows('blueprints-table', 'blueprints-empty', blueprints, b =>
