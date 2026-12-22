@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { wasReportedByGame } from '../lib/telemetryMonitor';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { syncSession } from '../lib/clanSync';
 
@@ -77,7 +76,6 @@ router.delete('/hauls/:id', async (req, res) => {
 // ─── Commit: check-in haul → auto-stock inventory ─────────────────────────────
 router.post('/hauls/:id/commit', async (req, res) => {
   const { location } = req.body;
-  const locationFromGame = wasReportedByGame(location);
   try {
     const haul = await db.get(
       `SELECT sh.*, r.game_id FROM salvage_hauls sh
@@ -90,8 +88,8 @@ router.post('/hauls/:id/commit', async (req, res) => {
     // (Re-stocking on every commit was double/triple-counting inventory.)
     if (haul.committed) {
       await db.run(
-        'UPDATE salvage_hauls SET committed_location = ?, committed_at = ?, location_from_game = ? WHERE id = ?',
-        [location ?? null, new Date().toISOString(), locationFromGame ? 1 : 0, req.params.id],
+        'UPDATE salvage_hauls SET committed_location = ?, committed_at = ? WHERE id = ?',
+        [location ?? null, new Date().toISOString(), req.params.id],
       );
       return res.json({ ok: true });
     }
@@ -115,20 +113,19 @@ router.post('/hauls/:id/commit', async (req, res) => {
 
     await db.run(
       `UPDATE salvage_hauls
-         SET committed = 1, committed_location = ?, committed_at = ?, location_from_game = ?
+         SET committed = 1, committed_location = ?, committed_at = ?
        WHERE id = ?`,
-      [location ?? null, new Date().toISOString(), locationFromGame ? 1 : 0, req.params.id],
+      [location ?? null, new Date().toISOString(), req.params.id],
     );
     res.json({ ok: true });
 
-    // Fire-and-forget clan sync for first-time salvage commit
+    // Fire-and-forget clan sync for first-time salvage commit. The location is left out,
+    // because it may come from game telemetry, which RSI's terms keep on this device.
     void syncSession({
       session_type: 'salvage',
       occurred_at: new Date().toISOString(),
       data: {
         label: haul.label ?? null,
-        // RSI's terms: telemetry stays on the player's own device.
-        location: locationFromGame ? null : location ?? null,
         lines: (lines as any[]).map((l: any) => ({
           material: l.material,
           quantity_scu: l.quantity_scu,

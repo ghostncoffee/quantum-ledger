@@ -16,6 +16,7 @@ async function main(): Promise<void> {
   app.post('/api/upload/session', (req, res) => { uploads.push(req.body); res.json({}); });
   app.use('/hauling', (await import('./hauling')).default);
   app.use('/mining', (await import('./mining')).default);
+  app.use('/salvage', (await import('./salvage')).default);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -53,6 +54,17 @@ async function main(): Promise<void> {
   await send('POST', `/mining/bags/${bagId}/commit`, { location: 'ARC-L1' });
   await settle();
   assert.deepEqual(uploads[1].data.ore_lines, [{ material: 'Gold', scu: 5, quality: null }]);
+
+  // Check-in and refinery locations can come from game telemetry, so they are never uploaded.
+  const { id: haulId } = await send('POST', '/salvage/hauls', { runId, label: 'Haul 1' });
+  await send('POST', `/salvage/hauls/${haulId}/commit`, { location: 'ARC-L1' });
+  const { id: refineryId } = await send('POST', '/mining/refining/sessions', {
+    station: 'ARC-L1', gameId: game.id, lines: [{ inputQuantity: 5, outputMaterial: 'Gold', expectedOutputQty: 4 }],
+  });
+  await send('PUT', `/mining/refining/sessions/${refineryId}`, { status: 'done' });
+  await settle();
+  assert.deepEqual(uploads.slice(1).map(u => u.session_type), ['mining', 'salvage', 'refining']);
+  assert.ok(!JSON.stringify(uploads.slice(1)).includes('ARC-L1'));
 
   console.log('session uploads: ok');
 }

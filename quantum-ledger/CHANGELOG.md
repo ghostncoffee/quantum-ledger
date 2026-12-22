@@ -31,6 +31,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The window's title bar and menu, date pickers and dropdowns follow the app's dark theme
 - Pages share the same cards, stat tiles, messages, labels and date format
 - Settings: optional features show their fields only when turned on, and "Clan sync" is now called "Org sync". Saved settings carry over
+- Org sync no longer sends where you checked in a mining bag or salvage haul, or where you refined. Settings → Org sync now says what is shared, who can see it and how long it is kept
 - Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
 - Starting a run opens it straight away
 - Game log monitoring reads only the newly added lines instead of the whole file each time

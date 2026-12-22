@@ -77,6 +77,23 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           />
         </Field>
       </div>
+      <div className="space-y-2 text-xs text-slate-500">
+        <p>
+          <strong className="text-slate-400">What is shared:</strong> your handle, blueprints and ships, and
+          your completed mining, salvage, refining, hauling and contract sessions with their materials, costs
+          and payouts. That includes run names, labels, client names, and the places and notes you type on hauls. Your
+          balance and your check-in and refinery locations are never sent.
+        </p>
+        <p>
+          <strong className="text-slate-400">Who sees it:</strong> anyone with access to your org's server. If
+          your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
+        </p>
+        <p>
+          <strong className="text-slate-400">How long it is kept:</strong> sessions for 90 days unless your org
+          changes that, and the activity feed for 30 days. Your all-time totals, blueprints and ships stay on the server.
+          Turning this off stops new uploads but doesn't remove what was already sent.
+        </p>
+      </div>
     </SettingsSection>
   );
 }

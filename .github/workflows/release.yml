@@ -246,6 +246,9 @@ jobs:
             - **Linux**: `~/.config/Quantum Ledger/data/`
             - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 
+            ### About this project
+            Quantum Ledger is a free, unofficial community project. It is independent, and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Reading game telemetry is optional and off by default. See [what it reads and where that goes](https://github.com/${{ github.repository }}/blob/main/quantum-ledger/README.md#game-telemetry-optional). For questions or privacy concerns, [open an issue](https://github.com/${{ github.repository }}/issues).
+
             ### Security note
             These builds are not code-signed, so your system will warn on first run.
             - **Windows**: click "More info", then "Run anyway".

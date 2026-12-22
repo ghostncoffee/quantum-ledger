@@ -81,7 +81,7 @@ async function connectionTest(): Promise<void> {
   const os = await import('node:os');
   const path = await import('node:path');
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
-  const { TelemetryMonitor, wasReportedByGame } = await import('./telemetryMonitor');
+  const { TelemetryMonitor } = await import('./telemetryMonitor');
 
   let balance = 1000;
   let mode = 'SC_Default';
@@ -125,8 +125,6 @@ async function connectionTest(): Promise<void> {
   monitor.start();
   await until(() => monitor.status().balance === 1000, 'first balance');
   assert.deepEqual(monitor.status(), { state: 'connected', inGame: true, balance: 1000, location: 'New Babbage' });
-  assert.ok(wasReportedByGame('New Babbage'));
-  assert.ok(!wasReportedByGame('Area18'));
   assert.equal(monitor.balanceSince(Date.now() + 1000), null);
 
   balance = 880;
