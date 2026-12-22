@@ -5,9 +5,9 @@ import { NewRunModal } from '@/pages/Runs';
 import {
   LayoutDashboard, Pickaxe, TrendingUp, Wrench, FileText,
   Package, MapPin, Users, Car, BookOpen, ChevronDown, Gamepad2,
-  FlaskConical, Recycle, Zap, List, Plus,
+  FlaskConical, Recycle, Zap, List, Plus, Info,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, GITHUB_URL } from '@/lib/utils';
 import { TelemetryIndicator } from './TelemetryIndicator';
 import logoSvg from '@/assets/logo.svg';
 
@@ -18,8 +18,6 @@ function GithubIcon({ size = 14, className = '' }: { size?: number; className?: 
     </svg>
   );
 }
-
-const GITHUB_URL = 'https://github.com/ghostncoffee/Quantum-Ledger';
 
 const RUN_PATHS = ['/mining', '/refining', '/salvaging', '/trading', '/crafting', '/contracts', '/runs'];
 
@@ -135,6 +133,7 @@ export function Sidebar() {
         <Divider />
 
         <NavItem to="/settings" icon={Gamepad2} label="Settings" />
+        <NavItem to="/about"    icon={Info}     label="About"    />
       </nav>
 
       <TelemetryIndicator />

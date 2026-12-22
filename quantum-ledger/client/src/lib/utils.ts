@@ -1,6 +1,8 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
+export const GITHUB_URL = 'https://github.com/ghostncoffee/Quantum-Ledger';
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
