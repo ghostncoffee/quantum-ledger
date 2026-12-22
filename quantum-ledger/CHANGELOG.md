@@ -27,7 +27,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 
 ### Changed
 - Vehicles says that hangar import takes a HangarXPLOR `.json` file. Importing now keeps ships marked In-game instead of replacing every ship
-- The sidebar, app icon and browser tab now all use the Quantum Ledger name and logo
+- The sidebar, app icon and browser tab now all use the Quantum Ledger name and a new logo: an open book with a gold ring
 - The window's title bar and menu, date pickers and dropdowns follow the app's dark theme
 - Pages share the same cards, stat tiles, messages, labels and date format
 - Settings: optional features show their fields only when turned on, and "Clan sync" is now called "Org sync". Saved settings carry over
