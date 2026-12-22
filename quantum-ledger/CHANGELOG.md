@@ -27,6 +27,19 @@ All notable changes to Quantum Ledger will be documented here.
 - Entries added in Accounting now count in the Accounting and Dashboard totals. If you added an entry for something a run already records, it now counts twice, so delete one of them
 - Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
 
+## [1.2.0] — 2026-06-20
+
+### Added
+- macOS downloads for Intel and Apple Silicon
+
+### Changed
+- Game log monitoring reads only the newly added lines instead of the whole file each time
+- The desktop app, org server and Discord bot now share one version number
+
+### Fixed
+- Blueprints are no longer missed after the game restarts and starts a new log
+- A log line that is still being written is no longer read before it is complete
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

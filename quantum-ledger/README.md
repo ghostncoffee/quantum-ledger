@@ -37,8 +37,8 @@ Head to [**Releases**](https://github.com/ghostncoffee/Quantum-Ledger/releases) 
 |---|---|---|
 | `*-Setup-x64.exe` | Windows 10/11 | Installer — adds Start Menu + Desktop shortcut |
 | `*-Portable-x64.exe` | Windows 10/11 | No install needed, run from anywhere |
-| `*-x64.AppImage` | Linux x64 | Universal — `chmod +x` then run |
-| `*-x64.deb` | Ubuntu / Debian | `sudo dpkg -i *.deb` |
+| `*-x86_64.AppImage` | Linux x64 | Universal — `chmod +x` then run |
+| `*-amd64.deb` | Ubuntu / Debian | `sudo dpkg -i *.deb` |
 | `*-x64.dmg` | macOS Intel | Drag to Applications |
 | `*-arm64.dmg` | macOS Apple Silicon | Drag to Applications |
 
@@ -47,9 +47,11 @@ Head to [**Releases**](https://github.com/ghostncoffee/Quantum-Ledger/releases) 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 
-### Virus scan results
+### Unsigned builds
 
-Each release's Windows binaries are scanned with VirusTotal before publishing. Windows Defender and other tools may flag unsigned Electron apps as "unknown publisher" — this is expected for indie apps without a code-signing certificate and is not a virus. If you'd like to verify a download yourself, upload it to [VirusTotal](https://www.virustotal.com/) before running.
+On macOS, try to open the app once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. On Windows, click **More info → Run anyway**.
+
+Windows Defender and other tools may flag unsigned Electron apps as "unknown publisher" — this is expected for indie apps without a code-signing certificate and is not a virus. If you'd like to verify a download yourself, upload it to [VirusTotal](https://www.virustotal.com/) before running.
 
 ---
 
