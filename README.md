@@ -8,6 +8,31 @@ This repository contains three independent projects:
 
 Each project has its own `package.json`, dependencies, and build/run scripts, and is deployed separately. All three share one version number, set with `node scripts/set-version.js <version>`. When a new version number reaches `main`, GitHub builds and publishes its [release](https://github.com/ghostncoffee/quantum-ledger/releases).
 
+## Download
+
+Head to [**Releases**](https://github.com/ghostncoffee/quantum-ledger/releases) and grab the latest for your platform:
+
+| File | Platform | Notes |
+|---|---|---|
+| `*-Setup-x64.exe` | Windows 10/11 | Installer — adds Start Menu + Desktop shortcut |
+| `*-Portable-x64.exe` | Windows 10/11 | Portable — no install needed, run from anywhere |
+| `*-amd64.deb` | Ubuntu / Debian | `sudo dpkg -i *.deb` |
+| `*-Portable-x86_64.AppImage` | Linux x64 | Portable — `chmod +x` then run. On Ubuntu 24.04 and newer, use the `.deb` or see [these steps](quantum-ledger/README.md#download) |
+| `*-arm64.dmg` | macOS Apple Silicon | Drag to Applications |
+| `*-Portable-arm64.zip` | macOS Apple Silicon | Portable — unzip and run |
+| `*-x64.dmg` | macOS Intel | Drag to Applications |
+| `*-Portable-x64.zip` | macOS Intel | Portable — unzip and run |
+
+The apps aren't code-signed, so Windows and macOS warn you the first time. See [how to open them](quantum-ledger/README.md#unsigned-builds). For the org server, see [its README](quantum-org-server/README.md#deployment).
+
+Your data is stored locally:
+
+- **Windows**: `%APPDATA%\Quantum Ledger\data\`
+- **Linux**: `~/.config/Quantum Ledger/data/`
+- **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
+
+Nothing is uploaded unless you turn on org sync. It then sends your handle, completed sessions, blueprints and ships to your own org's server.
+
 ## Quick start
 
 ### Desktop app (development)
