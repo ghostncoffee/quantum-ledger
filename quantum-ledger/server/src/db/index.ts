@@ -25,6 +25,10 @@ export const db = {
     const r = await client.execute({ sql, args: args as any });
     return { lastInsertRowid: Number(r.lastInsertRowid ?? 0), rowsAffected: r.rowsAffected ?? 0 };
   },
+  /** Runs the statements in one transaction: all of them, or none. */
+  batch: async (stmts: { sql: string; args: unknown[] }[]): Promise<void> => {
+    await client.batch(stmts as any, 'write');
+  },
   exec: async (sql: string): Promise<void> => {
     // Execute multiple statements by splitting on semicolons.
     // ponytail: naive split — breaks on a ';' inside a string literal or trigger
@@ -347,6 +351,17 @@ CREATE TABLE IF NOT EXISTS balance_changes (
   status TEXT NOT NULL DEFAULT 'pending',
   ledger_entry_id INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS wipes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  wiped_at TEXT NOT NULL,
+  blueprints INTEGER NOT NULL,
+  items INTEGER NOT NULL,
+  ships INTEGER NOT NULL,
+  removed TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 `;
 
 export async function initDb() {
@@ -379,6 +394,9 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE vehicles ADD COLUMN nickname TEXT',
     'ALTER TABLE vehicles ADD COLUMN origin TEXT', // 'pledge', 'in_game', or NULL while unknown
+    'ALTER TABLE vehicles ADD COLUMN added_at TEXT', // NULL for ships from before this was kept
+    'ALTER TABLE vehicles ADD COLUMN wipe_id INTEGER', // set once a wipe took the ship. Runs still show its name
+    'ALTER TABLE inventory ADD COLUMN added_at TEXT',
     'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
     'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
   ];

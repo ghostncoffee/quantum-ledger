@@ -137,6 +137,20 @@ The origin stays on your computer. Org sync doesn't send it, and what you paid f
 
 ---
 
+## After a game wipe
+
+**Settings → Wipe…** clears what you lost: blueprints, inventory items and in-game ships. Pick when the wipe was, and anything you got after it stays.
+
+- Pledged ships, runs, missions, crew, accounting and totals stay. Ships marked Not set stay too, so mark the ones you bought in game first.
+- Runs still show the ship you flew. Raw ore checked in at a station before the wipe disappears from Inventory, Refining and Locations, but stays on its run. Refinery jobs stay.
+- Reading older game logs doesn't bring the blueprints back.
+- Ships and items saved before version 2.0 have no date, so they count as older than the wipe.
+- **Undo last wipe** brings everything back.
+
+If your org's officers clear the org server after a wipe, the app asks whether to clear yours too. Until you answer, it leaves your in-game ships from before the wipe out of org sync.
+
+---
+
 ## Org sync (optional)
 
 The app can optionally sync activity to a self-hosted **Quantum Org Server** run by your org leader. When configured:

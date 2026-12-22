@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
+import { getGameWipe } from '../lib/gameWipe';
 import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
 import { requireAdmin } from '../middleware/auth';
@@ -18,7 +19,7 @@ router.get('/', async (_req, res) => {
     const map: Record<string, string> = { personalTokensOnly: 'false' };
     for (const r of rows as any[]) map[r.key] = r.value;
     map.clanName = orgName(map.clanName);
-    res.json(map);
+    res.json({ ...map, wipe: await getGameWipe() }); // apps look here for a wipe
   } catch (e: unknown) { routeError(res, e); }
 });
 

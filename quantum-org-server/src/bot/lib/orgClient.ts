@@ -176,6 +176,11 @@ export const leaveOp = (id: string, discordId: string) => request<Operation>('DE
 export const setOpShip = (id: string, discordId: string, ship: string | null) =>
   request<Operation>('PUT', `/api/ops/${id}/signups/${discordId}/ship`, { ship });
 
+export const fetchWipeCounts = (wipedAt: string) =>
+  get<{ counts: { blueprints: number; ships: number } }>(`/api/wipe?wipedAt=${encodeURIComponent(wipedAt)}`);
+export const wipeGameData = (wipe: { wipedAt: string; blueprints: boolean; ships: boolean }) =>
+  request<{ blueprints: number; ships: number }>('POST', '/api/wipe', wipe);
+
 function nullOn(status: number) {
   return (err: unknown): null => {
     if (err instanceof OrgServerError && err.status === status) return null;

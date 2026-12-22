@@ -42,6 +42,11 @@ export function fmtLabel(value: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** "1 ship", "2 ships" */
+export function plural(n: number, one: string): string {
+  return `${n} ${one}${n === 1 ? '' : 's'}`;
+}
+
 export function profitColor(n: number): string {
   if (n > 0) return 'text-emerald-400';
   if (n < 0) return 'text-red-400';

@@ -21,6 +21,7 @@ import discordRouter     from './routes/discord';
 import requestsRouter    from './routes/requests';
 import deletedMembersRouter from './routes/deletedMembers';
 import opsRouter         from './routes/ops';
+import wipeRouter        from './routes/wipe';
 
 async function main(): Promise<void> {
   await initDb();
@@ -58,6 +59,7 @@ async function main(): Promise<void> {
   app.use('/api/requests',   apiLimiter,    requireAuth, requireAdmin, requestsRouter);
   app.use('/api/deleted-members', apiLimiter, requireAuth, requireAdmin, deletedMembersRouter);
   app.use('/api/ops',        apiLimiter,    requireAuth, opsRouter);
+  app.use('/api/wipe',       apiLimiter,    requireAuth, requireAdmin, wipeRouter);
 
   // Global error handler — never leak internal details to the client
   app.use((err: any, _req: any, res: any, _next: any) => {

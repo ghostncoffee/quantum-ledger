@@ -22,6 +22,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The dashboard has a **Sign out** button
 - **Member management:** admins can remove and restore members in the dashboard, or with `/members` in Discord. Rejected members no longer disappear from the dashboard
 - **Delete data:** admins can delete everything the server stores about a member, for good. Their name is then blocked from uploading until an admin or officer lets them back in, so an app that is still syncing doesn't bring it all back
+- **Game wipe:** admins can clear everyone's blueprints and in-game ships from before a wipe under **Settings**, or officers with `/wipe` in Discord. Apps can't bring the old ones back, and the dashboard can undo it. Members need version 2.0 of the app for their other ships to come back by themselves
 - **Personal tokens:** a member can have their own token, which always uploads as them. Nobody else can then use their name, and removing them stops it at once. **Settings** can switch off the shared token once everyone has one
 - **Operations** tab with upcoming org operations and who signed up, planned in Discord with `/op`, with a sign-up for each role, which ship people bring, and an entry in the Discord server's events
 - `/link` connects a Discord user to their member name after an officer confirms it. `/token` then gives them a personal token, and `/me` shows their week, ranks and ships

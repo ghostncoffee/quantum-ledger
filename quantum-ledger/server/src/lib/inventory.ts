@@ -33,7 +33,7 @@ export async function inventoryIn(
       invId = existing.id;
     } else {
       const r = await db.run(
-        'INSERT INTO inventory (game_id, item, quantity, unit_cost) VALUES (?, ?, ?, ?)',
+        "INSERT INTO inventory (game_id, item, quantity, unit_cost, added_at) VALUES (?, ?, ?, ?, datetime('now'))",
         [gameId, item, quantity, unitCost ?? null],
       );
       invId = r.lastInsertRowid;
