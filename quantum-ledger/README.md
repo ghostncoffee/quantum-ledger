@@ -100,6 +100,7 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 
 - Each completed session (mining bag, haul delivery, contract, etc.) is uploaded immediately in the background.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
+- Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried every minute until the server has them; session and blueprint uploads are not queued or retried.
 
 To configure, go to **Settings → Clan Sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. The auth token never leaves the desktop app — it is proxied through the local Express backend and never reaches the browser renderer.

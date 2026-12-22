@@ -4,6 +4,9 @@ All notable changes to Quantum Ledger will be documented here.
 
 ## [Unreleased]
 
+### Changed
+- Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
+
 ### Fixed
 - Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
 

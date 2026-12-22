@@ -120,7 +120,6 @@ export async function syncBlueprintsBatch(blueprints: BlueprintSyncEntry[]): Pro
 
 const PROXY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes — matches client staleTime
 interface ProxyCache<T> { data: T; fetchedAt: number }
-let membersCache: ProxyCache<any[]> | null = null;
 let blueprintsCache: ProxyCache<any[]> | null = null;
 
 /**
@@ -148,25 +147,20 @@ export async function fetchClanBlueprints(): Promise<any[] | null> {
 
 /**
  * Fetches the member list from the clan server. Returns null when clan sync
- * is not configured, throws on network/auth errors. Results are cached for 5
- * minutes so burst requests from the client don't hammer the clan server.
+ * is not configured, throws on network/auth errors. Not cached: it only runs when
+ * the user asks for the list, and they expect a current one.
  */
 export async function fetchClanMembers(): Promise<any[] | null> {
   const config = await loadClanSyncConfig();
   if (!config) return null;
 
-  if (membersCache && Date.now() - membersCache.fetchedAt < PROXY_CACHE_TTL_MS) {
-    return membersCache.data;
-  }
-
   const res = await fetch(`${config.serverUrl}/api/members?limit=200`, {
     headers: { Authorization: `Bearer ${config.authToken}` },
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`Clan server responded with HTTP ${res.status}`);
   const body: any = await res.json();
-  const data = Array.isArray(body) ? body : [];
-  membersCache = { data, fetchedAt: Date.now() };
-  return data;
+  return Array.isArray(body) ? body : [];
 }
 
 /**
