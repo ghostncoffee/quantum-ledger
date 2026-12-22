@@ -1,0 +1,71 @@
+import { useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { missionsApi } from '@/lib/api';
+
+export interface LogImportResult {
+  files: number;
+  missions: number;
+  blueprints: number;
+}
+
+// The server does the parsing (see logMonitor.ts). This only drops the lines it
+// never reads, because a Game.log can be hundreds of megabytes.
+const RELEVANT_LINE = /CreateMarker|<EndMission>|"Contract Accepted:|"Received Blueprint:/;
+
+/** Reads a folder of Star Citizen logs picked by the user and saves the missions and blueprints in them. */
+export function useLogImport(gameId: number | undefined) {
+  const qc = useQueryClient();
+  const [importing, setImporting] = useState(false);
+  const [result, setResult] = useState<LogImportResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const onChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    // Oldest first, so a mission accepted in one log can end in the next.
+    const files = Array.from(input.files ?? [])
+      .filter(f => f.name.toLowerCase().endsWith('.log'))
+      .sort((a, b) => a.lastModified - b.lastModified);
+    input.value = '';
+    setError(null);
+    setResult(null);
+    if (!gameId) return;
+    if (files.length === 0) {
+      setError('No .log files found in that folder.');
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const total: LogImportResult = { files: files.length, missions: 0, blueprints: 0 };
+      for (const file of files) {
+        const lines = (await file.text()).split(/\r?\n/).filter(l => RELEVANT_LINE.test(l));
+        if (lines.length === 0) continue;
+        const added = await missionsApi.importLog(gameId, lines);
+        total.missions += added.missions;
+        total.blueprints += added.blueprints;
+      }
+      setResult(total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setImporting(false);
+      // Also after an error: the files before it were saved.
+      qc.invalidateQueries({ queryKey: ['missions'] });
+      qc.invalidateQueries({ queryKey: ['blueprints'] });
+      qc.invalidateQueries({ queryKey: ['blueprints-summary'] });
+    }
+  };
+
+  const inputProps = {
+    type: 'file',
+    multiple: true,
+    accept: '.log',
+    className: 'hidden',
+    onChange,
+    webkitdirectory: 'true',
+  } as InputHTMLAttributes<HTMLInputElement>;
+
+  const clear = () => { setResult(null); setError(null); };
+
+  return { inputProps, importing, result, error, clear };
+}

@@ -17,7 +17,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
-| **Contracts** | Client contracts with agreed payout and crew splits |
+| **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
 | **Blueprints** | Discovered blueprint catalogue — searchable, filterable by source and type |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Accounting** | Full ledger, run P&L reports, expense tracking |

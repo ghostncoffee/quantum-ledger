@@ -1,6 +1,5 @@
 import express from 'express';
 import { db } from '../db';
-import { syncBlueprintDiscovery, syncBlueprintsBatch } from '../lib/clanSync';
 import { getDefaultBlueprints } from '../lib/defaultBlueprints';
 import { getBlueprintMatrix } from '../lib/blueprintMatrix';
 
@@ -84,46 +83,6 @@ router.get('/summary', async (req, res) => {
   } catch (err) {
     console.error('[blueprints GET /summary]', err);
     res.status(500).json({ error: 'Failed to fetch summary' });
-  }
-});
-
-// POST /blueprints — import one or more blueprints into the ledger
-router.post('/', async (req, res) => {
-  try {
-    const blueprints = Array.isArray(req.body.blueprints) ? req.body.blueprints : [];
-    const gameId = Number(req.body.gameId || req.body.game_id || req.query.gameId);
-    if (!gameId || blueprints.length === 0) {
-      return res.status(400).json({ error: 'gameId and blueprints are required' });
-    }
-
-    await db.run('BEGIN TRANSACTION');
-    let inserted = 0;
-    const syncQueue: Array<{ product_name: string; mission_trigger: string | null; discovered_at: string }> = [];
-    for (const bp of blueprints) {
-      const productName = String(bp.productName || bp.product_name || '').trim();
-      if (!productName) continue;
-      const missionGuid = bp.missionGuid ?? bp.mission_guid ?? null;
-      const missionDebugName = bp.missionDebugName ?? bp.mission_debug_name ?? null;
-      const missionTrigger = bp.missionTrigger ?? bp.mission_trigger ?? null;
-      const rawTs = typeof bp.ts === 'number' && bp.ts > 0 ? bp.ts : null;
-      const discoveredAt = rawTs ? new Date(rawTs * 1000).toISOString() : new Date().toISOString();
-      const insert = await db.run(
-        `INSERT OR IGNORE INTO blueprints (game_id, product_name, mission_guid, mission_debug_name, mission_trigger, discovered_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [gameId, productName, missionGuid, missionDebugName, missionTrigger, discoveredAt]
-      );
-      if (insert.rowsAffected > 0) {
-        inserted += 1;
-        syncQueue.push({ product_name: productName, mission_trigger: missionTrigger, discovered_at: discoveredAt });
-      }
-    }
-    await db.run('COMMIT');
-    void syncBlueprintsBatch(syncQueue);
-    res.status(201).json({ success: true, inserted });
-  } catch (err) {
-    await db.run('ROLLBACK');
-    console.error('[blueprints POST]', err);
-    res.status(500).json({ error: 'Failed to import blueprints' });
   }
 });
 

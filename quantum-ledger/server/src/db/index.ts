@@ -218,6 +218,22 @@ CREATE TABLE IF NOT EXISTS contracts (
   completed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS missions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  guid TEXT NOT NULL,
+  title TEXT,
+  debug_name TEXT,
+  generator TEXT,
+  contract_definition_id TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  accepted_at TEXT NOT NULL,
+  ended_at TEXT,
+  last_event_at TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, guid)
+);
+
 CREATE TABLE IF NOT EXISTS contract_crew (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
