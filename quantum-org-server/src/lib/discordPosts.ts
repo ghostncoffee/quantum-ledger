@@ -9,7 +9,13 @@ export type Category = typeof CATEGORIES[number];
 export type PostSettings = Record<Category, { enabled: boolean; channelId: string | null }>;
 
 export interface BotChannel { id: string; name: string; canPost: boolean }
-interface BotState { seenAt: string; channels: BotChannel[] }
+export interface BotReport {
+  channels: BotChannel[];
+  guilds: { id: string; name: string; roles: { id: string; name: string }[] }[];
+  inviteUrl: string;
+  problem: string | null;
+}
+interface BotState extends BotReport { seenAt: string }
 
 const WEEK_MS = 7 * 24 * 3_600_000;
 const MAX_WAIT = '-7 days';
@@ -49,8 +55,9 @@ export async function savePostSettings(changes: Partial<PostSettings>): Promise<
 }
 
 export const getBotState = () => readSetting<BotState>('discordBot');
-export const saveBotState = (channels: BotChannel[]) =>
-  writeSetting('discordBot', { seenAt: new Date().toISOString(), channels } satisfies BotState);
+export const saveBotState = (report: BotReport) =>
+  writeSetting('discordBot', { seenAt: new Date().toISOString(), ...report } satisfies BotState);
+export const forgetBotState = () => db.run("DELETE FROM server_settings WHERE key = 'discordBot'");
 
 /** The latest Monday 09:00 UTC that isn't in the future. */
 export function lastSummaryTime(now = new Date()): Date {

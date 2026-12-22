@@ -33,7 +33,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
 - Starting a run opens it straight away
 - Game log monitoring reads only the newly added lines instead of the whole file each time
-- The desktop app, org server and Discord bot now share one version number
+- The desktop app and org server now share one version number
 
 ### Fixed
 - Sums and numbers with commas work again in number fields

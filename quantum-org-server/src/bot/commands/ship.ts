@@ -28,10 +28,6 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   }
 
   const ship = findClosest(query, ships, (s) => s.name);
-  if (!ship.owners) {
-    await interaction.editReply('Update Quantum Org Server to see who owns each ship.');
-    return;
-  }
 
   const lines = ship.owners.map((o) => `${escapeMarkdown(o.username)}${o.count > 1 ? ` ×${o.count}` : ''}`);
   if (ship.name.toLowerCase() !== query.toLowerCase()) {

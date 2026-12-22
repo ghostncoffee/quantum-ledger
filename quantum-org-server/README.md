@@ -15,7 +15,7 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 - **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings. Managing needs a separate admin token
 - **Personal tokens** — each member can have their own token, so nobody else can upload under their name and one person can be cut off alone
 - **Operations** — upcoming org operations and who signed up, planned in Discord
-- **Discord posts** — weekly summaries, blueprint unlocks and approval requests through the [Quantum Discord Bot](../quantum-discord-bot/), each with its own on/off switch and channel
+- **Discord bot** — optional and built in. Adds commands for stats, members and operations to your Discord server, and can post weekly summaries, blueprint unlocks and approval requests. See [Discord bot](DISCORD.md)
 - **Org name** — configurable display name shown in the dashboard header and browser title
 
 ---
@@ -106,7 +106,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
-| **Settings** | Org name, member tokens and Discord posts (admin only) |
+| **Settings** | Org name, member tokens, the Discord bot and its posts (admin only) |
 
 ### Member approval
 
@@ -124,11 +124,15 @@ By default everyone uses the shared `AUTH_TOKEN`, so any member could upload und
 
 Members get theirs with `/link` and `/token` in Discord, or an officer creates one with **Create token** in the **Members** tab and passes it on. It is only shown once, because the server keeps just a hash. The member pastes it into the app's **Settings** as the org's **Auth token**. Creating another one replaces it.
 
-When everyone has their own, switch on **Only accept personal tokens** under **Settings**. The shared token then stops working everywhere. The Discord bot needs `ORG_SERVER_ADMIN_TOKEN` for that.
+When everyone has their own, switch on **Only accept personal tokens** under **Settings**. The shared token then stops working everywhere.
+
+### Discord bot
+
+Paste a bot token under **Settings** and the server runs the bot for you. [Discord bot](DISCORD.md) has the steps and the list of commands.
 
 ### Discord posts
 
-With the [Quantum Discord Bot](../quantum-discord-bot/) connected, the **Settings** tab can switch on three kinds of automatic post. Each has its own switch and its own channel:
+With the bot connected, the **Settings** tab can switch on three kinds of automatic post. Each has its own switch and its own channel:
 
 | Post | When |
 |---|---|
@@ -136,7 +140,7 @@ With the [Quantum Discord Bot](../quantum-discord-bot/) connected, the **Setting
 | **Blueprint unlocks** | When an approved member unlocks a blueprint. What an app sends when it first connects isn't posted |
 | **Approval requests** | When someone new is waiting to be approved, or a Discord user says a member name is theirs |
 
-To list its channels here, the bot needs `ORG_SERVER_ADMIN_TOKEN` in its own `.env`. It checks for posts once a minute. If it is offline, posts wait for up to 7 days.
+The bot checks for posts once a minute. If it is offline, posts wait for up to 7 days.
 
 ### Polling cadence
 
@@ -197,7 +201,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/ops` | — | Operations that aren't over, with their sign-ups |
 | `/api/requests` | — | *Admin.* New members and Discord links waiting for an officer |
 | `/api/settings` | — | The org name, as `clanName`, and `personalTokensOnly` |
-| `/api/discord` | — | *Admin.* Discord post settings and the bot's channels |
+| `/api/discord` | — | *Admin.* The Discord bot's settings and status, without its token, and the automatic posts |
 
 Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
 
@@ -214,6 +218,14 @@ Leaderboard payouts are the full agreed amount plus bonus of each haul or contra
 ```
 
 The categories are `summary`, `blueprints` and `approvals`. The bot uses `POST /api/discord/poll` to collect posts and `POST /api/discord/posted` to confirm them.
+
+### Discord bot (`PATCH /api/discord/bot`, *admin*)
+
+```json
+{ "enabled": true, "token": "...", "guildId": "123456789012345678", "officerRoleId": null, "timeZone": "Europe/Amsterdam" }
+```
+
+Every field is optional. The bot restarts with the new settings.
 
 ### Member status (`PATCH /api/members/:id/status`, *admin*)
 
@@ -243,6 +255,7 @@ The bot plans operations and handles sign-ups through the *admin* routes under `
 - Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name that has no personal token. Approving members and changing settings needs `ADMIN_TOKEN`.
 - The desktop app sends org API calls through its local backend, so the token never reaches the app's own window. The admin dashboard does store it, in the `localStorage` of the browser you sign in with.
 - For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
+- The Discord bot's token is stored in the database in the data folder, because the bot needs it to sign in. The dashboard and API never show it. Keep the data folder private, and reset the token in Discord if a copy of it gets out.
 - Never commit `.env` or the `data/` directory — both are in `.gitignore`.
 
 ---

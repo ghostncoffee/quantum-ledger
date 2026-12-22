@@ -15,7 +15,7 @@ export interface FleetShip {
   type: string;
   scu_capacity: number;
   count: number;
-  owners?: { username: string; count: number }[]; // missing on older org servers
+  owners: { username: string; count: number }[];
 }
 
 export interface BlueprintEntry {
@@ -32,6 +32,13 @@ export interface BotChannel {
   id: string;
   name: string;
   canPost: boolean;
+}
+
+export interface BotReport {
+  problem: string | null;
+  inviteUrl: string;
+  guilds: { id: string; name: string; roles: { id: string; name: string }[] }[];
+  channels: BotChannel[];
 }
 
 export interface WeeklySummary extends ClanStats {
@@ -94,14 +101,12 @@ export class OrgServerError extends Error {
   }
 }
 
-// The admin token also works when the org no longer accepts the shared one.
-const get = <T>(path: string) => request<T>('GET', path, config.orgServerAdminToken ?? config.orgServerAuthToken);
-const asAdmin = <T>(method: string, path: string, body?: object) => request<T>(method, path, config.orgServerAdminToken, body);
+const get = <T>(path: string) => request<T>('GET', path);
 
-async function request<T>(method: string, path: string, token: string | null, body?: object): Promise<T> {
+async function request<T>(method: string, path: string, body?: object): Promise<T> {
   const res = await fetch(`${config.orgServerUrl}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.orgServerAdminToken}` },
     body: body && JSON.stringify(body),
   });
 
@@ -130,46 +135,46 @@ export function fetchBlueprints(): Promise<BlueprintEntry[]> {
   return get<BlueprintEntry[]>('/api/blueprints');
 }
 
-export async function pollPosts(channels: BotChannel[]): Promise<AutomaticPost[]> {
-  return (await asAdmin<{ posts: AutomaticPost[] }>('POST', '/api/discord/poll', { channels })).posts;
+export async function pollPosts(report: BotReport): Promise<AutomaticPost[]> {
+  return (await request<{ posts: AutomaticPost[] }>('POST', '/api/discord/poll', report)).posts;
 }
 
 export async function confirmPosted(ids: number[]): Promise<void> {
-  await asAdmin('POST', '/api/discord/posted', { ids });
+  await request('POST', '/api/discord/posted', { ids });
 }
 
-export const fetchMembers = () => asAdmin<Member[]>('GET', '/api/members?status=all&limit=500');
-export const fetchRequests = () => asAdmin<MemberRequest[]>('GET', '/api/requests');
+export const fetchMembers = () => request<Member[]>('GET', '/api/members?status=all&limit=500');
+export const fetchRequests = () => request<MemberRequest[]>('GET', '/api/requests');
 
 export const setMemberStatus = (id: string, status: 'approved' | 'rejected') =>
-  asAdmin('PATCH', `/api/members/${id}/status`, { status });
+  request('PATCH', `/api/members/${id}/status`, { status });
 
 /** Returns null if someone else already decided. */
 export const decideRequest = (kind: MemberRequest['kind'], id: string, approve: boolean) =>
-  asAdmin<{ username: string }>('POST', `/api/requests/${kind}/${id}`, { approve }).catch(nullOn(409));
+  request<{ username: string }>('POST', `/api/requests/${kind}/${id}`, { approve }).catch(nullOn(409));
 
 export const requestLink = (discordId: string, discordName: string, username: string) =>
-  asAdmin<{ result: 'requested' | 'already_linked' | 'taken' | 'rejected'; username: string }>(
+  request<{ result: 'requested' | 'already_linked' | 'taken' | 'rejected'; username: string }>(
     'POST', '/api/discord/links', { discordId, discordName, username });
 
 /** The member this Discord user is linked to, or null. */
 export const fetchLinkedMember = (discordId: string) =>
-  asAdmin<LinkedMember>('GET', `/api/discord/members/${discordId}`).catch(nullOn(404));
+  request<LinkedMember>('GET', `/api/discord/members/${discordId}`).catch(nullOn(404));
 
 export const createToken = (memberId: string) =>
-  asAdmin<{ token: string; replaced: boolean }>('POST', `/api/members/${memberId}/token`);
+  request<{ token: string; replaced: boolean }>('POST', `/api/members/${memberId}/token`);
 
 export const fetchOps = () => get<Operation[]>('/api/ops');
-export const createOp = (op: NewOperation) => asAdmin<Operation>('POST', '/api/ops', op);
-export const cancelOp = (id: string) => asAdmin<Operation>('POST', `/api/ops/${id}/cancel`);
+export const createOp = (op: NewOperation) => request<Operation>('POST', '/api/ops', op);
+export const cancelOp = (id: string) => request<Operation>('POST', `/api/ops/${id}/cancel`);
 export const saveOpPost = (id: string, post: { channelId: string; messageId: string; eventId: string | null }) =>
-  asAdmin<Operation>('PATCH', `/api/ops/${id}`, post);
+  request<Operation>('PATCH', `/api/ops/${id}`, post);
 
 export const joinOp = (id: string, discordId: string, name: string, roleIndex: number) =>
-  asAdmin<Operation>('PUT', `/api/ops/${id}/signups/${discordId}`, { name, roleIndex });
-export const leaveOp = (id: string, discordId: string) => asAdmin<Operation>('DELETE', `/api/ops/${id}/signups/${discordId}`);
+  request<Operation>('PUT', `/api/ops/${id}/signups/${discordId}`, { name, roleIndex });
+export const leaveOp = (id: string, discordId: string) => request<Operation>('DELETE', `/api/ops/${id}/signups/${discordId}`);
 export const setOpShip = (id: string, discordId: string, ship: string | null) =>
-  asAdmin<Operation>('PUT', `/api/ops/${id}/signups/${discordId}/ship`, { ship });
+  request<Operation>('PUT', `/api/ops/${id}/signups/${discordId}/ship`, { ship });
 
 function nullOn(status: number) {
   return (err: unknown): null => {

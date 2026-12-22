@@ -247,3 +247,15 @@ select:focus { outline: none; border-color: var(--accent); }
 .op td:nth-child(2) { width: 70px; color: var(--muted); }
 .op small { color: var(--muted); }
 #personal-only-status:not(:empty) { margin-top: 8px; }
+
+/* ── Discord bot setup ───────────────────────────────────────────────────── */
+a { color: var(--accent); }
+.bot-status { display: flex; align-items: center; gap: 8px; margin: 12px 0 16px; font-size: 14px; }
+.bot-status::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.bot-status[data-state="online"]::before, .bot-status[data-state="separate"]::before { background: var(--ok); }
+.bot-status[data-state="starting"]::before { background: var(--accent); }
+.bot-status[data-state="restarting"]::before, .bot-status[data-state="bad_token"]::before { background: var(--err); }
+.form-group select { width: 100%; padding: 8px 10px; font-size: 14px; }
+.form-group .hint { margin: 6px 0 0; }
+#bot-setup { margin-top: 20px; font-size: 14px; }
+.form-actions .btn-plain { padding: 8px 18px; background: none; color: var(--text); border: 1px solid var(--border); }

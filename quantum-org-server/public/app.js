@@ -27,7 +27,8 @@
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...(opts && opts.headers) },
     });
     if (!res.ok) {
-      const err = new Error('HTTP ' + res.status);
+      const answer = await res.json().catch(() => null);
+      const err = new Error((answer && answer.error) || 'HTTP ' + res.status);
       err.status = res.status;
       throw err;
     }
@@ -217,45 +218,132 @@
     }
   });
 
-  const BOT_OFFLINE_MS = 5 * 60_000; // the bot checks in every minute
   const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
     category: el.dataset.category,
     toggle: el.querySelector('input'),
     channel: el.querySelector('select'),
   }));
 
-  function renderDiscord({ posts, channels, botSeenAt, nextSummaryAt }) {
-    const online = botSeenAt && Date.now() - new Date(botSeenAt) < BOT_OFFLINE_MS;
-    document.getElementById('bot-status').textContent = online
-      ? 'The Discord bot is connected. Each kind of post can go to its own channel.'
-      : botSeenAt
-        ? 'The Discord bot was last connected ' + fmtTime(botSeenAt) + '. Posts wait up to 7 days for it.'
-        : 'Set ORG_SERVER_ADMIN_TOKEN in the Discord bot\'s .env and restart it. Its channels then appear here within a minute.';
-    document.getElementById('summary-hint').textContent =
+  const el = id => document.getElementById(id);
+
+  function showResult(id, text, ok) {
+    el(id).textContent = text;
+    el(id).className = ok ? 'ok-text' : 'err-text';
+    if (ok) setTimeout(() => { el(id).textContent = ''; }, 2500);
+  }
+
+  const BOT_STATUS = {
+    online:     'The bot is online.',
+    starting:   'The bot is starting…',
+    restarting: 'The bot stopped and is about to start again. If this keeps happening, see the server\'s log.',
+    bad_token:  'Discord doesn\'t accept this token. Reset it in the developer portal and paste the new one.',
+    separate:   'A bot that runs separately is connected. To let this server run it instead, stop that one first, then paste its token here.',
+    stopped:    'The bot is off.',
+  };
+
+  let shownBot = '';   // what the pickers were last filled from, so refreshing doesn't undo someone's choice
+  let shownPosts = '';
+
+  function fillSelect(select, options, value) {
+    select.replaceChildren(...options.map(([text, v]) => new Option(text, v)));
+    select.value = value ?? '';
+  }
+
+  function fillRoles(guilds, value) {
+    const guild = guilds.find(g => g.id === el('bot-guild').value);
+    fillSelect(el('bot-role'), [['None', ''], ...(guild ? guild.roles : []).map(r => [r.name, r.id])], value);
+    if (el('bot-role').selectedIndex < 0) el('bot-role').value = '';
+  }
+
+  function renderBot(bot) {
+    const chosen = bot.guilds.some(g => g.id === bot.guildId);
+    let status = BOT_STATUS[bot.state];
+    if (bot.state === 'online' && bot.problem) status = bot.problem;
+    else if (bot.state === 'online' && !bot.guilds.length) status = 'The bot is online. Next, add it to your Discord server.';
+    else if (bot.state === 'online' && !chosen) status = 'The bot is online. Next, pick your Discord server below and save.';
+    el('bot-status').textContent = status;
+    el('bot-status').dataset.state = bot.state === 'online' && (bot.problem || !chosen) ? 'starting' : bot.state;
+
+    el('bot-token').placeholder = bot.hasToken ? 'Saved. Paste a new one to replace it' : '';
+    el('bot-token-help').hidden = bot.hasToken && bot.state !== 'bad_token';
+    el('bot-toggle').hidden = !bot.hasToken;
+    el('bot-toggle').textContent = bot.enabled ? 'Turn off' : 'Turn on';
+
+    el('bot-setup').hidden = !(bot.hasToken && bot.enabled && bot.inviteUrl);
+    if (bot.inviteUrl) el('bot-invite').href = bot.inviteUrl;
+    el('bot-invite-hint').textContent = bot.guilds.length ? '' : 'It appears here right after.';
+
+    const key = JSON.stringify([bot.guilds, bot.guildId, bot.officerRoleId, bot.timeZone]);
+    if (key === shownBot) return;
+    shownBot = key;
+    fillSelect(el('bot-guild'), [['Pick a server', ''], ...bot.guilds.map(g => [g.name, g.id])], bot.guildId);
+    if (!chosen) el('bot-guild').value = bot.guilds.length === 1 ? bot.guilds[0].id : '';
+    fillRoles(bot.guilds, bot.officerRoleId);
+    el('bot-guild').onchange = () => fillRoles(bot.guilds, '');
+
+    // Until a server is chosen, suggest the time zone of whoever is setting it up
+    const zone = bot.guildId ? bot.timeZone : Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zones = [...new Set(['UTC', zone, ...Intl.supportedValuesOf('timeZone')])];
+    fillSelect(el('bot-zone'), zones.map(z => [z.replaceAll('_', ' '), z]), zone);
+  }
+
+  function renderDiscord({ posts, channels, bot, nextSummaryAt }) {
+    renderBot(bot);
+    el('discord-posts').hidden = !channels.length;
+
+    const key = JSON.stringify([posts, channels]);
+    if (key === shownPosts) return;
+    shownPosts = key;
+    el('summary-hint').textContent =
       'Activity and top members of the last 7 days, every ' +
       new Date(nextSummaryAt).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + ' your time.';
 
     for (const { category, toggle, channel } of postRows) {
       const { enabled, channelId } = posts[category];
       toggle.checked = enabled;
-      channel.replaceChildren(new Option('Pick a channel', ''));
-      for (const c of channels) {
-        channel.add(new Option('#' + c.name + (c.canPost ? '' : ' (bot can\'t post here)'), c.id));
-      }
-      if (channelId && !channels.some(c => c.id === channelId)) {
-        channel.add(new Option('Channel no longer available', channelId));
-      }
-      channel.value = channelId ?? '';
+      const options = [['Pick a channel', ''], ...channels.map(c => ['#' + c.name + (c.canPost ? '' : ' (bot can\'t post here)'), c.id])];
+      if (channelId && !channels.some(c => c.id === channelId)) options.push(['Channel no longer available', channelId]);
+      fillSelect(channel, options, channelId);
     }
   }
 
+  // Setting up the bot is a back and forth with Discord, so keep up while Settings is open
+  setInterval(async () => {
+    if (!isAdmin || document.hidden || !el('tab-settings').classList.contains('active')) return;
+    try { renderDiscord(await api('/api/discord')); } catch (e) { handleAuthError(e); }
+  }, 3000);
+
+  async function saveBot(changes, resultId) {
+    try {
+      renderBot(await api('/api/discord/bot', { method: 'PATCH', body: JSON.stringify(changes) }));
+      if (resultId) showResult(resultId, 'Saved!', true);
+      return true;
+    } catch (e) {
+      if (!handleAuthError(e)) showResult(resultId || 'bot-token-saved', e.message, false);
+      return false;
+    }
+  }
+
+  el('bot-token-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const value = el('bot-token').value.trim();
+    if (!value) { showResult('bot-token-saved', 'Paste the bot\'s token first.', false); return; }
+    if (await saveBot({ token: value, enabled: true }, 'bot-token-saved')) el('bot-token').value = '';
+  });
+  el('bot-toggle').addEventListener('click', () => saveBot({ enabled: el('bot-toggle').textContent === 'Turn on' }));
+  el('bot-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!el('bot-guild').value) { showResult('bot-saved', 'Pick your Discord server first.', false); return; }
+    saveBot({
+      guildId: el('bot-guild').value,
+      officerRoleId: el('bot-role').value || null,
+      timeZone: el('bot-zone').value,
+    }, 'bot-saved');
+  });
+
   document.getElementById('discord-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const saved = document.getElementById('discord-saved');
-    const show = (text, ok) => {
-      saved.textContent = text;
-      saved.className = ok ? 'ok-text' : 'err-text';
-    };
+    const show = (text, ok) => showResult('discord-saved', text, ok);
     const unset = postRows.find(r => r.toggle.checked && !r.channel.value);
     if (unset) {
       show('Pick a channel for each post you switch on.', false);
@@ -269,7 +357,6 @@
           [r.category, { enabled: r.toggle.checked, channelId: r.channel.value || null }]))),
       });
       show('Saved!', true);
-      setTimeout(() => show('', true), 2500);
     } catch (e) {
       if (!handleAuthError(e)) show('Could not save. Try again in a moment.', false);
     }
