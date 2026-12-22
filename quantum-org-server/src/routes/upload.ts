@@ -1,10 +1,11 @@
 import crypto from 'crypto';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { queuePost } from '../lib/discordPosts';
+import { hasToken } from '../lib/memberTokens';
 
 const blueprintsSchema = z.object({
   username: z.string().trim().min(1).max(64),
@@ -27,18 +28,27 @@ const hangarSchema = z.object({
 
 const router = Router();
 
-/** Finds the member and marks them as seen. New names start out pending approval. */
-async function touchMember(username: string): Promise<{ id: string; status: string }> {
-  const member = await db.get('SELECT id, status FROM members WHERE username = ?', [username]);
+/**
+ * Finds the member an upload is for and marks them as seen. New names start out pending
+ * approval. A personal token always uploads as its owner, and nobody else can use that
+ * owner's name. Returns null after refusing the request.
+ */
+async function touchMember(username: string, res: Response): Promise<{ id: string; username: string; status: string } | null> {
+  const member = res.locals.member
+    ?? await db.get('SELECT id, username, status FROM members WHERE username = ?', [username]);
   if (member) {
+    if (!res.locals.member && !res.locals.isAdmin && await hasToken(member.id)) {
+      res.status(403).json({ error: `${username} has a personal token, so the shared one can't upload as them` });
+      return null;
+    }
     await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
     return member;
   }
   const id = crypto.randomUUID();
   await db.run("INSERT INTO members (id, username, status) VALUES (?, ?, 'pending')", [id, username]);
   logger.info(`New member pending approval: ${username}`);
-  await queuePost('approvals', { username });
-  return { id, status: 'pending' };
+  await queuePost('approvals', { kind: 'member', id, username, discordName: null });
+  return { id, username, status: 'pending' };
 }
 
 const uploadSchema = z.object({
@@ -96,10 +106,12 @@ router.post('/session', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { username, session_type, occurred_at, data } = parsed.data;
+  const { session_type, occurred_at, data } = parsed.data;
 
   try {
-    const member = await touchMember(username);
+    const member = await touchMember(parsed.data.username, res);
+    if (!member) return;
+    const { username } = member;
 
     const sessionId = crypto.randomUUID();
     const hash = dedupeHash(session_type, occurred_at, data);
@@ -146,10 +158,12 @@ router.post('/blueprints', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { username, blueprints } = parsed.data;
+  const { blueprints } = parsed.data;
 
   try {
-    const member = await touchMember(username);
+    const member = await touchMember(parsed.data.username, res);
+    if (!member) return;
+    const { username } = member;
 
     let inserted = 0;
     const justUnlocked: string[] = [];
@@ -193,10 +207,12 @@ router.post('/hangar', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { username, ships } = parsed.data;
+  const { ships } = parsed.data;
 
   try {
-    const member = await touchMember(username);
+    const member = await touchMember(parsed.data.username, res);
+    if (!member) return;
+    const { username } = member;
 
     await db.run('DELETE FROM member_ships WHERE member_id = ?', [member.id]);
     for (const ship of ships) {

@@ -6,7 +6,7 @@ import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
-const ALLOWED_KEYS = ['clanName'] as const;
+const ALLOWED_KEYS = ['clanName', 'personalTokensOnly'] as const;
 
 router.get('/', async (_req, res) => {
   try {
@@ -15,7 +15,7 @@ router.get('/', async (_req, res) => {
       `SELECT key, value FROM server_settings WHERE key IN (${ALLOWED_KEYS.map(() => '?').join(',')})`,
       [...ALLOWED_KEYS],
     );
-    const map: Record<string, string> = {};
+    const map: Record<string, string> = { personalTokensOnly: 'false' };
     for (const r of rows as any[]) map[r.key] = r.value;
     map.clanName = orgName(map.clanName);
     res.json(map);

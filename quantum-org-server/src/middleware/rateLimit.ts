@@ -1,9 +1,12 @@
 import rateLimit from 'express-rate-limit';
+import { isAdminRequest } from './auth';
 
 const message = { error: 'Too many requests, please try again later.' };
 
-// General API limit: 100 req/min per IP (authenticated calls)
+// General API limit: 100 req/min per IP (authenticated calls). Not for the admin token,
+// because the Discord bot sends a whole org's commands and sign-ups from one address.
 export const apiLimiter = rateLimit({
+  skip: isAdminRequest,
   windowMs: 60 * 1000,
   limit: 100,
   standardHeaders: 'draft-7',

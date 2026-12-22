@@ -65,12 +65,12 @@ async function main(): Promise<void> {
   let posts = await poll();
   assert.equal(posts.length, 1);
   assert.equal(posts[0].channelId, '22');
-  assert.deepEqual(posts[0].items, [{ username: 'eve' }, { username: 'bob' }]);
+  assert.deepEqual(posts[0].items.map((i: any) => [i.kind, i.username]), [['member', 'eve'], ['member', 'bob']]);
 
   // Unconfirmed posts are offered again. Someone already dealt with is dropped.
   await approve('eve');
   posts = await poll();
-  assert.deepEqual(posts[0].items, [{ username: 'bob' }]);
+  assert.deepEqual(posts[0].items.map((i: any) => i.username), ['bob']);
   await call('POST', '/discord/posted', { ids: posts[0].ids });
   assert.deepEqual(await poll(), []);
 
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
   const state = (await call('GET', '/discord')).body;
   assert.deepEqual(state.channels, channels);
   assert.ok(Date.now() - Date.parse(state.botSeenAt) < 10_000);
-  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server' });
+  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server', personalTokensOnly: 'false' });
 
   console.log('discord posts: ok');
 }
