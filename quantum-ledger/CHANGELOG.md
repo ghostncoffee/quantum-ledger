@@ -22,6 +22,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - Missions from Star Citizen's Game.log are saved and listed on the Contracts page, live and from older logs
 - A **New Run** button in the sidebar, on every page. **All Runs** opens the runs list again
 - Runs can be renamed from their page
+- An **About** page below Settings, with the version, licence, credits and links
 - Forms say what is missing or isn't a number, and an action that fails shows why. Before, many did nothing
 
 ### Changed
