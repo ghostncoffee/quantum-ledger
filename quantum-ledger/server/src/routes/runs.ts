@@ -93,7 +93,14 @@ router.get('/:id', async (req, res) => {
     // What the player's balance should have moved by, for comparison with the game's own figure.
     // Cargo bought for trading isn't part of `costs`, but the money has left the account.
     const cargo = await db.get('SELECT COALESCE(SUM(total_cost), 0) as t FROM trading_entries WHERE run_id = ?', [req.params.id]);
-    const loggedChange = profit - (cargo?.t ?? 0);
+    // Changes from this run that were recorded on the Accounting page instead
+    const ledger = await db.get(
+      `SELECT COALESCE(SUM(CASE WHEN le.type = 'income' THEN le.amount ELSE -le.amount END), 0) as t
+       FROM balance_changes bc JOIN ledger_entries le ON bc.ledger_entry_id = le.id
+       WHERE bc.run_id = ?`,
+      [req.params.id],
+    );
+    const loggedChange = profit - (cargo?.t ?? 0) + (ledger?.t ?? 0);
     const latestBalance = run.status === 'active' ? balanceSince(run.started_at) : run.end_balance;
 
     let durationHours: number | null = null;

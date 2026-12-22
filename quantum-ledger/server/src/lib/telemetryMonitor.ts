@@ -172,7 +172,10 @@ export function wasReportedByGame(location: unknown): boolean {
   return typeof location === 'string' && reportedLocations.has(location.trim());
 }
 
-/** Saves a balance change against the newest active run. Outside a run there is nothing to prompt for. */
+/** How many changes from outside a run to keep. Changes in a run are kept as long as the run. */
+const KEEP_OUTSIDE_RUNS = 50;
+
+/** Saves a balance change, against the newest active run if there is one. */
 async function recordChange(change: BalanceChange, location: string | null): Promise<void> {
   try {
     const run = await db.get(
@@ -180,10 +183,14 @@ async function recordChange(change: BalanceChange, location: string | null): Pro
        WHERE r.status = 'active' AND g.name = 'Star Citizen'
        ORDER BY r.started_at DESC, r.id DESC LIMIT 1`,
     );
-    if (!run) return;
     await db.run(
       'INSERT INTO balance_changes (run_id, amount, balance_after, location, occurred_at) VALUES (?, ?, ?, ?, ?)',
-      [run.id, change.amount, change.balanceAfter, location, new Date().toISOString()],
+      [run?.id ?? null, change.amount, change.balanceAfter, location, new Date().toISOString()],
+    );
+    await db.run(
+      `DELETE FROM balance_changes WHERE run_id IS NULL AND id NOT IN
+         (SELECT id FROM balance_changes WHERE run_id IS NULL ORDER BY id DESC LIMIT ?)`,
+      [KEEP_OUTSIDE_RUNS],
     );
   } catch (err) {
     console.error('[telemetry] Could not save balance change:', err);

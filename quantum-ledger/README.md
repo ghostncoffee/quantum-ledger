@@ -123,13 +123,14 @@ What it does:
 - Fills in your current location on runs, check-ins, purchases and sales. Anything you type yourself is kept.
 - Records your balance when a run starts and ends, and compares the change with what the run has logged.
 - Asks about money that moves during an active run, so you can log it as an expense.
+- Lists recent balance changes in **Accounting → Add Entry**, in or outside a run. Picking one fills in the type, amount, place and date.
 
 What it doesn't do:
 
 - The API gives only the total balance, so the app can't tell what you bought. Changes made while the app or the connection is off show up in the run's balance check, but not as a prompt.
 - It never sends actions to the game.
 
-**Your data:** the app connects only to the game on this computer. Run balances, balance changes and locations are saved in the local database and are never uploaded. Org sync leaves out any location the game has reported since the app started, even if you typed it. The passphrase is saved in the same database, unencrypted. Balances and changes are deleted with their run. For questions or privacy concerns, [open an issue](https://github.com/ghostncoffee/Quantum-Ledger/issues).
+**Your data:** the app connects only to the game on this computer. Run balances, balance changes and locations are saved in the local database and are never uploaded. Org sync leaves out any location the game has reported since the app started, even if you typed it. The passphrase is saved in the same database, unencrypted. Balances and changes are deleted with their run. For changes outside a run, only the newest 50 are kept. For questions or privacy concerns, [open an issue](https://github.com/ghostncoffee/Quantum-Ledger/issues).
 
 **Compatibility:** built for the Star Citizen SDK release 5.0.4. The API can change between game releases, and manual entry works without it.
 

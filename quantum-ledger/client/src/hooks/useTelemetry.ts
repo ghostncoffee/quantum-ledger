@@ -10,6 +10,28 @@ export interface TelemetryStatus {
 
 const OFF: TelemetryStatus = { state: 'off', inGame: false, balance: null, location: null };
 
+/** Money that moved in the game and hasn't been recorded yet. */
+export interface BalanceChange {
+  id: number;
+  /** Null when it moved outside a run. */
+  run_id: number | null;
+  run_title: string | null;
+  currency: string;
+  amount: number;
+  location: string | null;
+  occurred_at: string;
+}
+
+export function useBalanceChanges(): BalanceChange[] {
+  const { state } = useTelemetry();
+  const { data } = useQuery<BalanceChange[]>({
+    queryKey: ['telemetry', 'changes'],
+    queryFn: telemetryApi.changes,
+    refetchInterval: state === 'off' ? false : 3_000,
+  });
+  return data ?? [];
+}
+
 /** Live status of the connection to the game. Only polls while the player has it turned on. */
 export function useTelemetry(): TelemetryStatus {
   const { data } = useQuery<TelemetryStatus>({
