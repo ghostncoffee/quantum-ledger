@@ -1,11 +1,37 @@
 # Quantum Ledger
 
-This repository contains two independent projects:
+Quantum Ledger is a free desktop app for Windows, Linux and macOS that tracks what you earn, spend and own in Star Citizen. Your data stays on your computer. If you play in an org, you can also share your activity with a server your org runs itself, and see it in Discord.
 
-- **[`quantum-ledger/`](quantum-ledger/)** — the local-first desktop app for tracking your Star Citizen economy. Mining runs, hauling contracts, trading, refining, salvage, blueprints, crew payouts, vehicle fleets, and more. Your data is stored on your machine, with optional sync to a self-hosted org server. See [its README](quantum-ledger/README.md) for full features and download links, or [its CHANGELOG](quantum-ledger/CHANGELOG.md) for release notes.
-- **[`quantum-org-server/`](quantum-org-server/)** — an optional, self-hosted server that org leaders can run so the desktop app can sync member activity in real time. Provides a web admin dashboard, blueprint and hangar tracking, leaderboards, a member approval system, and an optional built-in [Discord bot](quantum-org-server/DISCORD.md). Available as a Docker image (Linux/VPS) or a standalone Windows `.exe`. See [its README](quantum-org-server/README.md) for setup instructions, or [its CHANGELOG](quantum-org-server/CHANGELOG.md) for release notes.
+[What it does](#what-it-does) · [Download](#download) · [Quick start](#quick-start) · [Development](#development) · [License](#license)
 
-Each project has its own `package.json`, dependencies, and build/run scripts, and is deployed separately. Both share one version number, set with `node scripts/set-version.js <version>`. When a new version number reaches `main`, GitHub builds and publishes its [release](https://github.com/ghostncoffee/quantum-ledger/releases).
+## What it does
+
+### Desktop app
+
+- **Log your runs:** record mining, refining, salvaging, hauling, trading, crafting and contracts. Each run keeps its own crew, costs, sales and profit.
+- **Split payouts:** set each crew member's share and see what everyone has earned.
+- **Follow your money:** see income, expenses and profit per run, and add entries of your own.
+- **Know what you have and where:** ore, cargo and items go into your inventory as you log them. **Locations** shows what is stored, refining or due at each place.
+- **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have.
+- **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs.
+- **Connect to the running game (optional, off by default):** fills in your location, records your balance at the start and end of a run, and offers to log money you spend.
+
+The [desktop app's README](quantum-ledger/README.md) explains each part.
+
+### Org server (optional)
+
+An org leader can run this so that members' apps share their activity in one place.
+
+- **Dashboard:** an activity feed, org stats, and leaderboards for sessions, payout, hauling, contracts, mining, salvage and refining.
+- **Ships and blueprints:** see what the org has, and who has it.
+- **Members:** nobody shows up until an admin approves them. Admins can also remove members, delete their data and give each one a personal token.
+
+### Discord bot (optional, part of the org server)
+
+- **Commands** for stats, leaderboards, ships and blueprints.
+- **Operations** that members sign up for with buttons.
+- **Officer commands** to approve, remove and restore members.
+- **Automatic posts** for a weekly summary, new blueprints and approval requests. Each has its own switch.
 
 ## Download
 
@@ -34,37 +60,80 @@ Nothing is uploaded unless you turn on org sync. It then sends your handle, comp
 
 ## Quick start
 
-### Desktop app (development)
+### 1. Start the app
+
+1. [Download](#download) the file for your system, and install it or run the portable version.
+2. Open the app. If Windows or macOS warns you, see [how to open it](quantum-ledger/README.md#unsigned-builds).
+3. Click **New Run**, choose what you're going to do and start. Log what you mine, haul, buy or sell in the run's tabs.
+
+That's all you need to use it on your own. You don't need an account or a server. The steps below are only for orgs.
+
+### 2. Set up the org server
+
+One person in the org does this.
+
+**On a Windows PC:** download `quantum-org-server.exe` from [Releases](https://github.com/ghostncoffee/quantum-ledger/releases), put it in a folder of its own and run it. The server is online while the program is running.
+
+**On a Linux server, with [Docker](https://docs.docker.com/engine/install/):**
+
+```bash
+mkdir quantum-org-server && cd quantum-org-server
+curl -O https://raw.githubusercontent.com/ghostncoffee/quantum-ledger/main/quantum-org-server/docker-compose.yml
+touch .env
+mkdir -p data && sudo chown 1000:1000 data   # the server needs to write here
+docker compose up -d
+```
+
+Then, for both:
+
+1. Open the `.env` file in the server's `data` folder. The server made it on its first start, and it holds your `SERVER_ID`, `AUTH_TOKEN` and `ADMIN_TOKEN`. On Linux, you may need `sudo` to read it.
+2. Open the dashboard at `http://localhost:3100`, or `http://<your-server>:3100` from another computer, and sign in with the `ADMIN_TOKEN`. Give that token only to officers.
+3. Make sure members can reach the server from their own computers. If it is open to the internet, put it behind a reverse proxy with HTTPS.
+
+Updating from an earlier version? [Read this first](quantum-org-server/README.md#option-a--docker-recommended-for-vps--linux), or you can lose your token.
+
+### 3. Connect the app to the org server
+
+1. The org leader gives each member the server's address, the `SERVER_ID` and the `AUTH_TOKEN`.
+2. Each member opens **Settings → Org sync** in the app, fills those in with their in-game handle, ticks **Share with my org** and saves. The app checks the connection.
+3. New members appear in the dashboard's **Members** tab after their app first uploads something. An admin approves them there.
+
+[What the app shares](quantum-ledger/README.md#org-sync-optional) lists what is sent and who can see it.
+
+### 4. Add the Discord bot
+
+In the dashboard, open **Settings** and paste a bot token under **Discord bot**. [Discord bot](quantum-org-server/DISCORD.md#setup) shows how to get one, and lists the commands.
+
+## Development
+
+You only need this to change the code. It takes [Node.js](https://nodejs.org/) 22.
+
+The repository holds two projects, each with its own dependencies and scripts:
+
+| Folder | What it is | More |
+|---|---|---|
+| [`quantum-ledger/`](quantum-ledger/) | Desktop app | [README](quantum-ledger/README.md#building-from-source) · [Changelog](quantum-ledger/CHANGELOG.md) |
+| [`quantum-org-server/`](quantum-org-server/) | Org server and Discord bot | [README](quantum-org-server/README.md) · [Changelog](quantum-org-server/CHANGELOG.md) |
+
+**Desktop app**, in your browser at `http://localhost:5173`:
 
 ```bash
 cd quantum-ledger
-npm install
-cd client && npm install && cd ..
-cd server && npm install && cd ..
-npm run dev:server   # terminal 1 — Express API on :3001
-npm run dev:client   # terminal 2 — Vite dev server on :5173
+npm run install:all
+npm run dev
 ```
 
-### Org server (development)
+**Org server**, at `http://localhost:3100`:
 
 ```bash
 cd quantum-org-server
 npm install
 npm run dev
-# On first run, SERVER_ID and AUTH_TOKEN are generated and saved to data/.env (the token is also printed once)
-# Open http://localhost:3100/ and sign in with ADMIN_TOKEN, which is generated and saved the same way
 ```
 
-### Org server (Docker / VPS)
+Both projects share one version number, set with `node scripts/set-version.js <version>`. When a new version number reaches `main`, GitHub builds and publishes its [release](https://github.com/ghostncoffee/quantum-ledger/releases).
 
-```bash
-cd quantum-org-server
-touch .env
-mkdir -p data && sudo chown 1000:1000 data   # the container's user needs to write here
-docker compose up -d
-```
-
-## Container images
+### Container images
 
 `quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.0.0`):
 
