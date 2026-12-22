@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { db } from '../db';
 
 export interface ClanSyncConfig {
@@ -211,11 +212,9 @@ export async function syncBlueprintDiscovery(blueprint: BlueprintDiscovery): Pro
 /**
  * Pushes the full ship list to the clan server so it can show each member's
  * hangar. Replaces whatever was previously stored for this handle.
+ * Returns false when the push should be tried again later.
  */
-export async function syncHangar(ships: HangarShip[]): Promise<void> {
-  const config = await loadClanSyncConfig();
-  if (!config) return;
-
+async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<boolean> {
   try {
     const res = await fetch(`${config.serverUrl}/api/upload/hangar`, {
       method: 'POST',
@@ -232,12 +231,80 @@ export async function syncHangar(ships: HangarShip[]): Promise<void> {
           scu_capacity: s.scu_capacity ?? null,
         })),
       }),
+      signal: AbortSignal.timeout(15_000),
     });
 
-    if (!res.ok) {
-      console.error(`[clan-sync] hangar sync rejected (HTTP ${res.status})`);
-    }
+    if (res.ok) return true;
+    console.error(`[clan-sync] hangar sync rejected (HTTP ${res.status})`);
+    // 400 means the ship list itself is invalid, so resending it can't help.
+    return res.status === 400;
   } catch (err) {
     console.error('[clan-sync] hangar sync failed', err);
+    return false;
   }
+}
+
+// Settings row holding "<gameId>:<unique suffix>" while the clan server is missing
+// a hangar change. Stored in the database so it survives an app restart.
+const HANGAR_PENDING_KEY = 'clanHangarPending';
+const HANGAR_RETRY_MS = 60_000;
+
+let hangarQueue: Promise<void> = Promise.resolve();
+let hangarRetryTimer: NodeJS.Timeout | null = null;
+
+async function sendPendingHangar(): Promise<void> {
+  const config = await loadClanSyncConfig();
+  if (!config) return;
+  const row = await db.get('SELECT value FROM settings WHERE key = ?', [HANGAR_PENDING_KEY]);
+  if (!row) return;
+
+  const ships = await db.all(
+    'SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ?',
+    [Number(String(row.value).split(':')[0])],
+  ) as HangarShip[];
+
+  if (await pushHangar(config, ships)) {
+    // Matching the value keeps the marker if another change arrived mid-push.
+    await db.run('DELETE FROM settings WHERE key = ? AND value = ?', [HANGAR_PENDING_KEY, row.value]);
+  }
+}
+
+/** Sends the pending hangar, if any. Runs one push at a time so an older list can't land last. */
+export function flushHangar(): Promise<void> {
+  hangarQueue = hangarQueue
+    .then(sendPendingHangar)
+    .catch(err => console.error('[clan-sync] hangar sync failed', err));
+  return hangarQueue;
+}
+
+/**
+ * Call after a game's ships change. Sends the current list, and keeps retrying
+ * until the clan server has it. Never throws. No-ops when clan sync isn't configured.
+ */
+export async function queueHangarSync(gameId: number | string | null | undefined): Promise<void> {
+  if (!gameId) return;
+  try {
+    if (!(await loadClanSyncConfig())) return;
+    await db.run(
+      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+      [HANGAR_PENDING_KEY, `${gameId}:${randomUUID()}`],
+    );
+  } catch (err) {
+    console.error('[clan-sync] could not queue hangar sync', err);
+    return;
+  }
+  await flushHangar();
+}
+
+/** Sends anything left from the last session, then checks once a minute. */
+export function startHangarRetry(): void {
+  stopHangarRetry();
+  void flushHangar();
+  hangarRetryTimer = setInterval(() => void flushHangar(), HANGAR_RETRY_MS);
+  hangarRetryTimer.unref();
+}
+
+export function stopHangarRetry(): void {
+  if (hangarRetryTimer) clearInterval(hangarRetryTimer);
+  hangarRetryTimer = null;
 }

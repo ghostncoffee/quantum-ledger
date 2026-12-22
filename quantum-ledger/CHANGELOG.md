@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Fixed
+- Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
+
 ## [1.1.0] — 2026-06-11
 
 ### Added
