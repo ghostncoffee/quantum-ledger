@@ -1,6 +1,6 @@
-import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, escapeMarkdown } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchLeaderboard, StatsPeriod } from '../lib/orgClient';
-import { formatAmount } from '../lib/format';
+import { formatAmount, plain } from '../lib/format';
 import { BOARDS, EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS } from '../lib/labels';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -27,7 +27,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   const { unit, entries } = await fetchLeaderboard(metric, period);
   const lines = entries
     .filter((entry) => entry.value > 0)
-    .map((entry, i) => `${MEDALS[i] ?? `**${i + 1}.**`} ${escapeMarkdown(entry.username)} — ${formatAmount(entry.value, unit)}`);
+    .map((entry, i) => `${MEDALS[i] ?? `**${i + 1}.**`} ${plain(entry.username)} — ${formatAmount(entry.value, unit)}`);
 
   const embed = new EmbedBuilder()
     .setTitle(`🏆 ${BOARDS[metric]} Leaderboard — ${PERIOD_LABELS[period]}`)

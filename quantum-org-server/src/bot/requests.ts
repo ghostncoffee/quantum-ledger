@@ -1,9 +1,9 @@
 import {
   ActionRow, ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ComponentType, EmbedBuilder,
-  MessageActionRowComponent, MessageFlags, escapeMarkdown,
+  MessageActionRowComponent, MessageFlags,
 } from 'discord.js';
 import { decideRequest, MemberRequest } from './lib/orgClient';
-import { joinWithLimit, truncate } from './lib/format';
+import { joinWithLimit, plain, truncate } from './lib/format';
 import { EMBED_COLOR } from './lib/labels';
 import { officerProblem } from './lib/officer';
 
@@ -11,8 +11,8 @@ const MAX_WITH_BUTTONS = 5; // Discord allows five rows of buttons
 
 const describe = (r: MemberRequest) =>
   r.kind === 'link'
-    ? `**${escapeMarkdown(r.username)}**: <@${r.id}> says this is them`
-    : `**${escapeMarkdown(r.username)}**: new member`;
+    ? `**${plain(r.username)}**: <@${r.id}> says this is them`
+    : `**${plain(r.username)}**: new member`;
 
 /** A list of requests, with buttons to decide on the first five. */
 export function buildRequests(requests: MemberRequest[]) {
@@ -55,7 +55,7 @@ export async function handleRequestButton(interaction: ButtonInteraction): Promi
 
   const embed = EmbedBuilder.from(interaction.message.embeds[0]);
   const result = decided
-    ? `${approve ? '✅' : '❌'} **${escapeMarkdown(decided.username)}** ${approve ? 'approved' : 'rejected'} by <@${interaction.user.id}>`
+    ? `${approve ? '✅' : '❌'} **${plain(decided.username)}** ${approve ? 'approved' : 'rejected'} by <@${interaction.user.id}>`
     : '☑️ One of these was already handled';
   embed.setDescription(truncate(`${embed.data.description}\n${result}`, 4096));
 
@@ -69,7 +69,7 @@ export async function handleRequestButton(interaction: ButtonInteraction): Promi
   if (decided && approve && kind === 'link') {
     // They may not accept messages from the bot, and then an officer can still tell them.
     await interaction.client.users
-      .send(id, `You're now linked to **${escapeMarkdown(decided.username)}**. Use \`/token\` in the org's Discord server to get your own token for Quantum Ledger.`)
+      .send(id, `You're now linked to **${plain(decided.username)}**. Use \`/token\` in the org's Discord server to get your own token for Quantum Ledger.`)
       .catch(() => {});
   }
 }

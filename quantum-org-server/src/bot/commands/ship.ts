@@ -1,6 +1,6 @@
-import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, escapeMarkdown } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchFleet } from '../lib/orgClient';
-import { joinWithLimit, truncate } from '../lib/format';
+import { joinWithLimit, plain, truncate } from '../lib/format';
 import { EMBED_COLOR } from '../lib/labels';
 import { findClosest } from '../lib/match';
 
@@ -29,9 +29,9 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 
   const ship = findClosest(query, ships, (s) => s.name);
 
-  const lines = ship.owners.map((o) => `${escapeMarkdown(o.username)}${o.count > 1 ? ` ×${o.count}` : ''}`);
+  const lines = ship.owners.map((o) => `${plain(o.username)}${o.count > 1 ? ` ×${o.count}` : ''}`);
   if (ship.name.toLowerCase() !== query.toLowerCase()) {
-    lines.unshift(`*Closest match for "${escapeMarkdown(query)}"*`, '');
+    lines.unshift(`*Closest match for "${plain(query)}"*`, '');
   }
 
   const embed = new EmbedBuilder()
