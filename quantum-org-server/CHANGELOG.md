@@ -16,6 +16,8 @@ All notable changes to Quantum Org Server will be documented here.
 - `today`, `week` and `month` could include up to a day too much
 - The dashboard's **Approve** and **Reject** buttons did nothing, because the server's own security policy blocked them
 - The dashboard's activity and counts refresh as soon as a member is approved or rejected
+- The dashboard loads over plain `http://`, not only on `localhost` or behind HTTPS
+- The generated Server ID and Auth Token are saved in the data folder, so replacing the Docker container no longer changes them. **Before updating a Docker server from 1.2.0 or earlier, copy its current token out first**, see [Updating](README.md#option-a--docker-recommended-for-vps--linux)
 
 ## [1.1.0] — 2026-06-11
 

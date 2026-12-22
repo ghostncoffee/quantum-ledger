@@ -29,8 +29,9 @@ Pre-built images are published to the GitHub Container Registry on every push to
 # 1. Download the compose file
 curl -O https://raw.githubusercontent.com/ghostncoffee/quantum-ledger/main/quantum-org-server/docker-compose.yml
 
-# 2. Create your .env (values are auto-generated on first run if absent)
+# 2. Create your .env, and a data folder the container's user (uid 1000) can write to
 touch .env
+mkdir -p data && sudo chown 1000:1000 data
 
 # 3. Start
 docker compose up -d
@@ -38,7 +39,9 @@ docker compose up -d
 
 The server is now running on port `3100`. Visit `http://<your-server>:3100/` to open the admin dashboard.
 
-**Data persistence:** the SQLite database is stored in `./data/` on the host, mounted into the container. It survives container restarts and image updates.
+The Server ID and Auth Token are generated on first start and saved in `./data/.env` (you may need `sudo` to read it). Share them with org members.
+
+**Data persistence:** the SQLite database and the generated Server ID and Auth Token are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
 **Updating to the latest image:**
 
@@ -46,18 +49,21 @@ The server is now running on port `3100`. Visit `http://<your-server>:3100/` to 
 docker compose pull && docker compose up -d
 ```
 
+> **Updating from 1.2.0 or earlier:** those versions kept the generated Auth Token inside the container, so replacing it loses the token. Before you update, run `docker compose exec quantum-org-server cat .env` and copy the last `SERVER_ID` and `AUTH_TOKEN` lines into your own `.env`. Skip this if you already set both there.
+
 > For production, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS. Never expose port 3100 directly to the internet without TLS.
 
 ---
 
 ### Option B — Windows .exe (no Docker / no Node.js required)
 
-Download `quantum-org-server.exe` from the [latest release](https://github.com/ghostncoffee/quantum-ledger/releases/tag/latest) and run it. On first launch it auto-generates `.env` and `data/` beside the executable — no runtime install needed.
+Download `quantum-org-server.exe` from the [latest release](https://github.com/ghostncoffee/quantum-ledger/releases/tag/latest) and run it. On first launch it creates `data/` beside the executable — no runtime install needed.
 
 ```
 quantum-org-server.exe
-.env            ← auto-generated on first run (SERVER_ID / AUTH_TOKEN)
+.env            ← optional, for your own settings
 data/
+  .env          ← auto-generated on first run (SERVER_ID / AUTH_TOKEN)
   quantum-org-server.db
 ```
 
@@ -70,7 +76,7 @@ npm install
 npm run dev
 ```
 
-On first run the server auto-generates `SERVER_ID` (a UUID) and `AUTH_TOKEN` (a 32-byte hex string) and writes them to `.env`. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
+On first run the server auto-generates `SERVER_ID` (a UUID) and `AUTH_TOKEN` (a 32-byte hex string) and saves them to `.env` in the data folder. Values you set yourself in the main `.env` are used instead. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
 
 To compile and run in production mode:
 

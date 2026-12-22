@@ -27,7 +27,7 @@ npm run dev:client   # terminal 2 — Vite dev server on :5173
 cd quantum-org-server
 npm install
 npm run dev
-# On first run, SERVER_ID and AUTH_TOKEN are printed to the console and saved to .env
+# On first run, SERVER_ID and AUTH_TOKEN are generated and saved to data/.env (the token is also printed once)
 # Open http://localhost:3100/ and enter the AUTH_TOKEN to access the admin dashboard
 ```
 
