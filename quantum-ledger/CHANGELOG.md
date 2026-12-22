@@ -10,6 +10,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - **Check amounts you entered as sums or with commas.** `6*57000` was saved as 6, and `1,000` was dropped. The app can't correct these for you
 - **Mark ships you bought in game before you import your hangar again.** The import replaces ships marked Pledge or Not set
 - **Check entries you added in Accounting.** They now count in your totals. If you added one for something a run already records, it counts twice, so delete one of them
+- **Check your income after importing older logs.** Payouts found in them are added to your totals under the day they were paid
 
 ### Added
 - Each ship on Vehicles shows whether it is a **Pledge** or was bought **In-game**. Ships you already saved start as Not set. The origin is never sent to the org server
@@ -21,6 +22,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
   - You're asked about money that moves during an active run, so you can log it
   - Accounting → Add Entry can start from a recent in-game balance change
 - Missions from Star Citizen's Game.log are saved and listed on the Contracts page, live and from older logs
+- Mission payouts are added to your income in Accounting when they clearly belong to one mission, from the game log or, with telemetry on, from your balance. Unclear ones, and ones you may have logged by hand, are shown for you to decide. They are never sent to the org server
 - Only LIVE is tracked. Blueprints, missions, balance and location from PTU, EPTU and other test versions are left out, even if you renamed your LIVE folder. The app shows when it is skipping a test version
 - A **New Run** button in the sidebar, on every page. **All Runs** opens the runs list again
 - Runs can be renamed from their page

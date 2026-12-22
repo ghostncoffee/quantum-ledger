@@ -118,7 +118,11 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
 - A log that doesn't say which version wrote it is skipped too, and the app tells you.
 - To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
-- Logged missions have no payout and aren't linked to a run, so they don't count towards your totals.
+- A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission. It isn't linked to a run, so it doesn't change a run's profit.
+  - The payout comes from the log's "Awarded … aUEC" line. Current versions of the game often don't write that line. With [Game Telemetry](#game-telemetry-optional) on, the app then uses a balance rise within seconds of the mission's end, and marks it "from your balance".
+  - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
+  - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
+  - Payouts from test versions or from before your last wipe are left out, and payouts from the log or your balance are never sent to the org server.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
 
 ---
@@ -190,6 +194,7 @@ What it does:
 - Records your balance when a run starts and ends, and compares the change with what the run has logged.
 - Asks about money that moves during an active run, so you can log it as an expense.
 - Lists recent balance changes in **Accounting → Add Entry**, in or outside a run. Picking one fills in the type, amount, place and date.
+- Fills in the payout of a mission from the [game log](#game-log) when your balance rises right after it ends.
 
 What it doesn't do:
 

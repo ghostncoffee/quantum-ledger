@@ -14,7 +14,7 @@ const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`
 
 // The server does the parsing (see logMonitor.ts). This only drops the lines it
 // never reads, because a Game.log can be hundreds of megabytes.
-const RELEVANT_LINE = /\[Trace\] Environment:|--envtag=|CreateMarker|<EndMission>|"Contract Accepted:|"Received Blueprint:/;
+const RELEVANT_LINE = /\[Trace\] Environment:|--envtag=|CreateMarker|<EndMission>|"Contract Accepted:|"Received Blueprint:|"Awarded /;
 
 /** Reads a folder of Star Citizen logs picked by the user and saves the missions and blueprints in them. */
 export function useLogImport(gameId: number | undefined) {
@@ -42,7 +42,7 @@ export function useLogImport(gameId: number | undefined) {
     try {
       const total: LogImportResult = { files: files.length, missions: 0, blueprints: 0, notes: [] };
       const testVersions = new Set<string>();
-      let testLogs = 0, unknownLogs = 0, beforeWipe = 0;
+      let testLogs = 0, unknownLogs = 0, beforeWipe = 0, payoutsBeforeWipe = 0, payoutsAdded = 0, payoutsHeld = 0;
       for (const file of files) {
         const lines = (await file.text()).split(/\r?\n/).filter(l => RELEVANT_LINE.test(l));
         if (lines.length === 0) continue;
@@ -50,6 +50,9 @@ export function useLogImport(gameId: number | undefined) {
         total.missions += added.missions;
         total.blueprints += added.blueprints;
         beforeWipe += added.beforeWipe;
+        payoutsBeforeWipe += added.payoutsBeforeWipe;
+        payoutsAdded += added.payouts.added;
+        payoutsHeld += added.payouts.held;
         if (added.environment && added.environment !== 'LIVE') {
           testLogs++;
           testVersions.add(added.environment);
@@ -60,6 +63,9 @@ export function useLogImport(gameId: number | undefined) {
       if (testLogs) total.notes.push(`Skipped ${count(testLogs, 'log')} from test versions of the game (${[...testVersions].join(', ')}).`);
       if (unknownLogs) total.notes.push(`Skipped ${count(unknownLogs, 'log')} with no game version recorded.`);
       if (beforeWipe) total.notes.push(`Skipped ${count(beforeWipe, 'blueprint')} from before your last wipe.`);
+      if (payoutsBeforeWipe) total.notes.push(`Skipped ${count(payoutsBeforeWipe, 'payout')} from before your last wipe.`);
+      if (payoutsAdded) total.notes.push(`Added ${count(payoutsAdded, 'mission payout')} to your income in Accounting.`);
+      if (payoutsHeld) total.notes.push(`Left ${count(payoutsHeld, 'mission payout')} out of your income, because you may have logged the same money by hand. Check them on the Contracts page.`);
       setResult(total);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -69,6 +75,8 @@ export function useLogImport(gameId: number | undefined) {
       qc.invalidateQueries({ queryKey: ['missions'] });
       qc.invalidateQueries({ queryKey: ['blueprints'] });
       qc.invalidateQueries({ queryKey: ['blueprints-summary'] });
+      qc.invalidateQueries({ queryKey: ['ledger'] });
+      qc.invalidateQueries({ queryKey: ['accounting-summary'] });
     }
   };
 

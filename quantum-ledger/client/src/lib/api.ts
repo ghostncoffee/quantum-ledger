@@ -151,6 +151,8 @@ export interface LogImportCounts {
   environment: string | null;
   skipped: { missions: number; blueprints: number };
   beforeWipe: number;
+  payoutsBeforeWipe: number;
+  payouts: { added: number; held: number };
 }
 
 export interface LogStatus {
@@ -163,6 +165,10 @@ export interface LogStatus {
 export const missionsApi = {
   list: (params?: Record<string, unknown>) => get('/missions', params),
   logStatus: (): Promise<LogStatus> => get('/missions/log-status'),
+  addIncome: (id: number) => post(`/missions/${id}/income`),
+  removeIncome: (id: number) => del(`/missions/${id}/income`),
+  unclearPayouts: (gameId: number) => get('/missions/unclear-payouts', { gameId }),
+  settlePayout: (id: number, asIncome: boolean) => post(`/missions/unclear-payouts/${id}`, { asIncome }),
   importLog: (gameId: number, lines: string[]): Promise<LogImportCounts> =>
     post('/missions/import-log', { gameId, lines }),
   remove: (id: number) => del(`/missions/${id}`),

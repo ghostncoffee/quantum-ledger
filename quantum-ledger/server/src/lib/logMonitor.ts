@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { db } from '../db';
 import { syncBlueprintDiscovery, syncBlueprintsBatch, type BlueprintDiscovery } from './clanSync';
+import { matchDuePayouts, matchPayouts, requestPayoutMatch, savePayout } from './payouts';
 import { saveMissionAccepted, saveMissionEnded, saveMissionMarker } from './missions';
 
 const LIVE = 'LIVE';
@@ -15,6 +16,7 @@ interface WatcherState {
   skipped: Skipped;
   /** Blueprints not saved because they are from before the last wipe. */
   beforeWipe: number;
+  payoutsBeforeWipe: number;
   guidMap: Map<string, { debugName: string; generator: string; contractDefinitionId: string | null }>;
   active: Map<string, { guid: string; debugName: string; generator: string; startTs: number; contractDefinitionId: string | null }>;
   recentLifecycle: Array<{ trigger: 'accept' | 'complete'; guid: string; debugName: string; ts: number; contractDefinitionId: string | null }>;
@@ -28,6 +30,7 @@ const PATTERN_MARKER = /CreateMarker.*missionId \[([^\]]+)\].*generator name \[(
 const PATTERN_MARKER_DEF_ID = /contractDefinitionId\[([^\]]+)\]/;
 const PATTERN_ACCEPTED = /Added notification "Contract Accepted:\s*(.*?):? *" \[.*?MissionId: \[([^\]]+)\]/;
 const PATTERN_END_MISSION = /<EndMission>.*MissionId\[([^\]]+)\].*CompletionType\[(\w+)\].*Reason\[([^\]]+)\]/;
+const PATTERN_AWARDED = /Added notification "Awarded ([\d,]+) aUEC:? *" \[(\d+)\]/;
 const PATTERN_BLUEPRINT = /Added notification "Received Blueprint: ([^:]+):/;
 
 /** Drops the game's formatting tags, e.g. "Small Haul <EM4>[JS]*</EM4>". */
@@ -74,6 +77,7 @@ function createWatcherState(): WatcherState {
     environment: null,
     skipped: { missions: 0, blueprints: 0 },
     beforeWipe: 0,
+    payoutsBeforeWipe: 0,
     guidMap: new Map(),
     active: new Map(),
     recentLifecycle: [],
@@ -119,7 +123,7 @@ function correlateBlueprint(state: WatcherState, ts: number): (typeof state.rece
   return best;
 }
 
-/** Without this, reading Game.log again would bring back blueprints the player just wiped. */
+/** Without this, reading Game.log again would bring back what is from before a wipe. */
 async function isBeforeWipe(ts: number): Promise<boolean> {
   const wipe = await db.get("SELECT value FROM settings WHERE key = 'lastWipeAt'");
   return wipe != null && ts * 1000 < Date.parse(wipe.value);
@@ -170,6 +174,14 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
   if (endMatch) {
     recordEnd(state, endMatch[1], endMatch[2], ts);
     await saveMissionEnded(gameId, endMatch[1], ts, endMatch[2]);
+    requestPayoutMatch();
+    return null;
+  }
+
+  const awardedMatch = PATTERN_AWARDED.exec(line);
+  if (awardedMatch) {
+    if (await isBeforeWipe(ts)) state.payoutsBeforeWipe++;
+    else await savePayout(gameId, ts, Number(awardedMatch[2]), Number(awardedMatch[1].replace(/,/g, '')));
     return null;
   }
 
@@ -213,6 +225,9 @@ export interface LogImportCounts {
   environment: string | null;
   skipped: Skipped;
   beforeWipe: number;
+  payoutsBeforeWipe: number;
+  /** Payouts added to income, and matched ones left out because they may be logged by hand. */
+  payouts: { added: number; held: number };
 }
 
 /** Saves the missions and blueprints from one log file's lines, and counts the new ones. */
@@ -238,6 +253,8 @@ export async function importLogLines(gameId: number, lines: string[]): Promise<L
     environment: state.environment,
     skipped: state.skipped,
     beforeWipe: state.beforeWipe,
+    payoutsBeforeWipe: state.payoutsBeforeWipe,
+    payouts: await matchPayouts(gameId),
   };
 }
 
@@ -343,6 +360,7 @@ export class LogMonitor {
         this.startOver(found);
       }
       if (found) await this.readNew(found);
+      await matchDuePayouts(this.gameId);
     } catch (err) {
       console.error('[LogMonitor] Error reading log:', err);
     }

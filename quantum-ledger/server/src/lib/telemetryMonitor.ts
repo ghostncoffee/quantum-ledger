@@ -3,6 +3,7 @@ import { db } from '../db';
 import { BalanceTracker, type BalanceChange } from './balanceTracker';
 import { decodeFrame, STREAM_PATH } from './telemetrySchema';
 import { testVersion } from './logMonitor';
+import { requestPayoutMatch } from './payouts';
 
 // The game's telemetry service. Fixed to this computer: the connection isn't encrypted.
 const GAME_ADDRESS = '127.0.0.1:2942';
@@ -177,9 +178,11 @@ async function recordChange(change: BalanceChange, location: string | null): Pro
        ORDER BY r.started_at DESC, r.id DESC LIMIT 1`,
     );
     await db.run(
-      'INSERT INTO balance_changes (run_id, amount, balance_after, location, occurred_at) VALUES (?, ?, ?, ?, ?)',
-      [run?.id ?? null, change.amount, change.balanceAfter, location, new Date().toISOString()],
+      'INSERT INTO balance_changes (run_id, amount, balance_after, location, occurred_at, changed_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [run?.id ?? null, change.amount, change.balanceAfter, location, new Date().toISOString(),
+       change.changedAt === null ? null : new Date(change.changedAt).toISOString()],
     );
+    if (change.amount > 0) requestPayoutMatch();
     await db.run(
       `DELETE FROM balance_changes WHERE run_id IS NULL AND id NOT IN
          (SELECT id FROM balance_changes WHERE run_id IS NULL ORDER BY id DESC LIMIT ?)`,
