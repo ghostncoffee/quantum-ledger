@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+// Stand-in org server: records each hangar it accepts and answers with `status`.
+let status = 200;
+let received: string[][] = [];
+let sentFields: string[] = [];
+let onRequest: (() => Promise<void>) | null = null;
+let wipe: object | undefined;
+let sentBlueprints: any[] = [];
+let requests = 0;
+const org = http.createServer((req, res) => {
+  requests++;
+  let body = '';
+  req.on('data', chunk => { body += chunk; });
+  req.on('end', async () => {
+    if (req.method === 'GET') { res.end(JSON.stringify({ wipe })); return; }
+    if (req.url === '/api/upload/blueprints') {
+      if (status === 200) sentBlueprints.push(...JSON.parse(body).blueprints);
+      res.writeHead(status).end('{}');
+      return;
+    }
+    const hook = onRequest;
+    onRequest = null;
+    await hook?.();
+    const { ships } = JSON.parse(body);
+    if (ships.length) sentFields = Object.keys(ships[0]).sort();
+    if (status === 200) received.push(ships.map((s: any) => s.name));
+    res.writeHead(status).end('{}');
+  });
+});
+
+async function main(): Promise<void> {
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
+  const { db, initDb } = await import('../db');
+  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, startHangarRetry, stopHangarRetry } = await import('./clanSync');
+  await initDb();
+  await new Promise<void>(resolve => org.listen(0, '127.0.0.1', resolve));
+
+  const game = await db.get("SELECT id FROM games WHERE name = 'Star Citizen'");
+  const addShip = (name: string) =>
+    db.run("INSERT INTO vehicles (name, type, game_id, origin) VALUES (?, 'cargo', ?, 'pledge')", [name, game.id]);
+  const pending = () => db.get("SELECT value FROM settings WHERE key = 'clanHangarPending'");
+
+  // Not configured: nothing is sent or left pending.
+  await queueHangarSync(game.id);
+  assert.equal(await pending(), null);
+
+  const settings = {
+    clanSyncEnabled: 'true', clanHandle: 'me', clanServerId: 'id', clanAuthToken: 'token',
+    clanServerUrl: `http://127.0.0.1:${(org.address() as any).port}`,
+  };
+  for (const [key, value] of Object.entries(settings)) {
+    await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+  }
+
+  // A failed push stays pending, then sends the current list once and clears.
+  status = 503;
+  await addShip('A');
+  await queueHangarSync(game.id);
+  assert.ok(await pending());
+  await addShip('B');
+  status = 200;
+  await flushHangar();
+  await flushHangar();
+  assert.deepEqual(received, [['A', 'B']]);
+  assert.equal(await pending(), null);
+
+  // A change that arrives mid-push is sent afterwards, not lost.
+  received = [];
+  let second: Promise<void> | null = null;
+  onRequest = async () => {
+    await addShip('C');
+    second = queueHangarSync(game.id);
+    while ((await pending())?.value === before) await new Promise(r => setTimeout(r, 5));
+  };
+  let before = '';
+  const first = queueHangarSync(game.id);
+  while (!before) { before = (await pending())?.value ?? ''; }
+  await first;
+  await second;
+  assert.deepEqual(received, [['A', 'B'], ['A', 'B', 'C']]);
+  assert.equal(await pending(), null);
+
+  // Whether a ship was pledged is never sent.
+  assert.deepEqual(sentFields, ['name', 'nickname', 'scu_capacity', 'type']);
+
+  // Deleting the last ship while the server is down still empties the org's copy.
+  received = [];
+  status = 503;
+  await db.run('DELETE FROM vehicles');
+  await queueHangarSync(game.id);
+  status = 200;
+  await flushHangar();
+  assert.deepEqual(received, [[]]);
+
+  // An invalid list is dropped instead of being resent forever.
+  status = 400;
+  await queueHangarSync(game.id);
+  assert.equal(await pending(), null);
+
+  // ── A wipe on the org server ──
+  // Everything is sent again by itself, without in-game ships from before the wipe, and
+  // nothing says that they were left out.
+  status = 200;
+  received = [];
+  const add = (name: string, origin: string | null, addedAt: string | null) =>
+    db.run("INSERT INTO vehicles (name, type, game_id, origin, added_at) VALUES (?, 'cargo', ?, ?, ?)", [name, game.id, origin, addedAt]);
+  await add('Pledged', 'pledge', null);
+  await add('Not set', null, null);
+  await add('Bought long ago', 'in_game', null);
+  await add('Bought before', 'in_game', '2026-12-01 10:00:00');
+  await add('Bought after', 'in_game', '2026-12-20 10:00:00');
+  await db.run(`INSERT INTO blueprints (game_id, product_name, mission_guid, mission_trigger, discovered_at) VALUES
+    (?, 'Coil', 'a', 'accept', '2026-12-01T10:00:00.000Z'), (?, 'Coil', 'b', 'accept', '2026-12-20T10:00:00.000Z')`, [game.id, game.id]);
+  wipe = { id: 'w1', blueprintsBefore: '2026-12-18T00:00:00.000Z', shipsBefore: '2026-12-18T00:00:00.000Z' };
+  const realNow = Date.now;
+  Date.now = () => realNow() + 6 * 60_000; // the next check is due
+  status = 503; // the server goes away in the middle
+  await flushHangar();
+  assert.equal(await orgWipe(), null);
+  status = 200;
+  await flushHangar();
+  assert.deepEqual(received, [['Pledged', 'Not set', 'Bought after']]);
+  assert.deepEqual(sentFields, ['name', 'nickname', 'scu_capacity', 'type']);
+  assert.deepEqual(sentBlueprints, [{ product_name: 'Coil', mission_trigger: 'accept', discovered_at: '2026-12-20T10:00:00.000Z' }]);
+  assert.deepEqual(await orgWipe(), wipe);
+
+  // Nothing is sent again while nothing changed.
+  Date.now = () => realNow() + 20 * 60_000;
+  await flushHangar();
+  assert.equal(received.length, 1);
+
+  // Once the player says their list is right, every ship in it is shared.
+  await settleOrgWipe();
+  assert.equal(await orgWipe(), null);
+  await queueHangarSync(game.id);
+  assert.equal(received[1].length, 5);
+
+  // Undoing the org's wipe asks for everything once more.
+  wipe = { id: 'w2', blueprintsBefore: null, shipsBefore: null };
+  await queueHangarSync(game.id);
+  assert.equal(received[2].length, 5);
+  assert.equal(sentBlueprints.length, 2);
+
+  // While the server refuses the app, each try waits longer than the one before, up to 15 minutes.
+  status = 503;
+  let minute = 30;
+  Date.now = () => realNow() + minute * 60_000;
+  await queueHangarSync(game.id);
+  const realInterval = global.setInterval;
+  let tick = () => {};
+  global.setInterval = ((run: () => void) => { tick = run; return realInterval(() => {}, 1e9); }) as any;
+  startHangarRetry();
+  global.setInterval = realInterval;
+  await flushHangar();
+  const triedAt: number[] = [];
+  for (let i = 1; i <= 60; i++) {
+    minute++;
+    const before = requests;
+    tick();
+    await new Promise(r => setTimeout(r, 15));
+    if (requests > before) triedAt.push(i);
+  }
+  assert.deepEqual(triedAt, [4, 12, 27, 42, 57]); // three tries came before the first minute
+
+  // A change of the player's own doesn't wait, and success brings back the normal pace.
+  status = 200;
+  received = [];
+  await queueHangarSync(game.id);
+  assert.equal(received.length, 1);
+  assert.equal(await pending(), null);
+  stopHangarRetry();
+  Date.now = realNow;
+
+  console.log('clanSync hangar retry: ok');
+}
+
+main().then(() => process.exit(0), err => { console.error(err); process.exit(1); });

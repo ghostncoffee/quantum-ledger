@@ -1,6 +1,6 @@
 # Quantum Ledger
 
-> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. All data stays on your machine and no account is required — works fully offline, with optional sync to a self-hosted org server.
+> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details and checking for new versions.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
@@ -10,20 +10,22 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 | Module | What it tracks |
 |---|---|
-| **Runs** | Session containers — group all activity under a single run with start/end timing and P&L |
+| **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations |
 | **Refining** | Session queuing with timers, actual vs expected yield, auto-adds output to inventory |
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
-| **Contracts** | Client contracts with agreed payout and crew splits |
-| **Blueprints** | Discovered blueprint catalogue — searchable, filterable by source and type |
+| **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
+| **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
+| **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking |
 | **Crew** | Members, roles, payout percentages, earnings history |
-| **Vehicles** | Fleet management with ship type and SCU capacity |
-| **Log Import** | Scan the Star Citizen game log to import sessions automatically |
+| **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
+| **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
+| **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
 
 ---
@@ -35,20 +37,36 @@ Head to [**Releases**](https://github.com/ghostncoffee/Quantum-Ledger/releases) 
 | File | Platform | Notes |
 |---|---|---|
 | `*-Setup-x64.exe` | Windows 10/11 | Installer — adds Start Menu + Desktop shortcut |
-| `*-Portable-x64.exe` | Windows 10/11 | No install needed, run from anywhere |
-| `*-x64.AppImage` | Linux x64 | Universal — `chmod +x` then run |
-| `*-x64.deb` | Ubuntu / Debian | `sudo dpkg -i *.deb` |
-| `*-x64.dmg` | macOS Intel | Drag to Applications |
+| `*-Portable-x64.exe` | Windows 10/11 | Portable — run from anywhere |
+| `*-amd64.deb` | Ubuntu / Debian | `sudo dpkg -i *.deb` |
+| `*-Portable-x86_64.AppImage` | Linux x64 | Portable — `chmod +x` then run |
 | `*-arm64.dmg` | macOS Apple Silicon | Drag to Applications |
+| `*-Portable-arm64.zip` | macOS Apple Silicon | Portable — unzip and run |
+| `*-x64.dmg` | macOS Intel | Drag to Applications |
+| `*-Portable-x64.zip` | macOS Intel | Portable — unzip and run |
 
-> Your data is stored locally and never uploaded anywhere:
-> - **Windows**: `%APPDATA%\quantum-ledger\data\`
-> - **Linux**: `~/.config/quantum-ledger/data/`
-> - **macOS**: `~/Library/Application Support/quantum-ledger/data/`
+The portable versions need no installation, but they keep your data in the same place as the installed ones, listed below.
 
-### Virus scan results
+On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable version there, run `sudo apt install libfuse2t64` once and start the app with `--no-sandbox`, because Ubuntu blocks the sandbox that portable apps like this one use.
 
-Each release's Windows binaries are scanned with VirusTotal before publishing. Windows Defender and other tools may flag unsigned Electron apps as "unknown publisher" — this is expected for indie apps without a code-signing certificate and is not a virus. If you'd like to verify a download yourself, upload it to [VirusTotal](https://www.virustotal.com/) before running.
+> Your data is stored locally. Nothing is uploaded unless you turn on [org sync](#org-sync-optional):
+> - **Windows**: `%APPDATA%\Quantum Ledger\data\`
+> - **Linux**: `~/.config/Quantum Ledger/data/`
+> - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
+>
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-2.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+
+### New versions
+
+When a new version is out, the app shows a notice with a link to its download. It doesn't update itself: download the same kind of file as before, close the app and install or run the new one. Your data stays where it is.
+
+To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
+
+### Unsigned builds
+
+On macOS, try to open the app once, then go to **System Settings → Privacy & Security** and click **Open Anyway**. On Windows, click **More info → Run anyway**.
+
+Windows Defender and other tools may flag unsigned Electron apps as "unknown publisher" — this is expected for indie apps without a code-signing certificate and is not a virus. If you'd like to verify a download yourself, upload it to [VirusTotal](https://www.virustotal.com/) before running.
 
 ---
 
@@ -56,7 +74,7 @@ Each release's Windows binaries are scanned with VirusTotal before publishing. W
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 20+
+- [Node.js](https://nodejs.org/) 22 (the version releases are built with)
 
 ### Install
 
@@ -90,21 +108,107 @@ Output lands in `release/`. The pipeline:
 2. Compiles the TypeScript server (`server/dist/`)
 3. Builds the React client with Vite (`client/dist/`)
 4. Copies everything into the Electron shell
-5. Runs `electron-builder` → produces `*-Setup-x64.exe` + `*-Portable-x64.exe`
+5. Runs `electron-builder` → produces the files listed under [Download](#download) for the system you build on
+
+---
+
+## Game log
+
+The app watches Star Citizen's `Game.log` and saves the blueprints you receive and the missions you accept. Missions are listed on the **Contracts** page.
+
+- It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
+- Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
+- A log that doesn't say which version wrote it is skipped too, and the app tells you.
+- To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission. It isn't linked to a run, so it doesn't change a run's profit.
+  - The payout comes from the log's "Awarded … aUEC" line. Current versions of the game often don't write that line. With [Game Telemetry](#game-telemetry-optional) on, the app then uses a balance rise within seconds of the mission's end, and marks it "from your balance".
+  - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
+  - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
+  - Payouts from test versions or from before your last wipe are left out, and payouts from the log or your balance are never sent to the org server.
+- The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
+
+---
+
+## Importing your hangar
+
+**Vehicles → Import HangarXPLOR .json** loads your pledged ships from the [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) browser extension.
+
+1. Install HangarXPLOR and open [your hangar page](https://robertsspaceindustries.com/account/pledges) on the Star Citizen website.
+2. Choose **Download JSON**. The CSV download can't be imported. If you select items first, only those are exported.
+3. In Quantum Ledger, open **Vehicles**, choose **Import HangarXPLOR .json** and pick the file.
+
+**Pledge or in-game:** each ship has an origin, which you can change in the list.
+
+- **Pledge** means the ship is on your RSI account, including gifts and rewards. Imported ships are marked this way, because HangarXPLOR lists only pledges.
+- **In-game** means you bought or earned it while playing. HangarXPLOR can't see these ships, so add them with **Add Vehicle**.
+- **Not set** means the app doesn't know. Ships saved before version 2.0 start this way.
+
+Importing again replaces the ships marked Pledge or Not set, and keeps those marked In-game. Before your first import in 2.0, mark any ship you bought in game. An import is refused if it would replace a ship you used on a run.
+
+The origin stays on your computer. Org sync doesn't send it, and what you paid for a pledge isn't saved at all.
+
+---
+
+## After a game wipe
+
+**Settings → Wipe…** clears what you lost: blueprints, inventory items and in-game ships. Pick when the wipe was, and anything you got after it stays.
+
+- Pledged ships, runs, missions, crew, accounting and totals stay. Ships marked Not set stay too, so mark the ones you bought in game first.
+- Runs still show the ship you flew. Raw ore checked in at a station before the wipe disappears from Inventory, Refining and Locations, but stays on its run. Refinery jobs stay.
+- Reading older game logs doesn't bring the blueprints back.
+- Ships and items saved before version 2.0 have no date, so they count as older than the wipe.
+- **Undo last wipe** brings everything back.
+
+If your org's officers clear the org server after a wipe, the app asks whether to clear yours too. Until you answer, it leaves your in-game ships from before the wipe out of org sync.
 
 ---
 
 ## Org sync (optional)
 
-The app can optionally sync activity to a self-hosted **Quantum Org Server** run by your org/clan leader. When configured:
+The app can optionally sync activity to a self-hosted **Quantum Org Server** run by your org leader. When configured:
 
-- Each completed session (mining bag, haul delivery, contract, etc.) is uploaded immediately in the background.
+- Each checked-in mining bag or salvage haul, delivered haul, completed contract and finished refining job is uploaded immediately in the background.
+- Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
-- If the server is unreachable, the app continues working offline — uploads are not queued or retried, the local record is always authoritative.
+- Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
+- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
+- Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
+- If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried until the server has them, first after a minute and then less often, up to every 15 minutes; session and blueprint uploads are not queued or retried.
 
-To configure, go to **Settings → Clan Sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. The auth token never leaves the desktop app — it is proxied through the local Express backend and never reaches the browser renderer.
+To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. If your org gave you a personal token, for example through `/token` in Discord, use that as the Auth Token. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
+
+---
+
+## Game telemetry (optional)
+
+The app can read your aUEC balance and current location from Star Citizen's local Telemetry API while you play. It is off by default.
+
+To turn it on:
+
+1. In the game, open **Options → Comms, FOIP, VR & Head Tracking**, set **Game Telemetry** to Yes and copy the **Game Telemetry Passphrase**.
+2. In Quantum Ledger, open **Settings → Game telemetry**, paste the passphrase, tick the box and save.
+
+What it does:
+
+- Fills in your current location on runs, check-ins, purchases and sales. Anything you type yourself is kept.
+- Records your balance when a run starts and ends, and compares the change with what the run has logged.
+- Asks about money that moves during an active run, so you can log it as an expense.
+- Lists recent balance changes in **Accounting → Add Entry**, in or outside a run. Picking one fills in the type, amount, place and date.
+- Fills in the payout of a mission from the [game log](#game-log) when your balance rises right after it ends.
+
+What it doesn't do:
+
+- The API gives only the total balance, so the app can't tell what you bought. Changes made while the app or the connection is off show up in the run's balance check, but not as a prompt.
+- It doesn't use the balance or location from a test version such as PTU. It learns which version is running from the [game log](#game-log), so this needs the app to find your Game.log.
+- It never sends actions to the game.
+
+**Your data:** the app connects only to the game on this computer. Run balances, balance changes and locations are saved in the local database and are never uploaded. Org sync never sends check-in or refinery locations, whether the game filled them in or you typed them. It does send the pickup and drop-off places you type on hauls. The passphrase is saved in the same database, unencrypted. Balances and changes are deleted with their run. For changes outside a run, only the newest 50 are kept. For questions or privacy concerns, [open an issue](https://github.com/ghostncoffee/Quantum-Ledger/issues).
+
+**Compatibility:** built for the Star Citizen SDK release 5.0.4. The API can change between game releases, and manual entry works without it.
+
+This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. The telemetry schema is adapted from the Star Citizen SDK and covered by its [own licence](third_party/starcitizen-sdk/), which allows only free, non-commercial Star Citizen projects.
 
 ---
 
@@ -115,13 +219,13 @@ See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how or
 | Frontend | React 19, TypeScript, Vite, TailwindCSS, TanStack Query |
 | Backend | Express, libSQL / SQLite via `@libsql/client` |
 | Desktop | Electron 42 |
-| Packaging | electron-builder (NSIS for Windows) |
+| Packaging | electron-builder (NSIS and portable for Windows, AppImage and .deb for Linux, DMG for macOS) |
 
 ---
 
 ## Contributing
 
-Issues and PRs welcome. The project is a monorepo:
+Issues and PRs welcome. The app is made of:
 
 ```
 client/   React + Vite frontend
@@ -134,7 +238,7 @@ scripts/  Build helpers (icon generation, prepare-electron)
 
 ## License
 
-MIT — free to use, modify, and distribute.
+MIT — free to use, modify, and distribute. The exception is the telemetry schema, which is covered by the [Star Citizen Developer Terms and Licence](third_party/starcitizen-sdk/).
 
 ---
 

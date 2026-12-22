@@ -2,6 +2,7 @@ import { createClient, type Client } from '@libsql/client';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config/env';
+import { backUpAndMigrate, backupPath } from './backup';
 
 if (!fs.existsSync(config.dataDir)) fs.mkdirSync(config.dataDir, { recursive: true });
 
@@ -24,6 +25,11 @@ export const db = {
   run: async (sql: string, args: unknown[] = []): Promise<{ lastInsertRowid: number; rowsAffected: number }> => {
     const r = await client.execute({ sql, args: args as any });
     return { lastInsertRowid: Number(r.lastInsertRowid ?? 0), rowsAffected: r.rowsAffected };
+  },
+  /** Runs the statements in one transaction: all of them, or none. */
+  batch: async (stmts: { sql: string; args: unknown[] }[]): Promise<number[]> => {
+    const results = await client.batch(stmts as any, 'write');
+    return results.map(r => r.rowsAffected);
   },
   exec: async (sql: string): Promise<void> => {
     // ponytail: naive split — breaks if a statement contains a ';' inside a string
@@ -57,6 +63,7 @@ CREATE TABLE IF NOT EXISTS uploaded_sessions (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_dedupe ON uploaded_sessions(member_id, dedupe_hash);
+CREATE INDEX IF NOT EXISTS idx_sessions_member_type ON uploaded_sessions(member_id, session_type);
 CREATE INDEX IF NOT EXISTS idx_sessions_type ON uploaded_sessions(session_type);
 CREATE INDEX IF NOT EXISTS idx_sessions_occurred ON uploaded_sessions(occurred_at);
 
@@ -71,6 +78,7 @@ CREATE TABLE IF NOT EXISTS activity_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_occurred ON activity_log(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_activity_member ON activity_log(member_id, occurred_at);
 
 CREATE TABLE IF NOT EXISTS member_ships (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,13 +105,59 @@ CREATE TABLE IF NOT EXISTS member_blueprints (
 CREATE INDEX IF NOT EXISTS idx_blueprints_member ON member_blueprints(member_id);
 CREATE INDEX IF NOT EXISTS idx_blueprints_name ON member_blueprints(product_name);
 
-CREATE TABLE IF NOT EXISTS clan_stats (
+CREATE TABLE IF NOT EXISTS session_totals (
+  member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  session_type TEXT NOT NULL,
+  session_count INTEGER NOT NULL,
+  amount REAL NOT NULL,
+  PRIMARY KEY (member_id, session_type)
+);
+
+CREATE TABLE IF NOT EXISTS discord_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS member_tokens (
+  member_id TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS deleted_names (
+  name_hash TEXT PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS link_requests (
+  discord_id TEXT PRIMARY KEY,
+  discord_name TEXT NOT NULL,
+  username TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ops (
   id TEXT PRIMARY KEY,
-  stat_type TEXT NOT NULL,
-  time_period TEXT NOT NULL,
-  value TEXT NOT NULL,
-  calculated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(stat_type, time_period)
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  roles TEXT NOT NULL,
+  channel_id TEXT,
+  message_id TEXT,
+  event_id TEXT,
+  cancelled INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS op_signups (
+  op_id TEXT NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+  discord_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  ship TEXT,
+  signed_up_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (op_id, discord_id)
 );
 
 CREATE TABLE IF NOT EXISTS server_settings (
@@ -113,10 +167,22 @@ CREATE TABLE IF NOT EXISTS server_settings (
 );
 `;
 
-export async function initDb(): Promise<void> {
+export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+
+/** The copy from before an update still names members whose data is deleted later. */
+export const deleteBackup = () => fs.rmSync(backupPath(DB_PATH), { force: true });
+
+async function migrate(): Promise<void> {
   await db.exec(CREATE_TABLES);
+  await db.run('DROP TABLE IF EXISTS clan_stats'); // earlier versions filled it, but nothing read it
+  // It holds the Discord bot's token, so only the server's own user may read it.
+  // Does nothing on Windows, or where the folder's file system has no permissions.
+  try { fs.chmodSync(DB_PATH, 0o600); } catch { /* keeps working without */ }
   // Idempotent migration: add status column to members (default 'approved' so
   // existing rows stay visible after a server upgrade).
   await db.run("ALTER TABLE members ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'")
     .catch(() => { /* column already exists — safe to ignore */ });
+  await db.run('ALTER TABLE members ADD COLUMN discord_id TEXT')
+    .catch(() => { /* column already exists — safe to ignore */ });
+  await db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_members_discord ON members(discord_id)');
 }

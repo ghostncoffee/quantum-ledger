@@ -29,7 +29,7 @@ router.post('/', async (req, res) => {
       return res.json({ id: existing.id, updated: true });
     }
     const result = await db.run(
-      'INSERT INTO inventory (game_id, item, quantity, unit_cost, location) VALUES (?, ?, ?, ?, ?)',
+      "INSERT INTO inventory (game_id, item, quantity, unit_cost, location, added_at) VALUES (?, ?, ?, ?, ?, datetime('now'))",
       [gameId, item, quantity, unitCost ?? null, location ?? null]
     );
     res.status(201).json({ id: result.lastInsertRowid });
@@ -43,7 +43,7 @@ router.post('/:id/adjust', async (req, res) => {
     const inv = await db.get('SELECT * FROM inventory WHERE id = ?', [req.params.id]);
     if (!inv) return res.status(404).json({ error: 'not found' });
     const delta = type === 'in' ? quantity : -quantity;
-    if (delta < 0 && inv.quantity + delta < 0) return res.status(400).json({ error: 'insufficient stock' });
+    if (delta < 0 && inv.quantity + delta < 0) return res.status(400).json({ error: `There are only ${inv.quantity} in stock.` });
 
     await db.run("UPDATE inventory SET quantity = quantity + ?, updated_at = datetime('now') WHERE id = ?", [delta, req.params.id]);
     await db.run(
@@ -63,7 +63,7 @@ router.post('/:id/sell', async (req, res) => {
   try {
     const inv = await db.get('SELECT * FROM inventory WHERE id = ?', [req.params.id]);
     if (!inv) return res.status(404).json({ error: 'not found' });
-    if (inv.quantity < quantity) return res.status(400).json({ error: 'insufficient stock' });
+    if (inv.quantity < quantity) return res.status(400).json({ error: `There are only ${inv.quantity} in stock.` });
 
     const totalRevenue = quantity * pricePerUnit;
     const soldAt = date ?? new Date().toISOString();

@@ -2,6 +2,69 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.0.0] — 2026-12-22
+
+Includes everything planned for 1.2.0, which was only available as a pre-release download.
+
+### Before you update
+- **Check amounts you entered as sums or with commas.** `6*57000` was saved as 6, and `1,000` was dropped. The app can't correct these for you
+- **Mark ships you bought in game before you import your hangar again.** The import replaces ships marked Pledge or Not set
+- **Check entries you added in Accounting.** They now count in your totals. If you added one for something a run already records, it counts twice, so delete one of them
+- **Check your income after importing older logs.** Payouts found in them are added to your totals under the day they were paid
+
+### Added
+- Before this update changes your database, the app saves a copy next to it as `backup-before-update-2.db`
+- Settings → Org sync warns you when your org's server address isn't encrypted
+- Each ship on Vehicles shows whether it is a **Pledge** or was bought **In-game**. Ships you already saved start as Not set. The origin is never sent to the org server
+- **Wipe** button in Settings: after a game wipe, clears your blueprints, inventory items and in-game ships from before it. Pledged ships, runs and accounting stay, and you can undo it. If your org's server is cleared, the app asks whether to clear yours too
+- macOS downloads for Intel and Apple Silicon, each as a disk image and a portable zip
+- Game telemetry (optional, off by default): read your balance and location from the running game
+  - Location fields on runs, check-ins, purchases and sales start with your current in-game location
+  - Runs record your balance at the start and end, and show how much of the change isn't logged
+  - You're asked about money that moves during an active run, so you can log it
+  - Accounting → Add Entry can start from a recent in-game balance change
+- Missions from Star Citizen's Game.log are saved and listed on the Contracts page, live and from older logs
+- Mission payouts are added to your income in Accounting when they clearly belong to one mission, from the game log or, with telemetry on, from your balance. Unclear ones, and ones you may have logged by hand, are shown for you to decide. They are never sent to the org server
+- Only LIVE is tracked. Blueprints, missions, balance and location from PTU, EPTU and other test versions are left out, even if you renamed your LIVE folder. The app shows when it is skipping a test version
+- A **New Run** button in the sidebar, on every page. **All Runs** opens the runs list again
+- Runs can be renamed from their page
+- An **About** page below Settings, with the version, licence, credits and links
+- The app tells you when a new version is out, with a link to the download. It asks GitHub when it starts and once a day, and sends nothing about you. Turn it off in **Settings → New versions**
+- Forms say what is missing or isn't a number, and an action that fails shows why. Before, many did nothing
+
+### Changed
+- Vehicles says that hangar import takes a HangarXPLOR `.json` file. Importing now keeps ships marked In-game instead of replacing every ship
+- The sidebar, app icon and browser tab now all use the Quantum Ledger name and a new logo: an open book with a gold ring
+- The window's title bar and menu, date pickers and dropdowns follow the app's dark theme
+- Pages share the same cards, stat tiles, messages, labels and date format
+- Settings: optional features show their fields only when turned on, and "Clan sync" is now called "Org sync". Saved settings carry over
+- Org sync no longer sends where you checked in a mining bag or salvage haul, or where you refined. Settings → Org sync now says what is shared, who can see it and how long it is kept
+- Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
+- Starting a run opens it straight away
+- While the org server is unreachable or refuses the app, it tries again less and less often, up to every 15 minutes. Your own changes are still sent right away
+- Game log monitoring reads only the newly added lines instead of the whole file each time
+- The desktop app and org server now share one version number
+
+### Fixed
+- Runs with recorded sales can be deleted. The app first shows what changes: the run's sales and expenses leave your totals, and your inventory goes back to what it would be without the run
+- Crew sizes saved on Vehicles no longer go back to 1 each time the app starts. Sizes already lost can't be restored, so enter or import those ships again
+- Sums and numbers with commas work again in number fields
+- Entries added in Accounting count in the Accounting and Dashboard totals
+- A run refused because of an empty crew row no longer leaves an empty run in All Runs
+- A form keeps what you typed when saving fails
+- Saving one part of Settings no longer discards unsaved changes in another
+- Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
+- A delivered haul is uploaded to the org server only once, and inert material is no longer included in mining uploads
+- Blueprints not tied to a mission are no longer added again on every app start
+- The game log is found again after you rename or move the game folder, without restarting the app
+- Blueprints are no longer missed after the game restarts and starts a new log
+- A log line that is still being written is no longer read before it is complete
+
+### Security
+- The app's local server only answers requests addressed to this computer itself
+- The app's window can only open the app's own pages. Links still open in your browser
+- Updated Electron and the other packages the app is built with
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

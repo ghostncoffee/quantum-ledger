@@ -49,6 +49,7 @@ export const runsApi = {
   create: (d: unknown) => post('/runs', d),
   update: (id: number, d: unknown) => put(`/runs/${id}`, d),
   complete: (id: number) => post(`/runs/${id}/complete`),
+  previewRemove: (id: number) => get(`/runs/${id}/deletion`),
   remove: (id: number) => del(`/runs/${id}`),
   getCrew: (id: number) => get(`/runs/${id}/crew`),
   addCrew: (id: number, d: unknown) => post(`/runs/${id}/crew`, d),
@@ -144,6 +145,36 @@ export const contractsApi = {
   removeCrew: (contractId: number, rowId: number) => del(`/contracts/${contractId}/crew/${rowId}`),
 };
 
+export interface LogImportCounts {
+  missions: number;
+  blueprints: number;
+  /** The game version that wrote the log: LIVE, PTU and so on. Null when it doesn't say. */
+  environment: string | null;
+  skipped: { missions: number; blueprints: number };
+  beforeWipe: number;
+  payoutsBeforeWipe: number;
+  payouts: { added: number; held: number };
+}
+
+export interface LogStatus {
+  path: string | null;
+  environment: string | null;
+  skipped: { missions: number; blueprints: number };
+}
+
+// Missions read from the game log
+export const missionsApi = {
+  list: (params?: Record<string, unknown>) => get('/missions', params),
+  logStatus: (): Promise<LogStatus> => get('/missions/log-status'),
+  addIncome: (id: number) => post(`/missions/${id}/income`),
+  removeIncome: (id: number) => del(`/missions/${id}/income`),
+  unclearPayouts: (gameId: number) => get('/missions/unclear-payouts', { gameId }),
+  settlePayout: (id: number, asIncome: boolean) => post(`/missions/unclear-payouts/${id}`, { asIncome }),
+  importLog: (gameId: number, lines: string[]): Promise<LogImportCounts> =>
+    post('/missions/import-log', { gameId, lines }),
+  remove: (id: number) => del(`/missions/${id}`),
+};
+
 // Expenses
 export const expensesApi = {
   list: (params?: Record<string, unknown>) => get('/expenses', params),
@@ -188,6 +219,31 @@ export const settingsApi = {
   update: (settings: Record<string, unknown>) => put('/settings', settings),
 };
 
+// New versions of this app
+export interface UpdateStatus {
+  /** The newer version, or null when there is none or the check is turned off. */
+  version: string | null;
+  skipped: boolean;
+}
+export const updatesApi = {
+  status: (): Promise<UpdateStatus> => get('/updates'),
+  skip: (version: string) => post('/updates/skip', { version }),
+};
+
+// Clearing data after a game wipe
+export interface WipeChoice { blueprints: boolean; items: boolean; ships: boolean }
+export interface WipePreview {
+  counts: { blueprints: number; items: number; ships: number; shipsNotSet: number };
+  last: { id: number; wipedAt: string; createdAt: string; blueprints: number; items: number; ships: number } | null;
+}
+export const wipeApi = {
+  preview: (gameId: number, wipedAt?: string): Promise<WipePreview> => get('/wipe', { gameId, wipedAt }),
+  wipe: (d: WipeChoice & { gameId: number; wipedAt?: string }) => post('/wipe', d),
+  undo: (gameId: number, id: number) => post(`/wipe/${id}/undo`, { gameId }),
+  org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number } | null> => get('/wipe/org', { gameId }),
+  settleOrg: (gameId: number) => post('/wipe/org/settle', { gameId }),
+};
+
 // Accounting / Ledger
 export const accountingApi = {
   list: (params?: Record<string, unknown>) => get('/accounting', params),
@@ -205,11 +261,19 @@ export const clanApi = {
   blueprints: () => get('/clan/blueprints'),
 };
 
+// Game telemetry
+export const telemetryApi = {
+  status: () => get('/telemetry/status'),
+  changes: () => get('/telemetry/changes'),
+  logExpense: (id: number, d: { category: string; itemName?: string }) => post(`/telemetry/changes/${id}/expense`, d),
+  dismiss: (id: number) => post(`/telemetry/changes/${id}/dismiss`),
+  dismissAll: () => post('/telemetry/changes/dismiss-all'),
+};
+
 // Blueprints
 export const blueprintsApi = {
   list: (params?: Record<string, unknown>) => get('/blueprints', params),
   summary: (params?: Record<string, unknown>) => get('/blueprints/summary', params),
-  import: (gameId: number, blueprints: unknown[]) => post('/blueprints', { gameId, blueprints }),
   remove: (id: number) => del(`/blueprints/${id}`),
   defaults: () => get('/blueprints/defaults'),
   matrix: () => get('/blueprints/matrix'),

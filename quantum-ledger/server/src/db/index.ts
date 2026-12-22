@@ -1,6 +1,7 @@
 import { createClient, type Client } from '@libsql/client';
 import path from 'path';
 import fs from 'fs';
+import { backUpAndMigrate } from './backup';
 
 const DATA_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../../data'));
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -24,6 +25,10 @@ export const db = {
   run: async (sql: string, args: unknown[] = []): Promise<{ lastInsertRowid: number; rowsAffected: number }> => {
     const r = await client.execute({ sql, args: args as any });
     return { lastInsertRowid: Number(r.lastInsertRowid ?? 0), rowsAffected: r.rowsAffected ?? 0 };
+  },
+  /** Runs the statements in one transaction: all of them, or none. */
+  batch: async (stmts: { sql: string; args: unknown[] }[]): Promise<void> => {
+    await client.batch(stmts as any, 'write');
   },
   exec: async (sql: string): Promise<void> => {
     // Execute multiple statements by splitting on semicolons.
@@ -218,6 +223,34 @@ CREATE TABLE IF NOT EXISTS contracts (
   completed_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS missions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  guid TEXT NOT NULL,
+  title TEXT,
+  debug_name TEXT,
+  generator TEXT,
+  contract_definition_id TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  accepted_at TEXT NOT NULL,
+  ended_at TEXT,
+  last_event_at TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, guid)
+);
+
+CREATE TABLE IF NOT EXISTS log_payouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  occurred_at TEXT NOT NULL,
+  notice_id INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  mission_id INTEGER REFERENCES missions(id),
+  ledger_entry_id INTEGER,
+  dismissed INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, occurred_at, notice_id)
+);
+
 CREATE TABLE IF NOT EXISTS contract_crew (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
@@ -320,10 +353,37 @@ CREATE TABLE IF NOT EXISTS blueprints (
   mission_trigger TEXT,
   discovered_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS balance_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+  amount INTEGER NOT NULL,
+  balance_after INTEGER NOT NULL,
+  location TEXT,
+  occurred_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  ledger_entry_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS wipes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  wiped_at TEXT NOT NULL,
+  blueprints INTEGER NOT NULL,
+  items INTEGER NOT NULL,
+  ships INTEGER NOT NULL,
+  removed TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 `;
 
-export async function initDb() {
+export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+
+async function migrate() {
   await db.exec(CREATE_TABLES);
+
+  const vehicleCols = (await db.all('PRAGMA table_info(vehicles)')).map((c: any) => c.name);
+  const hadOnlyCrewCount = vehicleCols.includes('crew_count') && !vehicleCols.includes('crew_min');
 
   // Schema migrations — safe to run multiple times (silently ignored if column already exists)
   const migrations = [
@@ -348,15 +408,24 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN scu_capacity REAL NOT NULL DEFAULT 0',
     'ALTER TABLE vehicles ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE vehicles ADD COLUMN nickname TEXT',
+    'ALTER TABLE vehicles ADD COLUMN origin TEXT', // 'pledge', 'in_game', or NULL while unknown
+    'ALTER TABLE vehicles ADD COLUMN added_at TEXT', // NULL for ships from before this was kept
+    'ALTER TABLE vehicles ADD COLUMN wipe_id INTEGER', // set once a wipe took the ship. Runs still show its name
+    'ALTER TABLE inventory ADD COLUMN added_at TEXT',
+    'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
+    'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
+    'ALTER TABLE missions ADD COLUMN payout INTEGER',
+    'ALTER TABLE missions ADD COLUMN payout_source TEXT', // 'log' or 'balance'
+    'ALTER TABLE missions ADD COLUMN ledger_entry_id INTEGER', // stays set when the entry is deleted
+    'ALTER TABLE missions ADD COLUMN balance_change_id INTEGER',
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }
   }
 
-  try {
+  // Only when the crew range was just added: on any later start this would overwrite it.
+  if (hadOnlyCrewCount) {
     await db.run('UPDATE vehicles SET crew_min = crew_count, crew_max = crew_count WHERE crew_count IS NOT NULL');
-  } catch {
-    // no-op if column missing or update fails
   }
 
   // Migrate refining_jobs: make mining_entry_id nullable and add bag_id column
@@ -412,6 +481,28 @@ export async function initDb() {
     await db.run('DROP TABLE crafting_jobs');
     await db.run('ALTER TABLE crafting_jobs_new RENAME TO crafting_jobs');
   }
+
+  // Migrate balance_changes: make run_id nullable, so changes outside a run can be kept
+  const bcCols = await db.all('PRAGMA table_info(balance_changes)');
+  if (!(bcCols as any[]).some((c: any) => c.name === 'ledger_entry_id')) {
+    await db.run('DROP TABLE IF EXISTS balance_changes_new'); // left over if an earlier try was cut short
+    await db.run(`CREATE TABLE balance_changes_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,
+      amount INTEGER NOT NULL,
+      balance_after INTEGER NOT NULL,
+      location TEXT,
+      occurred_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      ledger_entry_id INTEGER
+    )`);
+    await db.run(`INSERT INTO balance_changes_new (id, run_id, amount, balance_after, location, occurred_at, status)
+      SELECT id, run_id, amount, balance_after, location, occurred_at, status FROM balance_changes`);
+    await db.run('DROP TABLE balance_changes');
+    await db.run('ALTER TABLE balance_changes_new RENAME TO balance_changes');
+  }
+  // When the balance moved, or NULL if it moved more than once before it settled
+  try { await db.run('ALTER TABLE balance_changes ADD COLUMN changed_at TEXT'); } catch { /* column already exists */ }
 
   // Deduplicate existing blueprints before enforcing the unique index
   try {

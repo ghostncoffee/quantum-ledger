@@ -1,4 +1,6 @@
+import { randomUUID } from 'crypto';
 import { db } from '../db';
+import { OLD_IN_GAME } from './wipe';
 
 export interface ClanSyncConfig {
   handle: string;
@@ -94,10 +96,11 @@ export async function testClanConnection(
 /**
  * Pushes one or more blueprints to the clan server's structured blueprint index.
  * No-ops silently when clan sync isn't enabled/configured.
+ * Returns false when the server didn't get them.
  */
-export async function syncBlueprintsBatch(blueprints: BlueprintSyncEntry[]): Promise<void> {
+export async function syncBlueprintsBatch(blueprints: BlueprintSyncEntry[]): Promise<boolean> {
   const config = await loadClanSyncConfig();
-  if (!config || blueprints.length === 0) return;
+  if (!config || blueprints.length === 0) return true;
 
   try {
     const res = await fetch(`${config.serverUrl}/api/upload/blueprints`, {
@@ -106,20 +109,24 @@ export async function syncBlueprintsBatch(blueprints: BlueprintSyncEntry[]): Pro
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.authToken}`,
       },
-      body: JSON.stringify({ username: config.handle, blueprints }),
+      body: JSON.stringify({
+        username: config.handle,
+        blueprints: blueprints.map(({ product_name, mission_trigger, discovered_at }) => ({ product_name, mission_trigger, discovered_at })),
+      }),
     });
 
     if (!res.ok) {
       console.error(`[clan-sync] blueprint sync rejected (HTTP ${res.status})`);
     }
+    return res.ok;
   } catch (err) {
     console.error('[clan-sync] blueprint sync failed', err);
+    return false;
   }
 }
 
 const PROXY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes — matches client staleTime
 interface ProxyCache<T> { data: T; fetchedAt: number }
-let membersCache: ProxyCache<any[]> | null = null;
 let blueprintsCache: ProxyCache<any[]> | null = null;
 
 /**
@@ -138,7 +145,7 @@ export async function fetchClanBlueprints(): Promise<any[] | null> {
   const res = await fetch(`${config.serverUrl}/api/blueprints`, {
     headers: { Authorization: `Bearer ${config.authToken}` },
   });
-  if (!res.ok) throw new Error(`Clan server responded with HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Org server responded with HTTP ${res.status}`);
   const body: any = await res.json();
   const data = Array.isArray(body) ? body : [];
   blueprintsCache = { data, fetchedAt: Date.now() };
@@ -147,25 +154,20 @@ export async function fetchClanBlueprints(): Promise<any[] | null> {
 
 /**
  * Fetches the member list from the clan server. Returns null when clan sync
- * is not configured, throws on network/auth errors. Results are cached for 5
- * minutes so burst requests from the client don't hammer the clan server.
+ * is not configured, throws on network/auth errors. Not cached: it only runs when
+ * the user asks for the list, and they expect a current one.
  */
 export async function fetchClanMembers(): Promise<any[] | null> {
   const config = await loadClanSyncConfig();
   if (!config) return null;
 
-  if (membersCache && Date.now() - membersCache.fetchedAt < PROXY_CACHE_TTL_MS) {
-    return membersCache.data;
-  }
-
   const res = await fetch(`${config.serverUrl}/api/members?limit=200`, {
     headers: { Authorization: `Bearer ${config.authToken}` },
+    signal: AbortSignal.timeout(15_000),
   });
-  if (!res.ok) throw new Error(`Clan server responded with HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Org server responded with HTTP ${res.status}`);
   const body: any = await res.json();
-  const data = Array.isArray(body) ? body : [];
-  membersCache = { data, fetchedAt: Date.now() };
-  return data;
+  return Array.isArray(body) ? body : [];
 }
 
 /**
@@ -211,11 +213,9 @@ export async function syncBlueprintDiscovery(blueprint: BlueprintDiscovery): Pro
 /**
  * Pushes the full ship list to the clan server so it can show each member's
  * hangar. Replaces whatever was previously stored for this handle.
+ * Returns false when the push should be tried again later.
  */
-export async function syncHangar(ships: HangarShip[]): Promise<void> {
-  const config = await loadClanSyncConfig();
-  if (!config) return;
-
+async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<boolean> {
   try {
     const res = await fetch(`${config.serverUrl}/api/upload/hangar`, {
       method: 'POST',
@@ -232,12 +232,175 @@ export async function syncHangar(ships: HangarShip[]): Promise<void> {
           scu_capacity: s.scu_capacity ?? null,
         })),
       }),
+      signal: AbortSignal.timeout(15_000),
     });
 
-    if (!res.ok) {
-      console.error(`[clan-sync] hangar sync rejected (HTTP ${res.status})`);
-    }
+    if (res.ok) return true;
+    console.error(`[clan-sync] hangar sync rejected (HTTP ${res.status})`);
+    // 400 means the ship list itself is invalid, so resending it can't help.
+    return res.status === 400;
   } catch (err) {
     console.error('[clan-sync] hangar sync failed', err);
+    return false;
   }
+}
+
+// ─── The org's wipe ──────────────────────────────────────────────────────────
+// After a game wipe, an officer can clear the org server's blueprints and ships. It can't tell
+// which ships were bought in game, because that is never sent. So it clears them all, and every
+// app sends its own again, without the in-game ones from before the wipe.
+
+export interface OrgWipe {
+  id: string;
+  blueprintsBefore: string | null;
+  shipsBefore: string | null;
+}
+
+const ORG_WIPE_KEY = 'clanWipe';
+/** The id of the org wipe the player has dealt with here. Their ships are then complete again. */
+const ORG_WIPE_SETTLED_KEY = 'clanWipeSettled';
+const ORG_WIPE_CHECK_MS = 5 * 60_000;
+
+async function loadOrgWipe(): Promise<{ wipe: OrgWipe | null; settled: boolean }> {
+  const value = async (key: string) => (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
+  const saved = await value(ORG_WIPE_KEY);
+  const wipe: OrgWipe | null = saved ? JSON.parse(saved) : null;
+  return { wipe, settled: wipe === null || wipe.id === await value(ORG_WIPE_SETTLED_KEY) };
+}
+
+/** The org's wipe, until the player has cleared their own data or said that there is nothing to clear. */
+export async function orgWipe(): Promise<OrgWipe | null> {
+  if (!await loadClanSyncConfig()) return null;
+  const { wipe, settled } = await loadOrgWipe();
+  return settled ? null : wipe;
+}
+
+export async function settleOrgWipe(): Promise<void> {
+  const { wipe } = await loadOrgWipe();
+  if (wipe) await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_SETTLED_KEY, wipe.id]);
+}
+
+async function starCitizenId(): Promise<number | null> {
+  return (await db.get("SELECT id FROM games WHERE name = 'Star Citizen' LIMIT 1"))?.id ?? null;
+}
+
+/**
+ * Finds out whether the org server was wiped, or a wipe was undone, since the last look. If so,
+ * sends it all blueprints again (it leaves out those from before the wipe) and queues the ships.
+ * Returns false when that has to be tried again before sending ships.
+ */
+async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
+  let wipe: OrgWipe | null;
+  try {
+    const res = await fetch(`${config.serverUrl}/api/settings`, {
+      headers: { Authorization: `Bearer ${config.authToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.status === 404) return true; // a server without this
+    if (!res.ok) return false;
+    wipe = ((await res.json()) as any)?.wipe ?? null;
+  } catch {
+    return false;
+  }
+
+  const known = (await loadOrgWipe()).wipe;
+  if (known?.id === wipe?.id) return true;
+
+  const gameId = await starCitizenId();
+  const blueprints = await db.all(
+    'SELECT product_name, mission_trigger, MAX(discovered_at) AS discovered_at FROM blueprints WHERE game_id = ? GROUP BY product_name',
+    [gameId]) as BlueprintSyncEntry[];
+  for (let i = 0; i < blueprints.length; i += 1000) {
+    if (!await syncBlueprintsBatch(blueprints.slice(i, i + 1000))) return false;
+  }
+  if (gameId) await markHangarPending(gameId);
+  await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_KEY, wipe && JSON.stringify(wipe)]);
+  return true;
+}
+
+// Settings row holding "<gameId>:<unique suffix>" while the clan server is missing
+// a hangar change. Stored in the database so it survives an app restart.
+const HANGAR_PENDING_KEY = 'clanHangarPending';
+const HANGAR_RETRY_MS = 60_000;
+/** While the server is away or refuses this app, wait longer after each try, up to this. */
+const HANGAR_RETRY_MAX_MS = 15 * 60_000;
+
+let hangarQueue: Promise<void> = Promise.resolve();
+let hangarRetryTimer: NodeJS.Timeout | null = null;
+let orgWipeCheckedAt = 0;
+let failedTries = 0;
+let retryAt = 0;
+
+const markHangarPending = (gameId: number | string) => db.run(
+  'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
+  [HANGAR_PENDING_KEY, `${gameId}:${randomUUID()}`],
+);
+
+/** Returns false when it has to be tried again. */
+async function sendPendingHangar(): Promise<boolean> {
+  const config = await loadClanSyncConfig();
+  if (!config) return true;
+  const pending = () => db.get('SELECT value FROM settings WHERE key = ?', [HANGAR_PENDING_KEY]);
+  if (!await pending() && Date.now() - orgWipeCheckedAt < ORG_WIPE_CHECK_MS) return true;
+
+  // First, so that ships from before a wipe aren't sent to a server that was just cleared.
+  if (!await checkOrgWipe(config)) return false;
+  orgWipeCheckedAt = Date.now();
+  const row = await pending();
+  if (!row) return true;
+
+  const { wipe, settled } = await loadOrgWipe();
+  const cutoff = settled ? null : wipe?.shipsBefore ?? null;
+  const ships = await db.all(
+    `SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ? AND wipe_id IS NULL
+      ${cutoff ? `AND NOT (origin IS 'in_game' AND ${OLD_IN_GAME})` : ''}`,
+    [Number(String(row.value).split(':')[0]), ...(cutoff ? [cutoff] : [])],
+  ) as HangarShip[];
+
+  if (!await pushHangar(config, ships)) return false;
+  // Matching the value keeps the marker if another change arrived mid-push.
+  await db.run('DELETE FROM settings WHERE key = ? AND value = ?', [HANGAR_PENDING_KEY, row.value]);
+  return true;
+}
+
+/** Sends the pending hangar, if any, and looks for a wipe on the org server. Runs one push at a time so an older list can't land last. */
+export function flushHangar(): Promise<void> {
+  hangarQueue = hangarQueue
+    .then(sendPendingHangar)
+    .catch(err => { console.error('[clan-sync] hangar sync failed', err); return false; })
+    .then(done => {
+      failedTries = done ? 0 : failedTries + 1;
+      // Half a minute early, so that the timer's own turn a minute later isn't just too soon.
+      retryAt = done ? 0 : Date.now() + Math.min(HANGAR_RETRY_MS * 2 ** (failedTries - 1), HANGAR_RETRY_MAX_MS) - HANGAR_RETRY_MS / 2;
+    });
+  return hangarQueue;
+}
+
+/**
+ * Call after a game's ships change. Sends the current list, and keeps retrying
+ * until the clan server has it. Never throws. No-ops when clan sync isn't configured.
+ */
+export async function queueHangarSync(gameId: number | string | null | undefined): Promise<void> {
+  if (!gameId) return;
+  try {
+    if (!(await loadClanSyncConfig())) return;
+    await markHangarPending(gameId);
+  } catch (err) {
+    console.error('[clan-sync] could not queue hangar sync', err);
+    return;
+  }
+  await flushHangar();
+}
+
+/** Sends anything left from the last session, then checks once a minute, or less often while that fails. */
+export function startHangarRetry(): void {
+  stopHangarRetry();
+  void flushHangar();
+  hangarRetryTimer = setInterval(() => { if (Date.now() >= retryAt) void flushHangar(); }, HANGAR_RETRY_MS);
+  hangarRetryTimer.unref();
+}
+
+export function stopHangarRetry(): void {
+  if (hangarRetryTimer) clearInterval(hangarRetryTimer);
+  hangarRetryTimer = null;
 }

@@ -31,8 +31,6 @@ const targets = [
   { path: 'quantum-ledger/client/package-lock.json', occurrences: 2 },
   { path: 'quantum-org-server/package.json', occurrences: 1 },
   { path: 'quantum-org-server/package-lock.json', occurrences: 2 },
-  { path: 'quantum-discord-bot/package.json', occurrences: 1 },
-  { path: 'quantum-discord-bot/package-lock.json', occurrences: 2 },
 ];
 
 const VERSION_LINE = /^(\s*"version":\s*)"[^"]*"/gm;

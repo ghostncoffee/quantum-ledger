@@ -1,22 +1,29 @@
 import { Router } from 'express';
 import { db } from '../db';
+import { getGameWipe } from '../lib/gameWipe';
+import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
-const ALLOWED_KEYS = ['clanName'] as const;
-const DEFAULTS: Record<string, string> = { clanName: 'Clan Server' };
+const ALLOWED_KEYS = ['clanName', 'personalTokensOnly'] as const;
 
 router.get('/', async (_req, res) => {
   try {
-    const rows = await db.all('SELECT key, value FROM server_settings');
-    const map: Record<string, string> = { ...DEFAULTS };
+    // Other keys hold internal state that members shouldn't see.
+    const rows = await db.all(
+      `SELECT key, value FROM server_settings WHERE key IN (${ALLOWED_KEYS.map(() => '?').join(',')})`,
+      [...ALLOWED_KEYS],
+    );
+    const map: Record<string, string> = { personalTokensOnly: 'false' };
     for (const r of rows as any[]) map[r.key] = r.value;
-    res.json(map);
+    map.clanName = orgName(map.clanName);
+    res.json({ ...map, wipe: await getGameWipe() }); // apps look here for a wipe
   } catch (e: unknown) { routeError(res, e); }
 });
 
-router.patch('/', async (req, res) => {
+router.patch('/', requireAdmin, async (req, res) => {
   try {
     for (const key of ALLOWED_KEYS) {
       if (req.body[key] !== undefined) {

@@ -15,10 +15,13 @@ async function syncJobStatus(jobId: number) {
   const allDone   = all.every((l: any) => l.status === 'delivered');
   const anyActive = all.some((l: any) => l.status === 'in_transit' || l.status === 'delivered');
   if (allDone) {
-    await db.run(
-      `UPDATE hauling_jobs SET status = 'delivered', completed_at = COALESCE(completed_at, ?) WHERE id = ?`,
+    const { rowsAffected } = await db.run(
+      `UPDATE hauling_jobs SET status = 'delivered', completed_at = COALESCE(completed_at, ?)
+       WHERE id = ? AND status <> 'delivered'`,
       [new Date().toISOString(), jobId]
     );
+    // Editing a leg of a delivered job must not upload its payout again.
+    if (rowsAffected === 0) return;
     // Fire-and-forget clan sync for delivered haul
     const job = await db.get('SELECT agreed_payout, bonus_payout, notes, pickup_location, delivery_location FROM hauling_jobs WHERE id = ?', [jobId]);
     if (job) {

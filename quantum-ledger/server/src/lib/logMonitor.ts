@@ -1,9 +1,22 @@
 import fs from 'fs';
 import path from 'path';
 import { db } from '../db';
-import { syncBlueprintDiscovery } from './clanSync';
+import { syncBlueprintDiscovery, syncBlueprintsBatch, type BlueprintDiscovery } from './clanSync';
+import { matchDuePayouts, matchPayouts, requestPayoutMatch, savePayout } from './payouts';
+import { saveMissionAccepted, saveMissionEnded, saveMissionMarker } from './missions';
+
+const LIVE = 'LIVE';
+
+interface Skipped { missions: number; blueprints: number }
 
 interface WatcherState {
+  /** Which version of the game wrote this log. Null until its header says so. */
+  environment: string | null;
+  /** Missions and blueprints not saved because the log isn't from LIVE. */
+  skipped: Skipped;
+  /** Blueprints not saved because they are from before the last wipe. */
+  beforeWipe: number;
+  payoutsBeforeWipe: number;
   guidMap: Map<string, { debugName: string; generator: string; contractDefinitionId: string | null }>;
   active: Map<string, { guid: string; debugName: string; generator: string; startTs: number; contractDefinitionId: string | null }>;
   recentLifecycle: Array<{ trigger: 'accept' | 'complete'; guid: string; debugName: string; ts: number; contractDefinitionId: string | null }>;
@@ -12,11 +25,18 @@ interface WatcherState {
 const BLUEPRINT_CORRELATION_WINDOW_SEC = 5.0;
 
 const PATTERN_TIMESTAMP = /^<([0-9T:\-.Z]+)>/;
+const PATTERN_ENVIRONMENT = /\[Trace\] Environment:\s+([\w-]+)|--envtag='([\w-]+)'/;
 const PATTERN_MARKER = /CreateMarker.*missionId \[([^\]]+)\].*generator name \[([^\]]+)\].*contract \[([^\]]+)\]/;
 const PATTERN_MARKER_DEF_ID = /contractDefinitionId\[([^\]]+)\]/;
-const PATTERN_ACCEPTED = /Added notification "Contract Accepted:.*?MissionId: \[([^\]]+)\]/;
+const PATTERN_ACCEPTED = /Added notification "Contract Accepted:\s*(.*?):? *" \[.*?MissionId: \[([^\]]+)\]/;
 const PATTERN_END_MISSION = /<EndMission>.*MissionId\[([^\]]+)\].*CompletionType\[(\w+)\].*Reason\[([^\]]+)\]/;
+const PATTERN_AWARDED = /Added notification "Awarded ([\d,]+) aUEC:? *" \[(\d+)\]/;
 const PATTERN_BLUEPRINT = /Added notification "Received Blueprint: ([^:]+):/;
+
+/** Drops the game's formatting tags, e.g. "Small Haul <EM4>[JS]*</EM4>". */
+function cleanTitle(raw: string): string | null {
+  return raw.replace(/<\/?EM\d*>/gi, '').replace(/\s+/g, ' ').trim() || null;
+}
 
 function parseLogTimestamp(line: string): number {
   const m = PATTERN_TIMESTAMP.exec(line);
@@ -27,32 +47,47 @@ function parseLogTimestamp(line: string): number {
 }
 
 /**
- * Splits a freshly-read tail chunk into complete (non-blank) lines plus the
- * byte count consumed, holding back any unterminated trailing line so a
- * half-written log entry isn't parsed before its newline arrives. Exported for testing.
+ * Splits freshly read bytes into complete (non-blank) lines plus the byte count
+ * consumed, holding back any unterminated trailing line so a half-written log
+ * entry isn't parsed before its newline arrives. Exported for testing.
  */
-export function splitCompleteLines(chunk: string): { lines: string[]; consumedBytes: number } {
-  const lastNl = chunk.lastIndexOf('\n');
-  if (lastNl === -1) return { lines: [], consumedBytes: 0 };
-  const complete = chunk.slice(0, lastNl);
+export function splitCompleteLines(chunk: Buffer): { lines: string[]; consumedBytes: number } {
+  const consumedBytes = chunk.lastIndexOf(0x0a) + 1;
   return {
-    lines: complete.split('\n').filter(l => l.trim()),
-    consumedBytes: Buffer.byteLength(complete + '\n', 'utf-8'),
+    lines: chunk.toString('utf-8', 0, consumedBytes).split('\n').filter(l => l.trim()),
+    consumedBytes,
   };
+}
+
+/**
+ * The version of the game that wrote a log, from the header it writes at every
+ * start: "[Trace] Environment:   PUB" and "--envtag='PUB'". PUB is LIVE; test
+ * versions say PTU, EPTU or TECH-PREVIEW. The folder name is no evidence, since
+ * players rename LIVE to test a new version without downloading it again.
+ */
+function parseEnvironment(line: string): string | null {
+  const m = PATTERN_ENVIRONMENT.exec(line);
+  if (!m) return null;
+  const tag = (m[1] ?? m[2]).toUpperCase();
+  return tag === 'PUB' ? LIVE : tag;
 }
 
 function createWatcherState(): WatcherState {
   return {
+    environment: null,
+    skipped: { missions: 0, blueprints: 0 },
+    beforeWipe: 0,
+    payoutsBeforeWipe: 0,
     guidMap: new Map(),
     active: new Map(),
     recentLifecycle: [],
   };
 }
 
-function recordMarker(state: WatcherState, guid: string, generator: string, contract: string, contractDefinitionId: string | null): void {
-  if (!state.guidMap.has(guid)) {
-    state.guidMap.set(guid, { debugName: contract, generator, contractDefinitionId });
-  }
+function recordMarker(state: WatcherState, guid: string, generator: string, contract: string, contractDefinitionId: string | null): boolean {
+  if (state.guidMap.has(guid)) return false;
+  state.guidMap.set(guid, { debugName: contract, generator, contractDefinitionId });
+  return true;
 }
 
 function recordAccepted(state: WatcherState, guid: string, ts: number): void {
@@ -88,26 +123,66 @@ function correlateBlueprint(state: WatcherState, ts: number): (typeof state.rece
   return best;
 }
 
-async function processLine(line: string, state: WatcherState, gameId: number): Promise<void> {
+/** Without this, reading Game.log again would bring back what is from before a wipe. */
+async function isBeforeWipe(ts: number): Promise<boolean> {
+  const wipe = await db.get("SELECT value FROM settings WHERE key = 'lastWipeAt'");
+  return wipe != null && ts * 1000 < Date.parse(wipe.value);
+}
+
+/** Saves what a log line says. Returns the blueprint if the line added a new one. */
+async function processLine(line: string, state: WatcherState, gameId: number): Promise<BlueprintDiscovery | null> {
+  const environment = parseEnvironment(line);
+  if (environment) {
+    state.environment = environment;
+    return null;
+  }
+  // Progress on a test version doesn't carry over to LIVE, so nothing in its log counts.
+  // Logs that don't say are skipped too, and the app shows that it did.
+  if (state.environment !== LIVE) {
+    if (PATTERN_BLUEPRINT.test(line)) state.skipped.blueprints++;
+    else if (PATTERN_ACCEPTED.test(line)) state.skipped.missions++;
+    return null;
+  }
+
   const ts = parseLogTimestamp(line);
 
   const markerMatch = PATTERN_MARKER.exec(line);
   if (markerMatch) {
     const defIdMatch = PATTERN_MARKER_DEF_ID.exec(line);
-    recordMarker(state, markerMatch[1], markerMatch[2], markerMatch[3], defIdMatch ? defIdMatch[1] : null);
-    return;
+    const contractDefinitionId = defIdMatch ? defIdMatch[1] : null;
+    if (recordMarker(state, markerMatch[1], markerMatch[2], markerMatch[3], contractDefinitionId)) {
+      await saveMissionMarker(gameId, markerMatch[1], { debugName: markerMatch[3], generator: markerMatch[2], contractDefinitionId });
+    }
+    return null;
   }
 
   const acceptedMatch = PATTERN_ACCEPTED.exec(line);
   if (acceptedMatch) {
-    recordAccepted(state, acceptedMatch[1], ts);
-    return;
+    const guid = acceptedMatch[2];
+    recordAccepted(state, guid, ts);
+    const marker = state.guidMap.get(guid); // some missions never get one
+    await saveMissionAccepted(gameId, guid, ts, {
+      title: cleanTitle(acceptedMatch[1]),
+      debugName: marker?.debugName ?? null,
+      generator: marker?.generator ?? null,
+      contractDefinitionId: marker?.contractDefinitionId ?? null,
+    });
+    return null;
   }
 
   const endMatch = PATTERN_END_MISSION.exec(line);
   if (endMatch) {
     recordEnd(state, endMatch[1], endMatch[2], ts);
-    return;
+    await saveMissionEnded(gameId, endMatch[1], ts, endMatch[2]);
+    requestPayoutMatch();
+    return null;
+  }
+
+  const awardedMatch = PATTERN_AWARDED.exec(line);
+  if (awardedMatch) {
+    if (await isBeforeWipe(ts)) state.payoutsBeforeWipe++;
+    else await savePayout(gameId, ts, Number(awardedMatch[2]), Number(awardedMatch[1].replace(/,/g, '')));
+    return null;
   }
 
   const blueprintMatch = PATTERN_BLUEPRINT.exec(line);
@@ -117,185 +192,235 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
     const missionGuid = corr?.guid ?? null;
     const missionDebugName = corr?.debugName ?? null;
     const missionTrigger = corr?.trigger ?? null;
+    const discoveredAt = new Date(ts * 1000).toISOString();
+    if (await isBeforeWipe(ts)) {
+      state.beforeWipe++;
+      return null;
+    }
+    // The unique index treats NULLs as different, so it can't catch a repeated
+    // blueprint that has no mission. IS compares them as equal.
     const result = await db.run(
-      `INSERT OR IGNORE INTO blueprints (game_id, product_name, mission_guid, mission_debug_name, mission_trigger)
-       VALUES (?, ?, ?, ?, ?)`,
-      [gameId, productName, missionGuid, missionDebugName, missionTrigger]
+      `INSERT OR IGNORE INTO blueprints (game_id, product_name, mission_guid, mission_debug_name, mission_trigger, discovered_at)
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM blueprints
+         WHERE game_id = ? AND product_name = ? AND mission_guid IS ? AND mission_trigger IS ?
+       )`,
+      [gameId, productName, missionGuid, missionDebugName, missionTrigger, discoveredAt,
+       gameId, productName, missionGuid, missionTrigger]
     );
-    if (result.rowsAffected > 0) {
-      void syncBlueprintDiscovery({
-        productName,
-        missionGuid,
-        missionDebugName,
-        missionTrigger,
-        discoveredAt: new Date().toISOString(),
-      });
+    if (result.rowsAffected > 0) return { productName, missionGuid, missionDebugName, missionTrigger, discoveredAt };
+  }
+  return null;
+}
+
+async function processLineAndSync(line: string, state: WatcherState, gameId: number): Promise<void> {
+  const discovery = await processLine(line, state, gameId);
+  if (discovery) void syncBlueprintDiscovery(discovery);
+}
+
+export interface LogImportCounts {
+  missions: number;
+  blueprints: number;
+  environment: string | null;
+  skipped: Skipped;
+  beforeWipe: number;
+  payoutsBeforeWipe: number;
+  /** Payouts added to income, and matched ones left out because they may be logged by hand. */
+  payouts: { added: number; held: number };
+}
+
+/** Saves the missions and blueprints from one log file's lines, and counts the new ones. */
+export async function importLogLines(gameId: number, lines: string[]): Promise<LogImportCounts> {
+  const countMissions = async () =>
+    Number((await db.get('SELECT COUNT(*) AS c FROM missions WHERE game_id = ?', [gameId]))?.c ?? 0);
+
+  const before = await countMissions();
+  const state = createWatcherState();
+  const discoveries: BlueprintDiscovery[] = [];
+  for (const line of lines) {
+    const discovery = await processLine(line, state, gameId);
+    if (discovery) discoveries.push(discovery);
+  }
+  if (discoveries.length > 0) {
+    void syncBlueprintsBatch(discoveries.map(d => ({
+      product_name: d.productName, mission_trigger: d.missionTrigger, discovered_at: d.discoveredAt,
+    })));
+  }
+  return {
+    missions: (await countMissions()) - before,
+    blueprints: discoveries.length,
+    environment: state.environment,
+    skipped: state.skipped,
+    beforeWipe: state.beforeWipe,
+    payoutsBeforeWipe: state.payoutsBeforeWipe,
+    payouts: await matchPayouts(gameId),
+  };
+}
+
+// ─── Watching the log ────────────────────────────────────────────────────────
+
+const POLL_MS = 2_000;
+const READ_CHUNK_BYTES = 16 * 1024 * 1024;
+/** Enough of the first line to include its timestamp, which differs for every game start. */
+const HEAD_BYTES = 64;
+
+const INSTALL_FOLDERS = [
+  'C:\\Program Files\\Roberts Space Industries\\StarCitizen',
+  'C:\\Program Files (x86)\\Roberts Space Industries\\StarCitizen',
+];
+
+function modifiedAt(file: string): number | null {
+  try {
+    const stats = fs.statSync(file);
+    return stats.isFile() ? stats.mtimeMs : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The log itself, or the most recently written Game.log in a folder or its direct subfolders. */
+function newestLog(location: string): string | null {
+  if (modifiedAt(location) !== null) return location;
+  let folders: string[];
+  try {
+    folders = fs.readdirSync(location, { withFileTypes: true })
+      .filter(e => e.isDirectory() || e.isSymbolicLink())
+      .map(e => path.join(location, e.name));
+  } catch {
+    return null; // doesn't exist
+  }
+  let newest: { file: string; at: number } | null = null;
+  for (const folder of [location, ...folders]) {
+    const file = path.join(folder, 'Game.log');
+    const at = modifiedAt(file);
+    if (at !== null && (!newest || at > newest.at)) newest = { file, at };
+  }
+  return newest?.file ?? null;
+}
+
+function findGameLog(configuredPath?: string): string | null {
+  const locations = [...INSTALL_FOLDERS];
+  if (configuredPath) {
+    const configured = path.resolve(configuredPath);
+    const folder = path.basename(configured).toLowerCase() === 'game.log' ? path.dirname(configured) : configured;
+    // The folder next to it covers a LIVE folder that was renamed to PTU for now.
+    locations.unshift(configured, path.dirname(folder));
+  }
+  for (const location of locations) {
+    const found = newestLog(location);
+    if (found) return found;
+  }
+  return null;
+}
+
+export interface LogStatus {
+  /** The Game.log being read, or null when none was found. */
+  path: string | null;
+  /** LIVE, PTU, EPTU and so on, or null when the log doesn't say. */
+  environment: string | null;
+  /** Found in this log but not saved, because it isn't from LIVE. */
+  skipped: Skipped;
+}
+
+/**
+ * Follows Game.log by checking it every few seconds. It holds nothing open in
+ * between: a file system watcher would lose track when the folder is renamed,
+ * and could stop Windows from renaming it at all.
+ */
+export class LogMonitor {
+  private logPath: string | null = null;
+  private state = createWatcherState();
+  private lastPosition = 0;
+  private head: Buffer = Buffer.alloc(0);
+  private timer: NodeJS.Timeout | null = null;
+  private stopped = false;
+
+  constructor(private readonly gameId: number, private readonly configuredPath?: string) {}
+
+  async start(): Promise<void> {
+    await this.poll();
+    if (!this.logPath) console.log('[LogMonitor] Game.log not found yet');
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  status(): LogStatus {
+    return { path: this.logPath, environment: this.state.environment, skipped: this.state.skipped };
+  }
+
+  private async poll(): Promise<void> {
+    try {
+      const found = findGameLog(this.configuredPath);
+      if (found !== this.logPath) {
+        if (found) console.log(`[LogMonitor] Reading ${found}`);
+        this.startOver(found);
+      }
+      if (found) await this.readNew(found);
+      await matchDuePayouts(this.gameId);
+    } catch (err) {
+      console.error('[LogMonitor] Error reading log:', err);
+    }
+    if (!this.stopped) this.timer = setTimeout(() => void this.poll(), POLL_MS);
+  }
+
+  private startOver(logPath: string | null): void {
+    this.logPath = logPath;
+    this.state = createWatcherState();
+    this.lastPosition = 0;
+    this.head = Buffer.alloc(0);
+  }
+
+  private async readNew(logPath: string): Promise<void> {
+    const fd = fs.openSync(logPath, 'r');
+    try {
+      const size = fs.fstatSync(fd).size;
+      // Every game start writes a new Game.log, possibly from another version. A
+      // different first line shows that even when the new file is already longer.
+      const head = readBytes(fd, 0, HEAD_BYTES);
+      if (size < this.lastPosition || !head.subarray(0, this.head.length).equals(this.head)) this.startOver(logPath);
+      this.head = head;
+
+      while (!this.stopped && this.lastPosition < size) {
+        const chunk = readBytes(fd, this.lastPosition, Math.min(size - this.lastPosition, READ_CHUNK_BYTES));
+        const { lines, consumedBytes } = splitCompleteLines(chunk);
+        if (consumedBytes === 0) break;
+        for (const line of lines) await processLineAndSync(line, this.state, this.gameId);
+        this.lastPosition += consumedBytes;
+      }
+    } finally {
+      fs.closeSync(fd);
     }
   }
 }
 
-export class LogMonitor {
-  private logPath: string | null = null;
-  private watcherId: ReturnType<typeof fs.watch> | null = null;
-  private gameId: number | null = null;
-  private state: WatcherState | null = null;
-  private lastPosition = 0;
-  private isProcessing = false;
-
-  private resolveGameLogPath(candidate: string): string | null {
-    try {
-      const resolved = path.resolve(candidate);
-      const stats = fs.statSync(resolved);
-      if (stats.isFile()) {
-        return resolved;
-      }
-      if (stats.isDirectory()) {
-        const candidates = [
-          path.join(resolved, 'LIVE', 'Game.log'),
-          path.join(resolved, 'PTU', 'Game.log'),
-          path.join(resolved, 'Game.log'),
-        ];
-        for (const p of candidates) {
-          if (fs.existsSync(p) && fs.statSync(p).isFile()) {
-            return p;
-          }
-        }
-      }
-    } catch {
-      // ignore invalid path
-    }
-    return null;
-  }
-
-  async initialize(gameId: number, configuredPath?: string): Promise<void> {
-    this.gameId = gameId;
-    this.state = createWatcherState();
-
-    if (configuredPath) {
-      const resolved = this.resolveGameLogPath(configuredPath);
-      if (resolved) {
-        this.logPath = resolved;
-      } else {
-        console.log(`[LogMonitor] Configured path not valid: ${configuredPath}`);
-      }
-    }
-
-    if (!this.logPath) {
-      const commonPaths = [
-        'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log',
-        'C:\\Program Files (x86)\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log',
-      ];
-      for (const p of commonPaths) {
-        try {
-          if (fs.existsSync(p)) {
-            this.logPath = p;
-            break;
-          }
-        } catch {
-          // Continue
-        }
-      }
-    }
-
-    if (!this.logPath) {
-      console.log('[LogMonitor] Game.log not found in common paths or configured install directory');
-      return;
-    }
-
-    console.log(`[LogMonitor] Watching Game.log at ${this.logPath}`);
-    await this.replayExistingLog();
-    this.startWatching();
-  }
-
-  private async replayExistingLog(): Promise<void> {
-    if (!this.logPath || !this.state || !this.gameId) return;
-
-    try {
-      const content = fs.readFileSync(this.logPath, 'utf-8');
-      const lines = content.split('\n');
-      for (const line of lines) {
-        if (line) {
-          await processLine(line, this.state, this.gameId);
-        }
-      }
-      this.lastPosition = Buffer.byteLength(content, 'utf-8');
-      console.log('[LogMonitor] Replayed existing Game.log');
-    } catch (err) {
-      console.error('[LogMonitor] Error replaying log:', err);
-    }
-  }
-
-  private startWatching(): void {
-    if (!this.logPath) return;
-
-    try {
-      this.watcherId = fs.watch(this.logPath, async () => {
-        if (this.isProcessing) return;
-        this.isProcessing = true;
-        try {
-          await this.processTail();
-        } finally {
-          this.isProcessing = false;
-        }
-      });
-      console.log('[LogMonitor] Started watching Game.log');
-    } catch (err) {
-      console.error('[LogMonitor] Error starting watcher:', err);
-    }
-  }
-
-  private async processTail(): Promise<void> {
-    if (!this.logPath || !this.state || !this.gameId) return;
-
-    try {
-      const size = fs.statSync(this.logPath).size;
-      if (size < this.lastPosition) this.lastPosition = 0; // log rotated/truncated (SC restart) — replay from the top
-      if (size <= this.lastPosition) return;
-
-      // Read only the appended bytes instead of re-reading the whole file each event.
-      const fd = fs.openSync(this.logPath, 'r');
-      let chunk: string;
-      try {
-        const buf = Buffer.alloc(size - this.lastPosition);
-        fs.readSync(fd, buf, 0, buf.length, this.lastPosition);
-        chunk = buf.toString('utf-8');
-      } finally {
-        fs.closeSync(fd);
-      }
-
-      const { lines, consumedBytes } = splitCompleteLines(chunk);
-      for (const line of lines) {
-        await processLine(line, this.state, this.gameId);
-      }
-      this.lastPosition += consumedBytes;
-      // ponytail: utf-8 read at a byte offset; SC logs are ASCII so a multibyte char split won't happen
-    } catch (err) {
-      console.error('[LogMonitor] Error processing tail:', err);
-    }
-  }
-
-  stop(): void {
-    if (this.watcherId) {
-      this.watcherId.close();
-      this.watcherId = null;
-      console.log('[LogMonitor] Stopped watching Game.log');
-    }
-  }
+function readBytes(fd: number, position: number, length: number): Buffer {
+  const buf = Buffer.alloc(length);
+  return buf.subarray(0, fs.readSync(fd, buf, 0, length, position));
 }
 
 let monitor: LogMonitor | null = null;
 
 export async function startLogMonitor(gameId: number, logPath?: string): Promise<void> {
-  if (monitor) {
-    monitor.stop();
-  }
-  monitor = new LogMonitor();
-  await monitor.initialize(gameId, logPath);
+  monitor?.stop();
+  monitor = new LogMonitor(gameId, logPath);
+  await monitor.start();
 }
 
 export function stopLogMonitor(): void {
-  if (monitor) {
-    monitor.stop();
-    monitor = null;
-  }
+  monitor?.stop();
+  monitor = null;
+}
+
+export function logStatus(): LogStatus {
+  return monitor?.status() ?? { path: null, environment: null, skipped: { missions: 0, blueprints: 0 } };
+}
+
+/** The test version the game was last started as, or null for LIVE or when the log doesn't say. */
+export function testVersion(): string | null {
+  const { environment } = logStatus();
+  return environment === LIVE ? null : environment;
 }

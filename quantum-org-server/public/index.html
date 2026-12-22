@@ -3,23 +3,31 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Clan Data Server — Dashboard</title>
+<title>Quantum Org Server — Dashboard</title>
 <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div id="auth-gate">
-    <h1>Clan Data Server</h1>
-    <p class="empty">Enter the server's auth token to view the dashboard.</p>
-    <input type="password" id="token-input" placeholder="Auth token" autocomplete="off" />
+    <h1>Quantum Org Server</h1>
+    <p class="empty">Enter the admin token to manage the org, or the org's shared token to look around.</p>
+    <input type="password" id="token-input" placeholder="Admin or shared token" autocomplete="off" />
     <div><button id="token-save">Connect</button></div>
     <div id="auth-status"></div>
   </div>
 
   <div id="dashboard" hidden>
     <header>
-      <h1 id="clan-title">Clan Data Server</h1>
-      <div id="server-info"></div>
+      <h1 id="org-title">Quantum Org Server</h1>
+      <div class="header-side">
+        <div id="server-info"></div>
+        <button id="sign-out" class="btn-plain">Sign out</button>
+      </div>
     </header>
+
+    <div id="view-only" class="notice" hidden>
+      <span><strong>View only.</strong> You're signed in with a member token. Approving members and changing settings needs the admin token, which is <code>ADMIN_TOKEN</code> in the <code>.env</code> file in the server's data folder.</span>
+      <button id="admin-sign-in" class="btn-plain">Use admin token</button>
+    </div>
 
     <nav class="tab-bar">
       <button class="tab active" data-tab="overview">Overview</button>
@@ -30,7 +38,8 @@
       </button>
       <button class="tab" data-tab="ships">Ships</button>
       <button class="tab" data-tab="blueprints">Blueprints</button>
-      <button class="tab" data-tab="settings">Settings</button>
+      <button class="tab" data-tab="ops">Operations</button>
+      <button class="tab" data-tab="settings" id="settings-tab" hidden>Settings</button>
     </nav>
 
     <main>
@@ -39,12 +48,31 @@
         <h2>Overview <span class="pill">last 7 days</span></h2>
         <div class="stats-row" id="stats-row"></div>
 
-        <h2 style="margin-top:20px">Leaderboard <span class="pill">sessions this week</span></h2>
+        <div class="panel-heading">
+          <h2>Leaderboard</h2>
+          <div class="pickers">
+            <select id="board-metric" aria-label="Leaderboard">
+              <option value="sessions">Sessions</option>
+              <option value="payout">Payout</option>
+              <option value="hauling">Hauling</option>
+              <option value="contract">Contracts</option>
+              <option value="mining">Mining</option>
+              <option value="salvage">Salvage</option>
+              <option value="refining">Refining</option>
+            </select>
+            <select id="board-period" aria-label="Period">
+              <option value="today">Last 24 hours</option>
+              <option value="week" selected>Last 7 days</option>
+              <option value="month">Last 30 days</option>
+              <option value="all_time">All time</option>
+            </select>
+          </div>
+        </div>
         <table id="leaderboard-table">
-          <thead><tr><th>#</th><th>Member</th><th>Sessions</th></tr></thead>
+          <thead><tr><th>#</th><th>Member</th><th id="board-unit">Sessions</th></tr></thead>
           <tbody></tbody>
         </table>
-        <div class="empty" id="leaderboard-empty" hidden>No sessions logged yet.</div>
+        <div class="empty" id="leaderboard-empty" hidden>Nothing logged for this period yet.</div>
       </section>
 
       <!-- Activity -->
@@ -63,25 +91,62 @@
         <div id="pending-section" hidden>
           <h2>Pending Approvals</h2>
           <table id="pending-table">
-            <thead><tr><th>Username</th><th>First seen</th><th>Last seen</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Username</th><th>Request</th><th>Since</th><th>Actions</th></tr></thead>
             <tbody></tbody>
           </table>
           <div class="section-divider"></div>
         </div>
 
         <h2>Approved Members</h2>
+        <div id="new-token" class="token-box" hidden>
+          <label for="new-token-value" id="new-token-label"></label>
+          <div><input type="text" id="new-token-value" readonly /><button id="new-token-done" class="btn-plain">Done</button></div>
+        </div>
         <table id="members-table">
-          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>First seen</th><th>Last seen</th></tr></thead>
+          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only">Actions</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="members-empty" hidden>No approved members yet.</div>
+
+        <div id="removed-section" hidden>
+          <div class="section-divider"></div>
+          <h2>Removed Members</h2>
+          <p class="hint">Their data is kept but hidden, and their personal token no longer works.</p>
+          <table id="removed-table">
+            <thead><tr><th>Username</th><th>Last seen</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div id="deleted-section" hidden>
+          <div class="section-divider"></div>
+          <h2>Deleted Members</h2>
+          <p class="hint" id="deleted-hint"></p>
+          <form id="allow-form" class="inline-form">
+            <input type="text" id="allow-name" maxlength="64" placeholder="Their name" aria-label="Name of the deleted member" required />
+            <button type="submit" class="btn-plain">Let back in</button>
+          </form>
+          <p class="hint" id="allow-status" role="status"></p>
+        </div>
+
+        <dialog id="delete-dialog" aria-labelledby="delete-title">
+          <h2 id="delete-title"></h2>
+          <p>This can't be undone. It deletes everything this server stores about them: sessions, activity, all-time totals, ships, blueprints, operation sign-ups, Discord link and personal token.</p>
+          <p>Their app can't upload under this name again unless you let them back in.</p>
+          <p>Messages already posted in Discord stay there, and so do any backups you made. To keep the data but hide it, use Remove instead.</p>
+          <p class="err-text" id="delete-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="button" class="btn-reject" id="delete-confirm">Delete data</button>
+            <button type="button" class="btn-plain" id="delete-cancel" autofocus>Cancel</button>
+          </div>
+        </dialog>
       </section>
 
       <!-- Ships -->
       <section class="panel tab-content" id="tab-ships">
-        <h2>Clan Hangar</h2>
+        <h2>Org Hangar</h2>
         <table id="ships-table">
-          <thead><tr><th>Ship</th><th>Type</th><th>SCU</th><th>Count</th></tr></thead>
+          <thead><tr><th>Ship</th><th>Type</th><th>SCU</th><th>Count</th><th>Owners</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="ships-empty" hidden>No ships synced yet. Members need to sync their hangar from the offline tool.</div>
@@ -89,7 +154,7 @@
 
       <!-- Blueprints -->
       <section class="panel tab-content" id="tab-blueprints">
-        <h2>Clan Blueprints</h2>
+        <h2>Org Blueprints</h2>
         <table id="blueprints-table">
           <thead><tr><th>Blueprint</th><th>Owners</th><th>Members</th></tr></thead>
           <tbody></tbody>
@@ -97,19 +162,142 @@
         <div class="empty" id="blueprints-empty" hidden>No blueprints synced yet.</div>
       </section>
 
+      <!-- Operations -->
+      <section class="panel tab-content" id="tab-ops">
+        <h2>Upcoming Operations</h2>
+        <div id="ops-list"></div>
+        <div class="empty" id="ops-empty" hidden>Nothing planned. Officers can plan an operation with <code>/op create</code> in Discord.</div>
+      </section>
+
       <!-- Settings -->
       <section class="panel tab-content" id="tab-settings">
         <h2>Server Settings</h2>
         <form id="settings-form" class="settings-form">
           <div class="form-group">
-            <label for="setting-clan-name">Clan Name</label>
-            <input type="text" id="setting-clan-name" placeholder="My Clan" maxlength="64" />
+            <label for="setting-org-name">Org Name</label>
+            <input type="text" id="setting-org-name" placeholder="My Org" maxlength="64" />
           </div>
           <div class="form-actions">
             <button type="submit">Save</button>
             <span id="settings-saved" hidden class="ok-text">Saved!</span>
           </div>
         </form>
+
+        <div class="section-divider"></div>
+        <h2>Member tokens</h2>
+        <label class="post-toggle">
+          <input type="checkbox" id="personal-only" />
+          <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first.</small></span>
+        </label>
+        <p class="hint" id="personal-only-status"></p>
+
+        <div class="section-divider"></div>
+        <h2>After a game wipe</h2>
+        <p class="hint">Clears the blueprints and in-game ships that a wipe took from everyone. Sessions, leaderboards, totals, members and operations stay.</p>
+        <div class="form-actions">
+          <button type="button" class="btn-reject" id="wipe-open">Wipe…</button>
+          <button type="button" class="btn-plain" id="wipe-undo" hidden>Undo</button>
+        </div>
+        <p class="hint" id="wipe-status" role="status"></p>
+
+        <dialog id="wipe-dialog" aria-labelledby="wipe-title">
+          <form id="wipe-form">
+            <h2 id="wipe-title">Clear data after a game wipe</h2>
+            <div class="form-group">
+              <label for="wipe-time">When was the wipe?</label>
+              <input type="datetime-local" id="wipe-time" required />
+              <p class="hint">Blueprints unlocked after this stay.</p>
+            </div>
+            <label class="post-toggle">
+              <input type="checkbox" id="wipe-blueprints" />
+              <span><strong id="wipe-blueprints-label"></strong><small>Apps can't upload the older ones again.</small></span>
+            </label>
+            <label class="post-toggle">
+              <input type="checkbox" id="wipe-ships" />
+              <span><strong id="wipe-ships-label"></strong><small>The server doesn't know which ships were pledged, so it clears them all. Members' apps send theirs again within a few minutes while they're open, without the in-game ships from before the wipe. That needs version 2.0 of the app.</small></span>
+            </label>
+            <p>This doesn't change what members have in their own app. The app asks them to clear that too.</p>
+            <p class="err-text" id="wipe-error" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="btn-reject" id="wipe-confirm">Clear</button>
+              <button type="button" class="btn-plain" id="wipe-cancel" autofocus>Cancel</button>
+            </div>
+          </form>
+        </dialog>
+
+        <div class="section-divider"></div>
+        <h2>Discord bot</h2>
+        <p class="hint">Optional. Adds commands for stats, ships, members and operations to your Discord server. This server runs it for you.</p>
+        <p id="bot-status" class="bot-status"></p>
+
+        <form id="bot-token-form" class="settings-form">
+          <div class="form-group">
+            <label for="bot-token">Bot token</label>
+            <input type="password" id="bot-token" autocomplete="off" />
+            <p class="hint" id="bot-token-help">Create an application in the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord developer portal</a>, open its <strong>Bot</strong> page, choose <strong>Reset Token</strong> and paste the token here.</p>
+          </div>
+          <div class="form-actions">
+            <button type="submit">Connect</button>
+            <button type="button" id="bot-toggle" class="btn-plain"></button>
+            <span id="bot-token-saved"></span>
+          </div>
+        </form>
+
+        <div id="bot-setup" hidden>
+          <p><a id="bot-invite" target="_blank" rel="noopener">Add the bot to your Discord server</a> <span class="hint" id="bot-invite-hint"></span></p>
+          <form id="bot-form" class="settings-form">
+            <div class="form-group">
+              <label for="bot-guild">Discord server</label>
+              <select id="bot-guild"></select>
+            </div>
+            <div class="form-group">
+              <label for="bot-role">Officer role</label>
+              <select id="bot-role"></select>
+              <p class="hint">Can approve members and plan operations. People with the Manage Server permission always can.</p>
+            </div>
+            <div class="form-group">
+              <label for="bot-zone">Time zone for planning operations</label>
+              <select id="bot-zone"></select>
+            </div>
+            <div class="form-actions">
+              <button type="submit">Save</button>
+              <span id="bot-saved"></span>
+            </div>
+          </form>
+        </div>
+
+        <div id="discord-posts" hidden>
+        <div class="section-divider"></div>
+        <h2>Discord posts</h2>
+        <p class="hint">Each kind of post can go to its own channel. While the bot is offline, posts wait up to 7 days.</p>
+        <form id="discord-form">
+            <div class="post-row" data-category="summary">
+              <label class="post-toggle">
+                <input type="checkbox" />
+                <span><strong>Weekly summary</strong><small id="summary-hint">Activity and top members of the last 7 days.</small></span>
+              </label>
+              <select aria-label="Channel for weekly summary"></select>
+            </div>
+            <div class="post-row" data-category="blueprints">
+              <label class="post-toggle">
+                <input type="checkbox" />
+                <span><strong>Blueprint unlocks</strong><small>When an approved member unlocks a new blueprint.</small></span>
+              </label>
+              <select aria-label="Channel for blueprint unlocks"></select>
+            </div>
+            <div class="post-row" data-category="approvals">
+              <label class="post-toggle">
+                <input type="checkbox" />
+                <span><strong>Approval requests</strong><small>When someone new, or a Discord link, is waiting for an officer.</small></span>
+              </label>
+              <select aria-label="Channel for approval requests"></select>
+            </div>
+          <div class="form-actions">
+            <button type="submit">Save</button>
+            <span id="discord-saved"></span>
+          </div>
+        </form>
+        </div>
       </section>
     </main>
   </div>

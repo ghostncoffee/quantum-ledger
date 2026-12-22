@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
+import { NOT_WIPED } from '../lib/wipe';
 import { syncSession } from '../lib/clanSync';
 
 const router = Router();
@@ -123,14 +124,15 @@ router.post('/bags/:id/commit', async (req, res) => {
     );
     res.json({ ok: true });
 
-    // Fire-and-forget clan sync
+    // Fire-and-forget clan sync. The location is left out, because it may come from
+    // game telemetry, which RSI's terms keep on this device.
     const bag = await db.get(
       `SELECT mb.*, r.title AS run_title FROM mining_bags mb
        JOIN runs r ON mb.run_id = r.id WHERE mb.id = ?`,
       [req.params.id],
     );
     const lines = await db.all(
-      'SELECT material, scu, quality FROM mining_ore_lines WHERE bag_id = ?',
+      'SELECT material, scu, quality FROM mining_ore_lines WHERE bag_id = ? AND is_inert = 0',
       [req.params.id],
     );
     void syncSession({
@@ -138,7 +140,6 @@ router.post('/bags/:id/commit', async (req, res) => {
       occurred_at: new Date().toISOString(),
       data: {
         bag_label: bag?.label ?? null,
-        committed_location: location ?? null,
         run_title: bag?.run_title ?? null,
         ore_lines: (lines as any[]).map((l: any) => ({
           material: l.material, scu: l.scu, quality: l.quality,
@@ -369,7 +370,9 @@ router.put('/refining/sessions/:id', async (req, res) => {
 
       if (resolvedGameId) {
         const completedLines = await db.all(
-          `SELECT output_material, output_quantity FROM refining_jobs WHERE session_id = ? AND output_quantity > 0`,
+          `SELECT rj.output_material, rj.output_quantity, mb.run_id
+           FROM refining_jobs rj LEFT JOIN mining_bags mb ON rj.bag_id = mb.id
+           WHERE rj.session_id = ? AND rj.output_quantity > 0`,
           [req.params.id]
         );
         for (const line of completedLines as any[]) {
@@ -377,22 +380,21 @@ router.put('/refining/sessions/:id', async (req, res) => {
             resolvedGameId,
             line.output_material,
             line.output_quantity,
-            null,
+            line.run_id,
             null,
             `Refined: ${line.output_material}`,
           );
         }
 
-        // Fire-and-forget clan sync for refining completion
+        // Fire-and-forget clan sync for refining completion, without the station (see above)
         const sessionRow = await db.get(
-          'SELECT station, method, total_cost FROM refinery_sessions WHERE id = ?',
+          'SELECT method, total_cost FROM refinery_sessions WHERE id = ?',
           [req.params.id],
         );
         void syncSession({
           session_type: 'refining',
           occurred_at: new Date().toISOString(),
           data: {
-            station: sessionRow?.station ?? null,
             method: sessionRow?.method ?? null,
             total_cost: sessionRow?.total_cost ?? null,
             outputs: (completedLines as any[]).map((l: any) => ({
@@ -567,7 +569,7 @@ router.get('/committed', async (req, res) => {
       FROM mining_bags mb
       JOIN runs r ON mb.run_id = r.id
       JOIN games g ON r.game_id = g.id
-      WHERE mb.committed = 1
+      WHERE mb.committed = 1 AND ${NOT_WIPED('mb.committed_at', 'r.game_id')}
         ${gId ? 'AND r.game_id = ?' : ''}
       ORDER BY mb.committed_location, mb.id
     `, gId ? [gId] : []);

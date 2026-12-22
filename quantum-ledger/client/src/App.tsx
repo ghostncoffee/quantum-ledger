@@ -1,6 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
+import { errorMessage, showError } from './lib/errors';
 import { Dashboard } from './pages/Dashboard';
 import { Runs } from './pages/Runs';
 import { RunDetail } from './pages/RunDetail';
@@ -18,8 +19,15 @@ import { Refining } from './pages/Refining';
 import { Salvaging } from './pages/Salvaging';
 import { Settings } from './pages/Settings';
 import { Blueprints } from './pages/Blueprints';
+import { About } from './pages/About';
 
 const queryClient = new QueryClient({
+  // Every failed action says so, unless the page that started it already does.
+  mutationCache: new MutationCache({
+    onError: (err, _variables, _result, mutation) => {
+      if (!mutation.options.onError && !mutation.meta?.showsOwnError) showError(errorMessage(err));
+    },
+  }),
   defaultOptions: {
     queries: { retry: 1, staleTime: 15_000 },
   },
@@ -48,6 +56,7 @@ export default function App() {
             <Route path="vehicles" element={<Vehicles />} />
             <Route path="blueprints" element={<Blueprints />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="about" element={<About />} />
           </Route>
         </Routes>
       </BrowserRouter>

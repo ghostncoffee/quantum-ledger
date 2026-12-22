@@ -1,9 +1,14 @@
 import crypto from 'crypto';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { queuePost } from '../lib/discordPosts';
+import { MAX_AMOUNT } from '../lib/leaderboard';
+import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
+import { isDeletedName } from '../lib/deleteMember';
+import { hasToken } from '../lib/memberTokens';
 
 const blueprintsSchema = z.object({
   username: z.string().trim().min(1).max(64),
@@ -26,10 +31,41 @@ const hangarSchema = z.object({
 
 const router = Router();
 
+/**
+ * Finds the member an upload is for and marks them as seen. New names start out pending
+ * approval. A personal token always uploads as its owner, and nobody else can use that
+ * owner's name. Returns null after refusing the request.
+ */
+async function touchMember(username: string, res: Response): Promise<{ id: string; username: string; status: string } | null> {
+  const member = res.locals.member
+    ?? await db.get('SELECT id, username, status FROM members WHERE username = ?', [username]);
+  if (member) {
+    if (!res.locals.member && !res.locals.isAdmin && await hasToken(member.id)) {
+      res.status(403).json({ error: `${username} has a personal token, so the shared one can't upload as them` });
+      return null;
+    }
+    await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
+    return member;
+  }
+  if (await isDeletedName(username)) {
+    res.status(403).json({ error: "This member's data was deleted. An officer has to let them back in first." });
+    return null;
+  }
+  const id = crypto.randomUUID();
+  await db.run("INSERT INTO members (id, username, status) VALUES (?, ?, 'pending')", [id, username]);
+  logger.info(`New member pending approval: ${username}`);
+  await queuePost('approvals', { kind: 'member', id, username, discordName: null });
+  return { id, username, status: 'pending' };
+}
+
+const DAY_MS = 24 * 3_600_000;
+
 const uploadSchema = z.object({
   username: z.string().trim().min(1).max(64),
   session_type: z.string().trim().min(1).max(64),
-  occurred_at: z.string().min(1),
+  occurred_at: z.string().refine(v => !Number.isNaN(Date.parse(toIso(v))), 'Not a date')
+    // A clock that is far ahead would keep the session on top of the activity feed.
+    .transform(v => (Date.parse(toIso(v)) > Date.now() + DAY_MS ? new Date().toISOString() : v)),
   data: z.record(z.unknown()),
 });
 
@@ -43,10 +79,10 @@ function extractAmount(sessionType: string, data: Record<string, unknown>): numb
     case 'hauling':
     case 'contract': {
       const payout = Number(data.agreed_payout ?? 0) + Number(data.bonus_payout ?? 0);
-      return payout > 0 ? payout : null;
+      return payout > 0 && payout <= MAX_AMOUNT ? payout : null;
     }
     case 'mining':
-      return data.total_value_estimate != null ? Number(data.total_value_estimate) : null;
+      return typeof data.total_value_estimate === 'number' && data.total_value_estimate <= MAX_AMOUNT ? data.total_value_estimate : null;
     default:
       return null;
   }
@@ -81,21 +117,12 @@ router.post('/session', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { username, session_type, occurred_at, data } = parsed.data;
+  const { session_type, occurred_at, data } = parsed.data;
 
   try {
-    let member = await db.get('SELECT id FROM members WHERE username = ?', [username]);
-    if (!member) {
-      const memberId = crypto.randomUUID();
-      await db.run(
-        "INSERT INTO members (id, username, status) VALUES (?, ?, 'pending')",
-        [memberId, username],
-      );
-      member = { id: memberId };
-      logger.info(`New member pending approval: ${username}`);
-    } else {
-      await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
-    }
+    const member = await touchMember(parsed.data.username, res);
+    if (!member) return;
+    const { username } = member;
 
     const sessionId = crypto.randomUUID();
     const hash = dedupeHash(session_type, occurred_at, data);
@@ -127,6 +154,12 @@ router.post('/session', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+// The first sync sends everything a member ever unlocked, which isn't news.
+function isRecent(discoveredAt: string | null | undefined): boolean {
+  if (!discoveredAt) return false;
+  return Date.now() - Date.parse(toIso(discoveredAt)) < 24 * 3_600_000;
+}
+
 // POST /blueprints — merge a member's discovered blueprints into the clan index
 router.post('/blueprints', async (req, res) => {
   const parsed = blueprintsSchema.safeParse(req.body);
@@ -134,44 +167,38 @@ router.post('/blueprints', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { username, blueprints } = parsed.data;
+  const { blueprints } = parsed.data;
 
   try {
-    let member = await db.get('SELECT id FROM members WHERE username = ?', [username]);
-    if (!member) {
-      const memberId = crypto.randomUUID();
-      await db.run(
-        "INSERT INTO members (id, username, status) VALUES (?, ?, 'pending')",
-        [memberId, username],
-      );
-      member = { id: memberId };
-      logger.info(`New member pending approval (blueprint sync): ${username}`);
-    } else {
-      await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
-    }
+    const member = await touchMember(parsed.data.username, res);
+    if (!member) return;
+    const { username } = member;
 
-    let inserted = 0;
-    for (const bp of blueprints) {
-      const result = await db.run(
-        `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT (member_id, product_name) DO NOTHING`,
-        [member.id, bp.product_name, bp.mission_trigger ?? null, bp.discovered_at ?? null]
-      );
-      if (result.rowsAffected > 0) {
-        inserted++;
-        await db.run(
-          `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
-           VALUES (?, ?, ?, ?, ?)`,
-          [
-            crypto.randomUUID(),
-            member.id,
-            'blueprint',
-            `${username} discovered blueprint: ${bp.product_name}`,
-            bp.discovered_at ?? new Date().toISOString(),
-          ]
-        );
-      }
+    const wipe = await getGameWipe();
+    const current = blueprints.filter(bp => !isWiped(bp.discovered_at, wipe));
+    const added = await db.batch(current.map(bp => ({
+      sql: `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (member_id, product_name) DO NOTHING`,
+      args: [member.id, bp.product_name, bp.mission_trigger ?? null, bp.discovered_at ?? null],
+    })));
+    const fresh = current.filter((_bp, i) => added[i] > 0);
+    // Apps send everything again after a wipe is undone, and that isn't news either.
+    const logged = await db.batch(fresh.map(bp => {
+      const description = `${username} discovered blueprint: ${bp.product_name}`;
+      const occurredAt = bp.discovered_at ?? new Date().toISOString();
+      return {
+        sql: `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
+              SELECT ?, ?, 'blueprint', ?, ?
+               WHERE NOT EXISTS (SELECT 1 FROM activity_log WHERE member_id = ? AND description = ? AND occurred_at = ?)`,
+        args: [crypto.randomUUID(), member.id, description, occurredAt, member.id, description, occurredAt],
+      };
+    }));
+    const inserted = fresh.length;
+    const justUnlocked = fresh.filter((bp, i) => logged[i] > 0 && isRecent(bp.discovered_at)).map(bp => bp.product_name);
+
+    if (justUnlocked.length && member.status === 'approved') {
+      await queuePost('blueprints', { username, blueprints: justUnlocked });
     }
 
     logger.info(`Blueprints synced for ${username}: ${inserted} new / ${blueprints.length} total`);
@@ -186,30 +213,21 @@ router.post('/hangar', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { username, ships } = parsed.data;
+  const { ships } = parsed.data;
 
   try {
-    let member = await db.get('SELECT id FROM members WHERE username = ?', [username]);
-    if (!member) {
-      const memberId = crypto.randomUUID();
-      await db.run(
-        "INSERT INTO members (id, username, status) VALUES (?, ?, 'pending')",
-        [memberId, username],
-      );
-      member = { id: memberId };
-      logger.info(`New member pending approval (hangar sync): ${username}`);
-    } else {
-      await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
-    }
+    const member = await touchMember(parsed.data.username, res);
+    if (!member) return;
+    const { username } = member;
 
-    await db.run('DELETE FROM member_ships WHERE member_id = ?', [member.id]);
-    for (const ship of ships) {
-      await db.run(
-        `INSERT INTO member_ships (member_id, name, nickname, type, scu_capacity)
-         VALUES (?, ?, ?, ?, ?)`,
-        [member.id, ship.name, ship.nickname ?? null, ship.type, ship.scu_capacity ?? null]
-      );
-    }
+    await db.batch([
+      { sql: 'DELETE FROM member_ships WHERE member_id = ?', args: [member.id] },
+      ...ships.map(ship => ({
+        sql: `INSERT INTO member_ships (member_id, name, nickname, type, scu_capacity)
+              VALUES (?, ?, ?, ?, ?)`,
+        args: [member.id, ship.name, ship.nickname ?? null, ship.type, ship.scu_capacity ?? null],
+      })),
+    ]);
 
     logger.info(`Hangar synced for ${username}: ${ships.length} ship(s)`);
     res.status(200).json({ ok: true, count: ships.length });

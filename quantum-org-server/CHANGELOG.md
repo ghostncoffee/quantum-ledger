@@ -2,6 +2,65 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.0.0] — 2026-12-22
+
+Includes everything planned for 1.2.0, which was only available as a pre-release download.
+
+### Before you update
+- **Docker: save your Server ID and Auth Token first.** Earlier versions kept the generated values inside the container, so replacing it disconnects every member. Follow the steps under [Updating](README.md#option-a--docker-recommended-for-vps--linux)
+- **Officers need the new Admin Token** to approve members or change settings. After the first start, find `ADMIN_TOKEN` in the data folder's `.env` and sign in to the dashboard with it. Members don't need to change anything
+- **Discord bot:** it is now part of this server. If you ran the separate `quantum-discord-bot`, stop it, then paste its token into the dashboard's **Settings**. See [Discord bot](DISCORD.md)
+- **The Discord bot hasn't been tried on a real Discord server yet**, only against a stand-in. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
+
+### Added
+- Before this update changes the database, the server saves a copy next to it as `backup-before-update-2.db`. Deleting a member's data also deletes that copy
+- `payout` leaderboard, which the README listed but the server rejected
+- Leaderboard responses include the `unit` of their values
+- **Admin token:** approving members and changing settings needs the new `ADMIN_TOKEN`, generated on first start and saved in the data folder's `.env`. The shared token still syncs apps and opens the dashboard, view only
+- **Built-in Discord bot**, optional and off until you paste in a bot token. The server starts it, keeps it running and registers its commands. The dashboard gives you the invite link and lets you pick your Discord server, officer role and time zone. It has commands for stats, leaderboards, ships and blueprints
+- **Discord posts:** weekly summaries, blueprint unlocks and approval requests, each with its own switch and channel under **Settings**
+- The dashboard shows every leaderboard, for any period
+- The dashboard's **Ships** tab shows who owns each ship
+- The dashboard has a **Sign out** button
+- **Member management:** admins can remove and restore members in the dashboard, or with `/members` in Discord. Rejected members no longer disappear from the dashboard
+- **Delete data:** admins can delete everything the server stores about a member, for good. Their name is then blocked from uploading until an admin or officer lets them back in, so an app that is still syncing doesn't bring it all back
+- **Game wipe:** admins can clear everyone's blueprints and in-game ships from before a wipe under **Settings**, or officers with `/wipe` in Discord. Apps can't bring the old ones back, and the dashboard can undo it. Members need version 2.0 of the app for their other ships to come back by themselves
+- **Personal tokens:** a member can have their own token, which always uploads as them. Nobody else can then use their name, and removing them stops it at once. **Settings** can switch off the shared token once everyone has one
+- **Operations** tab with upcoming org operations and who signed up, planned in Discord with `/op`, with a sign-up for each role, which ship people bring, and an entry in the Discord server's events
+- `/link` connects a Discord user to their member name after an officer confirms it. `/token` then gives them a personal token, and `/me` shows their week, ranks and ships
+- Approval posts have **Approve** and **Reject** buttons for officers
+- Docker images are also tagged with their version number, so update tools can follow new versions
+
+### Changed
+- The `mining`, `salvage` and `refining` leaderboards rank by SCU. They always showed 0 before, because sessions have no price when they are logged. Sessions already on the server count too
+- "All time" keeps counting sessions after they are deleted at the end of the retention period. Sessions deleted before this update can't be recovered
+- The dashboard says "Org" instead of "Clan"
+- The server and desktop app now share one version number
+- The server stops right away when Docker or Ctrl+C asks it to
+- Large orgs load faster: the member list, the SCU leaderboards and `/me` no longer slow down the server, and uploads are saved in one go
+- A dashboard in a background tab no longer keeps loading everything. It catches up when you return to it
+
+### Removed
+- The background job that calculated org stats every 15 minutes, because nothing used its results
+- `DISCORD_WEBHOOK_URL`, which never did anything. Discord posts replace it
+- The separate `quantum-discord-bot` project and Docker image, which only had test versions
+
+### Fixed
+- Members who aren't approved no longer appear in recent activity or the org member count (also used by the Discord bot)
+- `today`, `week` and `month` could include up to a day too much
+- The dashboard's **Approve** and **Reject** buttons did nothing, because the server's own security policy blocked them
+- The dashboard's activity and counts refresh as soon as a member is approved or rejected
+- The dashboard loads over plain `http://`, not only on `localhost` or behind HTTPS
+- The generated Server ID and Auth Token are saved in the data folder, so replacing the Docker container no longer changes them
+
+### Security
+- Uploads need a real date, and one that is far ahead counts as now. The dashboard no longer shows a date it can't read
+- One absurd amount in an upload no longer breaks a leaderboard for everyone
+- The server only reads what is sent to it once the token is accepted, and accepts up to 2 MB at once instead of 10 MB
+- On Linux, only the server's own user can read the database, which holds the Discord bot's token
+- Names, ships and blueprints from members' apps can't format the Discord bot's messages or put links in them behind other words
+- Updated the packages the server is built with
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

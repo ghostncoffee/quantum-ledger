@@ -13,32 +13,42 @@ const baseDir = 'pkg' in process
 const ENV_PATH = path.join(baseDir, '.env');
 dotenv.config({ path: ENV_PATH });
 
-// Generates a value on first run and persists it to .env so it survives restarts.
+const dataDir = path.resolve(process.env.DATA_DIR || path.join(baseDir, 'data'));
+
+// Generated values are saved next to the database, because in Docker the data
+// folder is the only thing that outlives the container.
+const GENERATED_ENV_PATH = path.join(dataDir, '.env');
+
+const readEnvFile = (file: string): Record<string, string> =>
+  fs.existsSync(file) ? dotenv.parse(fs.readFileSync(file)) : {};
+
+// Uses the configured value, else the saved one, else generates and saves one.
+// Both files are read directly because dotenv won't replace a variable that is
+// set but blank, which is what Docker passes for "AUTH_TOKEN=".
 // `reveal` prints the freshly-generated value once, since it won't be logged again.
 function ensurePersisted(key: string, generate: () => string, opts: { reveal?: boolean } = {}): string {
-  const existing = process.env[key];
+  const existing = process.env[key] || readEnvFile(ENV_PATH)[key] || readEnvFile(GENERATED_ENV_PATH)[key];
   if (existing) return existing;
 
   const value = generate();
-  process.env[key] = value;
-
-  const line = `${key}=${value}\n`;
-  fs.appendFileSync(ENV_PATH, line);
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.appendFileSync(GENERATED_ENV_PATH, `${key}=${value}\n`, { mode: 0o600 });
 
   if (opts.reveal) {
     console.log(`[config] Generated ${key}: ${value}`);
-    console.log(`[config] Save this now — it won't be printed again. It's also stored in ${ENV_PATH}`);
+    console.log(`[config] Save this now — it won't be printed again. It's also stored in ${GENERATED_ENV_PATH}`);
   } else {
-    console.log(`[config] Generated ${key} and saved it to .env`);
+    console.log(`[config] Generated ${key} and saved it to ${GENERATED_ENV_PATH}`);
   }
   return value;
 }
 
 export const config = {
   port: Number(process.env.SERVER_PORT ?? process.env.PORT ?? 3100),
-  dataDir: path.resolve(process.env.DATA_DIR || path.join(baseDir, 'data')),
+  dataDir,
   serverId: ensurePersisted('SERVER_ID', () => crypto.randomUUID()),
   authToken: ensurePersisted('AUTH_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
-  discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || null,
+  // Approving members and changing settings needs this one instead of the shared token.
+  adminToken: ensurePersisted('ADMIN_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
   dataRetentionDays: Number(process.env.DATA_RETENTION_DAYS ?? 90),
 };

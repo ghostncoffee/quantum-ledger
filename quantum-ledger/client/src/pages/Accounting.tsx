@@ -8,33 +8,102 @@ import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, profitColor, findStarCitizenGame } from '@/lib/utils';
+import { cn, fmtCurrency, fmtLabel, fmtDatetime, profitColor, findStarCitizenGame } from '@/lib/utils';
+import { useBalanceChanges, type BalanceChange } from '@/hooks/useTelemetry';
 import { Plus, Trash2, BookOpen } from 'lucide-react';
 
 const LEDGER_TYPES = ['income', 'expense', 'investment', 'crew_payout'] as const;
 const INCOME_CATS = ['mining_sale', 'trading_sale', 'contract', 'crafting_sale', 'other'];
 const EXPENSE_CATS = ['fuel', 'repairs', 'equipment', 'ammo', 'fees', 'other'];
 
+const CHANGES_SHOWN = 8;
+
+/** The player's own calendar day, in the format a date input uses. */
+function localDay(iso: string): string {
+  const d = new Date(iso);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
+/** Recent in-game balance changes to start an entry from. Shows nothing when there are none. */
+function ChangePicker({ changes, selected, onPick }: { changes: BalanceChange[]; selected: number | null; onPick: (c: BalanceChange | null) => void }) {
+  if (changes.length === 0) return null;
+  return (
+    <div>
+      <p className="text-xs text-slate-400 mb-1">Recent balance changes in the game</p>
+      <div className="max-h-40 overflow-y-auto rounded-lg border border-[#1e2d4f] divide-y divide-[#1e2d4f]">
+        {changes.slice(0, CHANGES_SHOWN).map(c => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={selected === c.id}
+            onClick={() => onPick(selected === c.id ? null : c)}
+            className={cn('flex w-full items-center gap-3 px-3 py-2 text-left text-sm', selected === c.id ? 'bg-blue-600/20' : 'hover:bg-[#141c35]')}
+          >
+            <span className={cn('w-28 shrink-0 font-semibold', profitColor(c.amount))}>
+              {c.amount > 0 ? '+' : ''}{fmtCurrency(c.amount, c.currency)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-slate-300">
+              {c.location || 'Unknown location'}
+              {c.run_id != null && <span className="text-slate-500"> · {c.run_title || `Run #${c.run_id}`}</span>}
+            </span>
+            <span className="shrink-0 text-xs text-slate-500">{fmtDatetime(c.occurred_at)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const emptyEntry = () => ({ type: 'income', category: 'other', amount: '', description: '', date: localDay(new Date().toISOString()) });
+
 function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClose: () => void; defaultGameId?: number }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ type: 'income', category: 'other', amount: '', description: '', date: new Date().toISOString().split('T')[0] });
+  const [form, setForm] = useState(emptyEntry);
+  const [changeId, setChangeId] = useState<number | null>(null);
+  const changes = useBalanceChanges();
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const add = useMutation({
     mutationFn: (d: unknown) => accountingApi.create(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['ledger'] }); qc.invalidateQueries({ queryKey: ['accounting-summary'] }); onClose(); },
+    onSuccess: () => {
+      for (const key of ['ledger', 'accounting-summary', 'telemetry', 'run']) qc.invalidateQueries({ queryKey: [key] });
+      close();
+    },
+    // The change may already have been recorded, through the prompt for example
+    onError: () => qc.invalidateQueries({ queryKey: ['telemetry'] }),
   });
+  const error = (add.error as any)?.response?.data?.error ?? (add.error ? 'Could not record the entry.' : null);
+
+  const close = () => {
+    setForm(emptyEntry());
+    setChangeId(null);
+    add.reset();
+    onClose();
+  };
+
+  const pick = (c: BalanceChange | null) => {
+    add.reset();
+    setChangeId(c?.id ?? null);
+    setForm(c ? {
+      type: c.amount > 0 ? 'income' : 'expense',
+      category: 'other',
+      amount: String(Math.abs(c.amount)),
+      description: c.location ? `At ${c.location}` : '',
+      date: localDay(c.occurred_at),
+    } : emptyEntry());
+  };
 
   const cats = form.type === 'income' ? INCOME_CATS : EXPENSE_CATS;
 
   return (
-    <Modal open={open} onClose={onClose} title="Add Ledger Entry">
-      <form onSubmit={e => { e.preventDefault(); add.mutate({ gameId: defaultGameId, type: form.type, category: form.category, amount: Number(form.amount), description: form.description, date: form.date }); }} className="space-y-3">
+    <Modal open={open} onClose={close} title="Add Ledger Entry" className="max-w-xl">
+      <form onSubmit={e => { e.preventDefault(); add.mutate({ gameId: defaultGameId, type: form.type, category: form.category, amount: Number(form.amount), description: form.description, date: form.date, balanceChangeId: changeId ?? undefined }); }} className="space-y-3">
+        <ChangePicker changes={changes} selected={changeId} onPick={pick} />
         <div className="grid grid-cols-1 gap-3">
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Type *</label>
             <select value={form.type} onChange={e => { set('type', e.target.value); set('category', 'other'); }}>
-              {LEDGER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              {LEDGER_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
             </select>
           </div>
         </div>
@@ -42,7 +111,7 @@ function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClos
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Category *</label>
             <select value={form.category} onChange={e => set('category', e.target.value)}>
-              {cats.map(c => <option key={c} value={c}>{c}</option>)}
+              {cats.map(c => <option key={c} value={c}>{fmtLabel(c)}</option>)}
             </select>
           </div>
           <div>
@@ -58,8 +127,9 @@ function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClos
           <label className="text-xs text-slate-400 mb-1 block">Date</label>
           <input type="date" value={form.date} onChange={e => set('date', e.target.value)} />
         </div>
+        {error && <p className="text-sm text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
           <Button type="submit" disabled={add.isPending}><BookOpen size={14} /> Record</Button>
         </div>
       </form>
@@ -154,7 +224,7 @@ export function Accounting() {
                 <Tr key={e.id}>
                   <Td className="text-xs text-slate-500">{e.date}</Td>
                   <Td><Badge label={e.type} /></Td>
-                  <Td className="text-slate-400 text-xs">{e.category}</Td>
+                  <Td className="text-slate-400 text-xs">{fmtLabel(e.category)}</Td>
                   <Td className="text-slate-200">{e.description}</Td>
                   <Td className={e.type === 'income' ? 'text-emerald-400 font-semibold' : 'text-red-400 font-semibold'}>
                     {e.type === 'income' ? '+' : '-'}{fmtCurrency(e.amount, e.currency)}

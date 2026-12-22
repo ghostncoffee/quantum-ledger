@@ -1,23 +1,65 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { config } from '../config/env';
+import { db } from '../db';
+import { findTokenOwner } from '../lib/memberTokens';
+import { routeError } from '../lib/routeError';
 
 const BEARER_PREFIX = 'Bearer ';
-const expectedToken = Buffer.from(config.authToken);
+const sharedToken = Buffer.from(config.authToken);
+const adminToken = Buffer.from(config.adminToken);
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+const matches = (token: string, expected: Buffer) => {
+  const given = Buffer.from(token);
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+};
+
+function readToken(req: Request): string | null {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith(BEARER_PREFIX)) {
+  return header?.startsWith(BEARER_PREFIX) ? header.slice(BEARER_PREFIX.length).trim() : null;
+}
+
+export const isAdminRequest = (req: Request): boolean => matches(readToken(req) ?? '', adminToken);
+
+export async function personalTokensOnly(): Promise<boolean> {
+  const row = await db.get("SELECT value FROM server_settings WHERE key = 'personalTokensOnly'");
+  return row?.value === 'true';
+}
+
+/**
+ * Accepts the admin token, a member's personal token, or the token all members share.
+ * Sets res.locals.isAdmin, and res.locals.member when the token belongs to one person.
+ */
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const token = readToken(req);
+  if (!token) {
     res.status(401).json({ error: 'Missing bearer token' });
     return;
   }
 
-  const token = Buffer.from(header.slice(BEARER_PREFIX.length).trim());
-  const valid = token.length === expectedToken.length && crypto.timingSafeEqual(token, expectedToken);
-  if (!valid) {
-    res.status(401).json({ error: 'Invalid auth token' });
+  try {
+    res.locals.isAdmin = matches(token, adminToken);
+    if (!res.locals.isAdmin) {
+      if (!matches(token, sharedToken)) {
+        res.locals.member = await findTokenOwner(token);
+        if (!res.locals.member) {
+          res.status(401).json({ error: 'Invalid auth token' });
+          return;
+        }
+      } else if (await personalTokensOnly()) {
+        res.status(401).json({ error: 'This server no longer accepts the shared token. Ask an officer for your own.' });
+        return;
+      }
+    }
+  } catch (e: unknown) { routeError(res, e); return; }
+  next();
+}
+
+/** Use after requireAuth. */
+export function requireAdmin(_req: Request, res: Response, next: NextFunction): void {
+  if (!res.locals.isAdmin) {
+    res.status(403).json({ error: 'This needs the admin token' });
     return;
   }
-
   next();
 }

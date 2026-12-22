@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { contractsApi, gamesApi } from '@/lib/api';
+import { LoggedMissions } from '@/components/LoggedMissions';
+import { TestVersionNotice } from '@/components/TestVersionNotice';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
+import { StatCard } from '@/components/ui/StatCard';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency } from '@/lib/utils';
+import { fmtCurrency, fmtLabel } from '@/lib/utils';
 import { CheckCircle, ExternalLink } from 'lucide-react';
 import { CONTRACT_TYPES } from '@/lib/utils';
 
@@ -35,21 +38,15 @@ export function Contracts() {
         <p className="text-sm text-slate-500 mt-0.5">All missions across all runs</p>
       </div>
 
-      <div className="flex gap-3">
-        <div className="rounded-xl border border-[#1e2d4f] bg-[#141c35] px-4 py-3">
-          <p className="text-xs text-slate-500">Active contracts</p>
-          <p className="text-xl font-bold text-blue-400">{fmtCurrency(totalActive)}</p>
-        </div>
-        <div className="rounded-xl border border-[#1e2d4f] bg-[#141c35] px-4 py-3">
-          <p className="text-xs text-slate-500">Earned (completed)</p>
-          <p className="text-xl font-bold text-emerald-400">{fmtCurrency(totalEarned)}</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Active contracts" value={fmtCurrency(totalActive)} trend="info" />
+        <StatCard label="Earned" value={fmtCurrency(totalEarned)} trend="up" />
       </div>
 
       <div className="flex gap-2">
         <select className="w-40" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
           <option value="">All types</option>
-          {CONTRACT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          {CONTRACT_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
         </select>
         <select className="w-40" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">All statuses</option>
@@ -100,6 +97,9 @@ export function Contracts() {
           </tbody>
         </Table>
       </Card>
+
+      <TestVersionNotice />
+      <LoggedMissions status={statusFilter} />
     </div>
   );
 }

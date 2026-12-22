@@ -119,13 +119,13 @@ router.post('/hauls/:id/commit', async (req, res) => {
     );
     res.json({ ok: true });
 
-    // Fire-and-forget clan sync for first-time salvage commit
+    // Fire-and-forget clan sync for first-time salvage commit. The location is left out,
+    // because it may come from game telemetry, which RSI's terms keep on this device.
     void syncSession({
       session_type: 'salvage',
       occurred_at: new Date().toISOString(),
       data: {
         label: haul.label ?? null,
-        location: location ?? null,
         lines: (lines as any[]).map((l: any) => ({
           material: l.material,
           quantity_scu: l.quantity_scu,

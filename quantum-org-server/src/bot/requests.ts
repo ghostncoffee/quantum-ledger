@@ -1,0 +1,75 @@
+import {
+  ActionRow, ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ComponentType, EmbedBuilder,
+  MessageActionRowComponent, MessageFlags,
+} from 'discord.js';
+import { decideRequest, MemberRequest } from './lib/orgClient';
+import { joinWithLimit, plain, truncate } from './lib/format';
+import { EMBED_COLOR } from './lib/labels';
+import { officerProblem } from './lib/officer';
+
+const MAX_WITH_BUTTONS = 5; // Discord allows five rows of buttons
+
+const describe = (r: MemberRequest) =>
+  r.kind === 'link'
+    ? `**${plain(r.username)}**: <@${r.id}> says this is them`
+    : `**${plain(r.username)}**: new member`;
+
+/** A list of requests, with buttons to decide on the first five. */
+export function buildRequests(requests: MemberRequest[]) {
+  const count = requests.length;
+  const more = count > MAX_WITH_BUTTONS ? `\n\nThe buttons are for the first ${MAX_WITH_BUTTONS}. Use \`/members pending\` for the rest.` : '';
+  const embed = new EmbedBuilder()
+    .setTitle(count === 1 ? '👋 Someone is waiting for approval' : `👋 ${count} people are waiting for approval`)
+    .setColor(EMBED_COLOR)
+    .setDescription(joinWithLimit(requests.map(describe), 3000) + more)
+    .setFooter({ text: 'Quantum Org Server' })
+    .setTimestamp();
+
+  const components = requests.slice(0, MAX_WITH_BUTTONS).map((r) =>
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`request:approve:${r.kind}:${r.id}`)
+        .setLabel(truncate(`Approve ${r.username}`, 80))
+        .setStyle(ButtonStyle.Success),
+      new ButtonBuilder()
+        .setCustomId(`request:reject:${r.kind}:${r.id}`)
+        .setLabel('Reject')
+        .setStyle(ButtonStyle.Danger),
+    ),
+  );
+  return { embeds: [embed], components };
+}
+
+export async function handleRequestButton(interaction: ButtonInteraction): Promise<void> {
+  // The message can be in a channel everyone reads, so check who clicked.
+  const problem = officerProblem(interaction);
+  if (problem) {
+    await interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await interaction.deferUpdate();
+
+  const [, action, kind, id] = interaction.customId.split(':');
+  const approve = action === 'approve';
+  const decided = await decideRequest(kind as MemberRequest['kind'], id, approve);
+
+  const embed = EmbedBuilder.from(interaction.message.embeds[0]);
+  const result = decided
+    ? `${approve ? '✅' : '❌'} **${plain(decided.username)}** ${approve ? 'approved' : 'rejected'} by <@${interaction.user.id}>`
+    : '☑️ One of these was already handled';
+  embed.setDescription(truncate(`${embed.data.description}\n${result}`, 4096));
+
+  const isThisRequest = (component: MessageActionRowComponent) => component.customId?.endsWith(`:${kind}:${id}`) ?? false;
+  const remaining = interaction.message.components.filter(
+    (row): row is ActionRow<MessageActionRowComponent> =>
+      row.type === ComponentType.ActionRow && !row.components.some(isThisRequest),
+  );
+  await interaction.editReply({ embeds: [embed], components: remaining });
+
+  if (decided && approve && kind === 'link') {
+    // They may not accept messages from the bot, and then an officer can still tell them.
+    await interaction.client.users
+      .send(id, `You're now linked to **${plain(decided.username)}**. Use \`/token\` in the org's Discord server to get your own token for Quantum Ledger.`)
+      .catch(() => {});
+  }
+}

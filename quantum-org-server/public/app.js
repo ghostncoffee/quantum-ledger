@@ -10,6 +10,7 @@
   const authStatus = document.getElementById('auth-status');
 
   let token = localStorage.getItem(TOKEN_KEY) || '';
+  let isAdmin = false;
   let fastTimer = null;
   let slowTimer = null;
 
@@ -26,7 +27,8 @@
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...(opts && opts.headers) },
     });
     if (!res.ok) {
-      const err = new Error('HTTP ' + res.status);
+      const answer = await res.json().catch(() => null);
+      const err = new Error((answer && answer.error) || 'HTTP ' + res.status);
       err.status = res.status;
       throw err;
     }
@@ -36,7 +38,7 @@
   function fmtTime(iso) {
     if (!iso) return '—';
     const d = new Date(iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z'));
-    return isNaN(d.getTime()) ? iso : d.toLocaleString();
+    return isNaN(d.getTime()) ? '—' : esc(d.toLocaleString());
   }
 
   function esc(s) {
@@ -78,55 +80,414 @@
     });
   });
 
-  // ── Member approval ────────────────────────────────────────────────────────
+  // ── Member management ──────────────────────────────────────────────────────
 
-  async function setMemberStatus(id, status) {
+  async function change(path, method, body) {
     try {
-      await api('/api/members/' + id + '/status', {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
-      refreshSlow();
-    } catch (e) { handleAuthError(e); }
+      return await api(path, { method, body: JSON.stringify(body || {}) });
+    } catch (e) {
+      handleAuthError(e); // anything else, such as "already handled", shows after the refresh
+      return null;
+    } finally {
+      if (token) {
+        refreshSlow();
+        refreshFast(); // this also changes the member count, stats and activity
+      }
+    }
   }
 
-  function renderPending(pending) {
-    const section = document.getElementById('pending-section');
-    const badge   = document.getElementById('pending-badge');
+  const button = (kind, action, id, text) =>
+    '<button class="btn-' + kind + '" data-action="' + action + '" data-id="' + esc(id) + '">' + text + '</button>';
 
-    if (!pending.length) {
-      section.hidden = true;
-      badge.hidden = true;
+  const ACTIONS = {
+    'approve-member': id => change('/api/requests/member/' + id, 'POST', { approve: true }),
+    'reject-member':  id => change('/api/requests/member/' + id, 'POST', { approve: false }),
+    'approve-link':   id => change('/api/requests/link/' + id, 'POST', { approve: true }),
+    'reject-link':    id => change('/api/requests/link/' + id, 'POST', { approve: false }),
+    'remove':         id => change('/api/members/' + id + '/status', 'PATCH', { status: 'rejected' }),
+    'restore':        id => change('/api/members/' + id + '/status', 'PATCH', { status: 'approved' }),
+    'token': async id => {
+      const created = await change('/api/members/' + id + '/token', 'POST');
+      if (!created) return;
+      document.getElementById('new-token-label').textContent =
+        'Token for ' + created.username + '. Copy it now, it is only shown once. They paste it into Settings in the app, as the org\'s Auth token.' +
+        (created.replaced ? ' Their earlier token has stopped working.' : '');
+      const value = document.getElementById('new-token-value');
+      value.value = created.token;
+      document.getElementById('new-token').hidden = false;
+      value.select();
+    },
+  };
+
+  // Deleting can't be undone, so it asks in a dialog that says what will be lost.
+  const deleteDialog = document.getElementById('delete-dialog');
+  const deleteConfirm = document.getElementById('delete-confirm');
+  function askToDelete(id, username) {
+    document.getElementById('delete-title').textContent = 'Delete all data of ' + username + '?';
+    document.getElementById('delete-error').textContent = '';
+    deleteConfirm.dataset.id = id;
+    deleteDialog.showModal();
+  }
+  document.getElementById('delete-cancel').addEventListener('click', () => deleteDialog.close());
+  deleteConfirm.addEventListener('click', async () => {
+    deleteConfirm.disabled = true;
+    try {
+      await api('/api/members/' + deleteConfirm.dataset.id, { method: 'DELETE' });
+      deleteDialog.close();
+      hideNewToken();
+      refreshSlow();
+      refreshFast();
+    } catch (e) {
+      handleAuthError(e);
+      document.getElementById('delete-error').textContent = 'Not deleted: ' + e.message;
+    } finally { deleteConfirm.disabled = false; }
+  });
+
+  document.getElementById('allow-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = document.getElementById('allow-name');
+    const status = document.getElementById('allow-status');
+    try {
+      await api('/api/deleted-members/allow', { method: 'POST', body: JSON.stringify({ username: name.value }) });
+      status.textContent = name.value.trim() + ' can join again. They will wait for approval after their app next uploads something.';
+      name.value = '';
+      refreshSlow();
+    } catch (err) {
+      handleAuthError(err);
+      status.textContent = err.message;
+    }
+  });
+
+  // One listener for all rows: the server's Content-Security-Policy blocks inline onclick handlers
+  document.getElementById('tab-members').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const { action, id } = btn.dataset;
+    if (action === 'delete') {
+      askToDelete(id, btn.closest('tr').cells[0].textContent);
       return;
     }
+    const question = { 'Remove': 'Really remove?', 'Replace token': 'Really replace?' }[btn.textContent];
+    if (question) {
+      btn.textContent = question; // a second click goes ahead
+      return;
+    }
+    btn.disabled = true;
+    ACTIONS[action](id);
+  });
 
-    section.hidden = false;
-    badge.hidden = false;
+  function hideNewToken() {
+    document.getElementById('new-token').hidden = true;
+    document.getElementById('new-token-value').value = '';
+  }
+  document.getElementById('new-token-done').addEventListener('click', hideNewToken);
+
+  function renderPending(pending) {
+    document.getElementById('pending-section').hidden = !pending.length;
+    const badge = document.getElementById('pending-badge');
+    badge.hidden = !pending.length;
     badge.textContent = pending.length;
 
-    renderRows('pending-table', null, pending, m =>
-      '<td>' + esc(m.username) + '</td>' +
-      '<td>' + fmtTime(m.first_seen) + '</td>' +
-      '<td>' + fmtTime(m.last_seen) + '</td>' +
-      '<td>' +
-        '<button class="btn-approve" onclick="window.__approve(\'' + esc(m.id) + '\')">Approve</button>' +
-        '<button class="btn-reject"  onclick="window.__reject(\''  + esc(m.id) + '\')">Reject</button>'  +
-      '</td>'
+    renderRows('pending-table', null, pending, r =>
+      '<td>' + esc(r.username) + '</td>' +
+      '<td>' + (r.kind === 'link' ? 'Discord user <strong>' + esc(r.discordName) + '</strong> says this is them' : 'New member') + '</td>' +
+      '<td>' + fmtTime(r.createdAt) + '</td>' +
+      '<td>' + button('approve', 'approve-' + r.kind, r.id, 'Approve') + button('reject', 'reject-' + r.kind, r.id, 'Reject') + '</td>'
     );
   }
 
-  // Expose approve/reject to onclick handlers inside renderRows HTML
-  window.__approve = id => setMemberStatus(id, 'approved');
-  window.__reject  = id => setMemberStatus(id, 'rejected');
+  function renderMembers(members) {
+    renderRows('members-table', 'members-empty', members.filter(m => m.status === 'approved'), m =>
+      '<td>' + esc(m.username) + '</td>' +
+      '<td>' + esc(m.session_count) + '</td>' +
+      '<td>' + esc(m.ship_count) + '</td>' +
+      '<td>' + fmtTime(m.last_seen) + '</td>' +
+      (isAdmin
+        ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
+          '<td>' + (m.has_token ? 'Yes' : '—') + '</td>' +
+          '<td>' + button('pending', 'token', m.id, m.has_token ? 'Replace token' : 'Create token') +
+            button('reject', 'remove', m.id, 'Remove') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
+        : '')
+    );
+    document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
+
+    const removed = members.filter(m => m.status === 'rejected');
+    document.getElementById('removed-section').hidden = !removed.length;
+    renderRows('removed-table', null, removed, m =>
+      '<td>' + esc(m.username) + '</td>' +
+      '<td>' + fmtTime(m.last_seen) + '</td>' +
+      '<td>' + button('approve', 'restore', m.id, 'Restore') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
+    );
+  }
+
+  function renderDeleted({ count }) {
+    // Stays visible after the last one is let back in, so the confirmation can be read.
+    if (count) document.getElementById('deleted-section').hidden = false;
+    document.getElementById('deleted-hint').textContent = !count ? 'No names are blocked any more.' :
+      (count === 1 ? '1 deleted name is' : count + ' deleted names are') +
+      ' blocked from uploading. The server doesn\'t keep the names, so type one to let that person back in.';
+  }
+
+  // ── Operations ─────────────────────────────────────────────────────────────
+
+  function renderOps(ops) {
+    document.getElementById('ops-empty').hidden = ops.length > 0;
+    document.getElementById('ops-list').innerHTML = ops.map(op =>
+      '<article class="op">' +
+        '<h3>' + esc(op.title) + '</h3>' +
+        '<p class="hint">' + esc(new Date(op.startsAt).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' })) + '</p>' +
+        (op.description ? '<p>' + esc(op.description) + '</p>' : '') +
+        '<table><tbody>' + op.roles.map(role => {
+          const people = op.signups.filter(s => s.role === role.name);
+          return '<tr><th>' + esc(role.name) + '</th>' +
+            '<td>' + people.length + (role.slots ? ' / ' + role.slots : '') + '</td>' +
+            '<td>' + (people.map(s => esc(s.name) + (s.ship ? ' <small>(' + esc(s.ship) + ')</small>' : '')).join(', ') || '—') + '</td></tr>';
+        }).join('') + '</tbody></table>' +
+      '</article>').join('');
+  }
 
   // ── Settings ───────────────────────────────────────────────────────────────
 
   async function loadSettings() {
     try {
       const settings = await api('/api/settings');
-      document.getElementById('setting-clan-name').value = settings.clanName ?? '';
+      document.getElementById('setting-org-name').value = settings.clanName ?? '';
+      document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
+      renderDiscord(await api('/api/discord'));
+      renderLastWipe((await api('/api/wipe')).last);
     } catch (e) { handleAuthError(e); }
   }
+
+  // ── Game wipe ──────────────────────────────────────────────────────────────
+
+  const wipeTime = document.getElementById('wipe-time');
+  let wipeNow = ''; // what the time field starts with. Left alone, it means this very moment
+  let wipeCount = 0;
+
+  const wipedAt = () => (wipeTime.value === wipeNow ? undefined : new Date(wipeTime.value).toISOString());
+
+  async function countWipe() {
+    const request = ++wipeCount;
+    if (!wipeTime.value) return;
+    try {
+      const at = wipedAt();
+      const { counts } = await api('/api/wipe' + (at ? '?wipedAt=' + encodeURIComponent(at) : ''));
+      if (request !== wipeCount) return; // the time was changed again
+      document.getElementById('wipe-blueprints-label').textContent = 'Blueprints: ' + counts.blueprints + ' over all members';
+      document.getElementById('wipe-ships-label').textContent = 'Ships: ' + counts.ships + ' over all members';
+    } catch (e) {
+      if (!handleAuthError(e)) document.getElementById('wipe-error').textContent = e.message;
+    }
+  }
+
+  function renderLastWipe(last) {
+    document.getElementById('wipe-undo').hidden = !last;
+    document.getElementById('wipe-status').textContent = !last ? '' :
+      'Last wiped on ' + fmtTime(last.at) + '. Undo makes members\' apps send their blueprints and ships again.';
+  }
+
+  document.getElementById('wipe-open').addEventListener('click', () => {
+    const now = new Date();
+    wipeNow = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    wipeTime.value = wipeTime.max = wipeNow;
+    document.getElementById('wipe-blueprints').checked = document.getElementById('wipe-ships').checked = true;
+    document.getElementById('wipe-blueprints-label').textContent = 'Blueprints';
+    document.getElementById('wipe-ships-label').textContent = 'Ships';
+    document.getElementById('wipe-error').textContent = '';
+    document.getElementById('wipe-dialog').showModal();
+    countWipe();
+  });
+  wipeTime.addEventListener('change', countWipe);
+  document.getElementById('wipe-cancel').addEventListener('click', () => document.getElementById('wipe-dialog').close());
+
+  document.getElementById('wipe-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const confirm = document.getElementById('wipe-confirm');
+    confirm.disabled = true;
+    try {
+      await api('/api/wipe', {
+        method: 'POST',
+        body: JSON.stringify({
+          wipedAt: wipedAt(),
+          blueprints: document.getElementById('wipe-blueprints').checked,
+          ships: document.getElementById('wipe-ships').checked,
+        }),
+      });
+      document.getElementById('wipe-dialog').close();
+      loadSettings();
+      refreshSlow();
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('wipe-error').textContent = 'Not cleared: ' + err.message;
+    } finally { confirm.disabled = false; }
+  });
+
+  document.getElementById('wipe-undo').addEventListener('click', async () => {
+    try {
+      await api('/api/wipe/undo', { method: 'POST' });
+      renderLastWipe(null);
+      document.getElementById('wipe-status').textContent =
+        'Undone. Blueprints and ships come back as members open their app, which needs version 2.0.';
+      refreshSlow();
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('wipe-status').textContent = err.message;
+    }
+  });
+
+  document.getElementById('personal-only').addEventListener('change', async e => {
+    const status = document.getElementById('personal-only-status');
+    const on = e.target.checked;
+    try {
+      await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ personalTokensOnly: on }) });
+      status.textContent = on ? 'Saved. The shared token no longer works.' : 'Saved. The shared token works again.';
+    } catch (err) {
+      e.target.checked = !on;
+      if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
+    }
+  });
+
+  const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
+    category: el.dataset.category,
+    toggle: el.querySelector('input'),
+    channel: el.querySelector('select'),
+  }));
+
+  const el = id => document.getElementById(id);
+
+  function showResult(id, text, ok) {
+    el(id).textContent = text;
+    el(id).className = ok ? 'ok-text' : 'err-text';
+    if (ok) setTimeout(() => { el(id).textContent = ''; }, 2500);
+  }
+
+  const BOT_STATUS = {
+    online:     'The bot is online.',
+    starting:   'The bot is starting…',
+    restarting: 'The bot stopped and is about to start again. If this keeps happening, see the server\'s log.',
+    bad_token:  'Discord doesn\'t accept this token. Reset it in the developer portal and paste the new one.',
+    separate:   'A bot that runs separately is connected. To let this server run it instead, stop that one first, then paste its token here.',
+    stopped:    'The bot is off.',
+  };
+
+  let shownBot = '';   // what the pickers were last filled from, so refreshing doesn't undo someone's choice
+  let shownPosts = '';
+
+  function fillSelect(select, options, value) {
+    select.replaceChildren(...options.map(([text, v]) => new Option(text, v)));
+    select.value = value ?? '';
+  }
+
+  function fillRoles(guilds, value) {
+    const guild = guilds.find(g => g.id === el('bot-guild').value);
+    fillSelect(el('bot-role'), [['None', ''], ...(guild ? guild.roles : []).map(r => [r.name, r.id])], value);
+    if (el('bot-role').selectedIndex < 0) el('bot-role').value = '';
+  }
+
+  function renderBot(bot) {
+    const chosen = bot.guilds.some(g => g.id === bot.guildId);
+    let status = BOT_STATUS[bot.state];
+    if (bot.state === 'online' && bot.problem) status = bot.problem;
+    else if (bot.state === 'online' && !bot.guilds.length) status = 'The bot is online. Next, add it to your Discord server.';
+    else if (bot.state === 'online' && !chosen) status = 'The bot is online. Next, pick your Discord server below and save.';
+    el('bot-status').textContent = status;
+    el('bot-status').dataset.state = bot.state === 'online' && (bot.problem || !chosen) ? 'starting' : bot.state;
+
+    el('bot-token').placeholder = bot.hasToken ? 'Saved. Paste a new one to replace it' : '';
+    el('bot-token-help').hidden = bot.hasToken && bot.state !== 'bad_token';
+    el('bot-toggle').hidden = !bot.hasToken;
+    el('bot-toggle').textContent = bot.enabled ? 'Turn off' : 'Turn on';
+
+    el('bot-setup').hidden = !(bot.hasToken && bot.enabled && bot.inviteUrl);
+    if (bot.inviteUrl) el('bot-invite').href = bot.inviteUrl;
+    el('bot-invite-hint').textContent = bot.guilds.length ? '' : 'It appears here right after.';
+
+    const key = JSON.stringify([bot.guilds, bot.guildId, bot.officerRoleId, bot.timeZone]);
+    if (key === shownBot) return;
+    shownBot = key;
+    fillSelect(el('bot-guild'), [['Pick a server', ''], ...bot.guilds.map(g => [g.name, g.id])], bot.guildId);
+    if (!chosen) el('bot-guild').value = bot.guilds.length === 1 ? bot.guilds[0].id : '';
+    fillRoles(bot.guilds, bot.officerRoleId);
+    el('bot-guild').onchange = () => fillRoles(bot.guilds, '');
+
+    // Until a server is chosen, suggest the time zone of whoever is setting it up
+    const zone = bot.guildId ? bot.timeZone : Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zones = [...new Set(['UTC', zone, ...Intl.supportedValuesOf('timeZone')])];
+    fillSelect(el('bot-zone'), zones.map(z => [z.replaceAll('_', ' '), z]), zone);
+  }
+
+  function renderDiscord({ posts, channels, bot, nextSummaryAt }) {
+    renderBot(bot);
+    el('discord-posts').hidden = !channels.length;
+
+    const key = JSON.stringify([posts, channels]);
+    if (key === shownPosts) return;
+    shownPosts = key;
+    el('summary-hint').textContent =
+      'Activity and top members of the last 7 days, every ' +
+      new Date(nextSummaryAt).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + ' your time.';
+
+    for (const { category, toggle, channel } of postRows) {
+      const { enabled, channelId } = posts[category];
+      toggle.checked = enabled;
+      const options = [['Pick a channel', ''], ...channels.map(c => ['#' + c.name + (c.canPost ? '' : ' (bot can\'t post here)'), c.id])];
+      if (channelId && !channels.some(c => c.id === channelId)) options.push(['Channel no longer available', channelId]);
+      fillSelect(channel, options, channelId);
+    }
+  }
+
+  // Setting up the bot is a back and forth with Discord, so keep up while Settings is open
+  setInterval(async () => {
+    if (!isAdmin || document.hidden || !el('tab-settings').classList.contains('active')) return;
+    try { renderDiscord(await api('/api/discord')); } catch (e) { handleAuthError(e); }
+  }, 3000);
+
+  async function saveBot(changes, resultId) {
+    try {
+      renderBot(await api('/api/discord/bot', { method: 'PATCH', body: JSON.stringify(changes) }));
+      if (resultId) showResult(resultId, 'Saved!', true);
+      return true;
+    } catch (e) {
+      if (!handleAuthError(e)) showResult(resultId || 'bot-token-saved', e.message, false);
+      return false;
+    }
+  }
+
+  el('bot-token-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const value = el('bot-token').value.trim();
+    if (!value) { showResult('bot-token-saved', 'Paste the bot\'s token first.', false); return; }
+    if (await saveBot({ token: value, enabled: true }, 'bot-token-saved')) el('bot-token').value = '';
+  });
+  el('bot-toggle').addEventListener('click', () => saveBot({ enabled: el('bot-toggle').textContent === 'Turn on' }));
+  el('bot-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!el('bot-guild').value) { showResult('bot-saved', 'Pick your Discord server first.', false); return; }
+    saveBot({
+      guildId: el('bot-guild').value,
+      officerRoleId: el('bot-role').value || null,
+      timeZone: el('bot-zone').value,
+    }, 'bot-saved');
+  });
+
+  document.getElementById('discord-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const show = (text, ok) => showResult('discord-saved', text, ok);
+    const unset = postRows.find(r => r.toggle.checked && !r.channel.value);
+    if (unset) {
+      show('Pick a channel for each post you switch on.', false);
+      unset.channel.focus();
+      return;
+    }
+    try {
+      await api('/api/discord', {
+        method: 'PATCH',
+        body: JSON.stringify(Object.fromEntries(postRows.map(r =>
+          [r.category, { enabled: r.toggle.checked, channelId: r.channel.value || null }]))),
+      });
+      show('Saved!', true);
+    } catch (e) {
+      if (!handleAuthError(e)) show('Could not save. Try again in a moment.', false);
+    }
+  });
 
   document.getElementById('settings-form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -134,15 +495,15 @@
       await api('/api/settings', {
         method: 'PATCH',
         body: JSON.stringify({
-          clanName: document.getElementById('setting-clan-name').value.trim(),
+          clanName: document.getElementById('setting-org-name').value.trim(),
         }),
       });
       const saved = document.getElementById('settings-saved');
       saved.hidden = false;
       setTimeout(() => { saved.hidden = true; }, 2500);
-      // Reflect clan name change immediately in the header
-      const name = document.getElementById('setting-clan-name').value.trim();
-      if (name) document.getElementById('clan-title').textContent = name;
+      // Reflect org name change immediately in the header
+      const name = document.getElementById('setting-org-name').value.trim();
+      if (name) document.getElementById('org-title').textContent = name;
     } catch (e) { handleAuthError(e); }
   });
 
@@ -150,12 +511,7 @@
 
   function handleAuthError(e) {
     if (e.status === 401) {
-      stopPolling();
-      localStorage.removeItem(TOKEN_KEY);
-      token = '';
-      dashboard.hidden = true;
-      authGate.hidden = false;
-      setStatus('Invalid auth token.', 'error');
+      signOut('That token isn\'t valid.', 'error');
       return true;
     }
     return false;
@@ -170,9 +526,9 @@
         api('/api/stats/activity/recent?limit=50'),
       ]);
 
-      const clanName = health.clanName || 'Clan Server';
-      document.getElementById('clan-title').textContent = clanName;
-      document.title = clanName + ' — Dashboard';
+      const orgName = health.clanName || 'Quantum Org Server';
+      document.getElementById('org-title').textContent = orgName;
+      document.title = orgName + ' — Dashboard';
 
       document.getElementById('server-info').innerHTML =
         '<span>' + esc(health.serverId) + '</span> · uptime ' +
@@ -202,40 +558,51 @@
     } catch (e) { handleAuthError(e); }
   }
 
+  const boardMetric = document.getElementById('board-metric');
+  const boardPeriod = document.getElementById('board-period');
+
+  async function refreshLeaderboard() {
+    const metric = boardMetric.value;
+    const period = boardPeriod.value;
+    try {
+      const board = await api('/api/leaderboard/' + metric + '?limit=10&period=' + period);
+      if (metric !== boardMetric.value || period !== boardPeriod.value) return; // a newer pick is loading
+      document.getElementById('board-unit').textContent = board.unit === 'count' ? 'Sessions' : board.unit;
+      renderRows('leaderboard-table', 'leaderboard-empty', board.entries.filter(e => e.value > 0), e =>
+        '<td class="rank">' + esc(e.rank) + '</td>' +
+        '<td>' + esc(e.username) + '</td>' +
+        '<td>' + esc(Number(e.value).toLocaleString()) + '</td>'
+      );
+    } catch (e) { handleAuthError(e); }
+  }
+
+  boardMetric.addEventListener('change', refreshLeaderboard);
+  boardPeriod.addEventListener('change', refreshLeaderboard);
+
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [allMembers, ships, blueprints, leaderboard] = await Promise.all([
-        api('/api/members?status=all&limit=500'),
+      const [members, requests, deleted, ships, blueprints, ops] = await Promise.all([
+        api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
+        isAdmin ? api('/api/requests') : [],
+        isAdmin ? api('/api/deleted-members') : { count: 0 },
         api('/api/members/ships'),
         api('/api/blueprints'),
-        api('/api/leaderboard/sessions?period=week&limit=10'),
+        api('/api/ops'),
+        refreshLeaderboard(),
       ]);
 
-      const pending  = (allMembers || []).filter(m => m.status === 'pending');
-      const approved = (allMembers || []).filter(m => m.status === 'approved');
-
-      renderPending(pending);
-
-      renderRows('leaderboard-table', 'leaderboard-empty', leaderboard.entries, e =>
-        '<td class="rank">' + esc(e.rank) + '</td>' +
-        '<td>' + esc(e.username) + '</td>' +
-        '<td>' + esc(e.value) + '</td>'
-      );
-
-      renderRows('members-table', 'members-empty', approved, m =>
-        '<td>' + esc(m.username) + '</td>' +
-        '<td>' + esc(m.session_count) + '</td>' +
-        '<td>' + esc(m.ship_count) + '</td>' +
-        '<td>' + fmtTime(m.first_seen) + '</td>' +
-        '<td>' + fmtTime(m.last_seen) + '</td>'
-      );
+      renderPending(requests);
+      renderMembers(members);
+      renderDeleted(deleted);
+      renderOps(ops);
 
       renderRows('ships-table', 'ships-empty', ships, s =>
         '<td>' + esc(s.name) + '</td>' +
         '<td>' + esc(s.type) + '</td>' +
         '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
-        '<td>' + esc(s.count) + '</td>'
+        '<td>' + esc(s.count) + '</td>' +
+        '<td>' + esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) + '</td>'
       );
 
       renderRows('blueprints-table', 'blueprints-empty', blueprints, b =>
@@ -250,9 +617,21 @@
     stopPolling();
     refreshSlow();
     refreshFast();
-    slowTimer = setInterval(refreshSlow, SLOW_REFRESH_MS);
-    fastTimer = setInterval(refreshFast, FAST_REFRESH_MS);
+    slowTimer = setInterval(() => refreshIfVisible(refreshSlow), SLOW_REFRESH_MS);
+    fastTimer = setInterval(() => refreshIfVisible(refreshFast), FAST_REFRESH_MS);
   }
+
+  // A dashboard left open in a background tab catches up once someone looks at it again
+  let missed = new Set();
+  function refreshIfVisible(refresh) {
+    if (document.hidden) missed.add(refresh); else refresh();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !fastTimer) return;
+    const due = missed;
+    missed = new Set();
+    due.forEach(refresh => refresh());
+  });
 
   function stopPolling() {
     if (fastTimer) { clearInterval(fastTimer); fastTimer = null; }
@@ -261,13 +640,47 @@
 
   // ── Auth ───────────────────────────────────────────────────────────────────
 
+  function signOut(message, kind) {
+    stopPolling();
+    localStorage.removeItem(TOKEN_KEY);
+    token = '';
+    isAdmin = false;
+    hideNewToken();
+    tokenInput.value = '';
+    dashboard.hidden = true;
+    authGate.hidden = false;
+    setStatus(message || '', kind);
+  }
+
+  // Finds out what the token may do before loading anything that depends on it
+  async function connect() {
+    try {
+      isAdmin = (await api('/api/session')).isAdmin;
+    } catch (e) {
+      if (!handleAuthError(e)) setStatus('Could not reach the server. Try again in a moment.', 'error');
+      return;
+    }
+    localStorage.setItem(TOKEN_KEY, token);
+    document.getElementById('view-only').hidden = isAdmin;
+    document.getElementById('settings-tab').hidden = !isAdmin;
+    if (!isAdmin && document.getElementById('settings-tab').classList.contains('active')) {
+      document.querySelector('.tab[data-tab="overview"]').click();
+    }
+    startPolling();
+  }
+
   tokenSave.addEventListener('click', () => {
     const value = tokenInput.value.trim();
     if (!value) { setStatus('Enter a token.', 'error'); return; }
     token = value;
-    localStorage.setItem(TOKEN_KEY, token);
     setStatus('Connecting…', '');
-    startPolling();
+    connect();
+  });
+
+  document.getElementById('sign-out').addEventListener('click', () => signOut());
+  document.getElementById('admin-sign-in').addEventListener('click', () => {
+    signOut();
+    tokenInput.focus();
   });
 
   tokenInput.addEventListener('keydown', e => {
@@ -276,6 +689,6 @@
 
   if (token) {
     tokenInput.value = token;
-    startPolling();
+    connect();
   }
 })();

@@ -66,7 +66,7 @@ main { padding: 24px; max-width: 1100px; margin: 0 auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 th { color: var(--muted); font-weight: 500; }
-tr:last-child td { border-bottom: none; }
+tr:last-child td, tbody tr:last-child th { border-bottom: none; }
 .empty { color: var(--muted); padding: 12px 0; font-size: 13px; }
 .stats-row { display: flex; gap: 16px; flex-wrap: wrap; }
 .stat { flex: 1; min-width: 120px; }
@@ -140,7 +140,7 @@ tr:last-child td { border-bottom: none; }
 }
 .btn-approve  { background: var(--ok);     color: #fff; }
 .btn-reject   { background: var(--err);    color: #fff; }
-.btn-pending  { background: var(--border); color: var(--muted); }
+.btn-pending  { background: var(--border); color: var(--text); }
 .btn-approve:hover, .btn-reject:hover, .btn-pending:hover { opacity: 0.75; }
 
 /* ── Settings form ───────────────────────────────────────────────────────── */
@@ -177,3 +177,110 @@ tr:last-child td { border-bottom: none; }
 }
 .form-actions button:hover { opacity: 0.85; }
 .ok-text { color: var(--ok); font-size: 13px; }
+
+/* ── Sign-in state ───────────────────────────────────────────────────────── */
+.header-side { display: flex; align-items: center; gap: 16px; }
+.btn-plain {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-plain:hover { border-color: var(--accent); }
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+.notice strong { color: var(--text); }
+
+/* ── Leaderboard pickers ─────────────────────────────────────────────────── */
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
+.panel-heading h2 { margin: 0; }
+.pickers { display: flex; gap: 8px; }
+select {
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+select:focus { outline: none; border-color: var(--accent); }
+
+/* ── Discord posts ───────────────────────────────────────────────────────── */
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.err-text { color: var(--err); font-size: 13px; }
+.post-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.post-row select { width: 260px; max-width: 45%; }
+.post-toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+.post-toggle input { margin: 3px 0 0; accent-color: var(--accent); }
+.post-toggle strong { display: block; font-weight: 500; }
+.post-toggle small { color: var(--muted); font-size: 12px; }
+#discord-form .form-actions { margin-top: 16px; }
+
+/* ── Member tokens and operations ────────────────────────────────────────── */
+.token-box { margin-bottom: 16px; padding: 12px; border: 1px solid var(--accent); border-radius: 6px; font-size: 13px; }
+.token-box > div { display: flex; gap: 8px; margin-top: 8px; }
+.token-box input { flex: 1; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: monospace; }
+.op { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.op:last-child { border-bottom: none; }
+.op h3 { margin: 0 0 4px; font-size: 15px; }
+.op th { width: 160px; }
+.op td:nth-child(2) { width: 70px; color: var(--muted); }
+.op small { color: var(--muted); }
+#personal-only-status:not(:empty) { margin-top: 8px; }
+
+/* ── Deleting a member's data ────────────────────────────────────────────── */
+dialog {
+  max-width: 480px;
+  margin: auto;
+  padding: 20px 24px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+dialog h2 { overflow-wrap: anywhere; }
+dialog p { margin: 0 0 12px; }
+dialog .form-actions .btn-reject { background: var(--err); }
+.inline-form { display: flex; gap: 8px; margin-bottom: 8px; }
+.inline-form input { width: 260px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; }
+
+/* ── Game wipe ───────────────────────────────────────────────────────────── */
+#wipe-time { color-scheme: dark; }
+#wipe-form .post-toggle { margin-bottom: 12px; }
+#wipe-status:not(:empty) { margin-top: 8px; }
+.form-actions #wipe-open { background: var(--err); }
+
+/* ── Discord bot setup ───────────────────────────────────────────────────── */
+a { color: var(--accent); }
+.bot-status { display: flex; align-items: center; gap: 8px; margin: 12px 0 16px; font-size: 14px; }
+.bot-status::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.bot-status[data-state="online"]::before, .bot-status[data-state="separate"]::before { background: var(--ok); }
+.bot-status[data-state="starting"]::before { background: var(--accent); }
+.bot-status[data-state="restarting"]::before, .bot-status[data-state="bad_token"]::before { background: var(--err); }
+.form-group select { width: 100%; padding: 8px 10px; font-size: 14px; }
+.form-group .hint { margin: 6px 0 0; }
+#bot-setup { margin-top: 20px; font-size: 14px; }
+.form-actions .btn-plain { padding: 8px 18px; background: none; color: var(--text); border: 1px solid var(--border); }
