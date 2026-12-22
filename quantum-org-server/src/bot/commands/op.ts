@@ -6,7 +6,7 @@ import { config } from '../config';
 import { cancelOp, createOp, fetchOps, OpRole, saveOpPost } from '../lib/orgClient';
 import { joinWithLimit, truncate } from '../lib/format';
 import { EMBED_COLOR } from '../lib/labels';
-import { logger } from '../lib/logger';
+import { logger } from '../../lib/logger';
 import { officerProblem } from '../lib/officer';
 import { parseLocalTime } from '../lib/time';
 import { buildOp, discordTime } from '../ops';

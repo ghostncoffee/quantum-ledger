@@ -1,9 +1,10 @@
-import { ChannelType, Client, EmbedBuilder, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { ChannelType, Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { config } from './config';
-import { AutomaticPost, BotChannel, confirmPosted, pollPosts } from './lib/orgClient';
+import { AutomaticPost, BotChannel, BotReport, confirmPosted, pollPosts } from './lib/orgClient';
 import { capitalize, formatAmount, joinWithLimit, truncate } from './lib/format';
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
-import { logger } from './lib/logger';
+import { logger } from '../lib/logger';
+import { registerCommands } from './register';
 import { buildRequests } from './requests';
 
 const POLL_MS = 60_000;
@@ -18,21 +19,27 @@ const LEADER_LABELS: Record<string, string> = {
   refining: 'Top refiner',
 };
 
-/** Checks the org server every minute for automatic posts, which officers set up in its dashboard. */
-export function startAutomaticPosts(client: Client<true>): void {
-  if (!config.orgServerAdminToken) {
-    logger.info('Automatic posts are off. Set ORG_SERVER_ADMIN_TOKEN to use them.');
-    return;
-  }
-
+/** Tells the org server every minute where the bot is, and collects the automatic posts set up in its dashboard. */
+export function startReporting(client: Client<true>): void {
   const unconfirmed = new Set<number>(); // sent to Discord, but the org server doesn't know yet
   let lastProblem = '';
+  let timer: NodeJS.Timeout | undefined;
+  let checking = false;
+  let registered = false;
+  let problem: string | null = null;
 
   const check = async () => {
+    if (checking) return;
+    checking = true;
+    clearTimeout(timer);
     try {
+      if (!registered && config.guildId && client.guilds.cache.has(config.guildId)) {
+        problem = await registerCommands(client, config.guildId);
+        registered = problem === null;
+      }
       if (unconfirmed.size) await confirm([...unconfirmed].slice(0, 100));
       const problems: string[] = [];
-      for (const post of await pollPosts(listChannels(client))) {
+      for (const post of await pollPosts(describeBot(client, problem))) {
         if (post.ids.some((id) => unconfirmed.has(id))) continue;
         try {
           await send(client, post);
@@ -47,7 +54,8 @@ export function startAutomaticPosts(client: Client<true>): void {
     } catch (err) {
       report(`Could not check for automatic posts: ${err}`);
     } finally {
-      setTimeout(check, POLL_MS);
+      checking = false;
+      timer = setTimeout(check, POLL_MS);
     }
   };
 
@@ -63,20 +71,42 @@ export function startAutomaticPosts(client: Client<true>): void {
   };
 
   void check();
+  // So the dashboard shows a new server right after someone opens the invite link
+  client.on(Events.GuildCreate, check);
+  client.on(Events.GuildDelete, (guild) => {
+    if (guild.id === config.guildId) registered = false; // Discord forgets the commands
+    void check();
+  });
 }
 
+const describeBot = (client: Client<true>, problem: string | null): BotReport => ({
+  problem,
+  inviteUrl: client.generateInvite({
+    scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
+    permissions: [...NEEDED, PermissionFlagsBits.CreateEvents],
+  }),
+  guilds: client.guilds.cache.map((guild) => ({
+    id: guild.id,
+    name: guild.name,
+    roles: guild.roles.cache
+      .filter((role) => role.id !== guild.id && !role.managed) // not @everyone or other bots
+      .sort((a, b) => b.position - a.position)
+      .map(({ id, name }) => ({ id, name })),
+  })),
+  channels: listChannels(client),
+});
+
 function listChannels(client: Client<true>): BotChannel[] {
-  const guilds = [...client.guilds.cache.values()].filter((guild) => !config.guildId || guild.id === config.guildId);
-  return guilds.flatMap((guild) =>
-    [...guild.channels.cache.values()]
-      .filter((channel) => channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((channel) => ({
-        id: channel.id,
-        name: guilds.length > 1 ? `${channel.name} (${guild.name})` : channel.name,
-        canPost: channel.permissionsFor(client.user)?.has(NEEDED) ?? false,
-      })),
-  );
+  const guild = config.guildId ? client.guilds.cache.get(config.guildId) : undefined;
+  if (!guild) return [];
+  return [...guild.channels.cache.values()]
+    .filter((channel) => channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      canPost: channel.permissionsFor(client.user)?.has(NEEDED) ?? false,
+    }));
 }
 
 async function send(client: Client<true>, post: AutomaticPost): Promise<void> {

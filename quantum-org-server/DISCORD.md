@@ -1,0 +1,65 @@
+# Discord bot
+
+Quantum Org Server has an optional Discord bot. It shows org stats, leaderboards, ships and blueprints in your Discord server, plans operations, lets officers manage members, and can post news by itself. The server runs it for you, so there is nothing else to install. Without a bot token it stays off.
+
+---
+
+## Setup
+
+1. Go to the [Discord developer portal](https://discord.com/developers/applications) and choose **New Application**.
+2. Open its **Bot** page, choose **Reset Token** and copy the token.
+3. Sign in to the org server's dashboard with the Admin Token, open **Settings**, paste the token under **Discord bot** and choose **Connect**.
+4. Open the **Add the bot to your Discord server** link that appears, and add it.
+5. Back in **Settings**, pick your Discord server, an officer role if you want one, and your time zone. Save.
+
+The bot registers its commands itself. **Turn off** stops it and keeps the settings.
+
+### Staying online
+
+The server starts the bot along with itself, and starts it again if it stops. The bot is a separate process, so a problem in it doesn't affect the server.
+
+- **Docker:** the bot also comes back after a reboot, like the server.
+- **Windows .exe:** the bot is online while the program is running.
+
+### If you already run the bot separately
+
+Earlier versions had the bot as its own project and Docker image, `quantum-discord-bot`. That image no longer gets updates. To switch, stop it first, then follow the setup from step 3 with the same token. Don't run both, because both would answer every command.
+
+To run the bot on another machine than the server, start the server's program there with `--bot` (`node dist/index.js --bot`) and set `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `ORG_SERVER_URL` and `ORG_SERVER_ADMIN_TOKEN`, and optionally `DISCORD_OFFICER_ROLE_ID` and `ORG_TIMEZONE`. Leave the bot off in the dashboard then.
+
+---
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `/stats [period]` | Org-wide activity summary (sessions logged, active members, activity breakdown). `period` is `today`, `week` (default), `month`, or `all_time`. |
+| `/leaderboard [board] [period]` | Top 10 members by `sessions` (default), `payout`, `hauling`, `contract`, `mining`, `salvage` or `refining`, over the same periods as `/stats`. |
+| `/fleet` | List every ship type available across the org's hangars, with counts and SCU capacity. |
+| `/ship <name>` | Who in the org owns the closest-matching ship. |
+| `/blueprint [name]` | Without `name`, list every unlocked blueprint and who has it. With `name`, show who has unlocked the closest-matching blueprint. |
+| `/op list` | Upcoming operations. |
+| `/op create <title> <start> [roles] [description] [hours]` | Officers: post an operation with sign-up buttons in this channel. `start` is like `2026-12-27 20:00`, and `roles` like `Pilot:2, Gunner:4, Medic`. |
+| `/op cancel <operation>` | Officers: cancel an operation. |
+| `/link <name>` | Say which Quantum Ledger member you are. An officer confirms it. |
+| `/me` | Your own week, ranks and ships. Only you see it. |
+| `/token` | Get your own token for the app, replacing the one you had. Only you see it. |
+| `/members pending` | Officers: approve or reject who is waiting. |
+| `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. |
+| `/help` | List all available commands and what they do. |
+
+## Officers
+
+`/members`, `/op create`, `/op cancel` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
+
+Before approving a `/link` request, check that the person really is that member. It lets them upload under that name.
+
+## Operations
+
+`/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar. Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
+
+## Automatic posts
+
+The bot can post a weekly summary, new blueprint unlocks, and requests from people waiting for approval. Each has its own on/off switch and channel under **Settings**, and all are off to begin with. See [Discord posts](README.md#discord-posts) for when each one is sent.
+
+The bot needs **View Channel**, **Send Messages** and **Embed Links** in those channels. The dashboard marks channels where it can't post.

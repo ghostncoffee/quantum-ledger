@@ -173,6 +173,10 @@ jobs:
       - name: Build exe
         run: npm run package:exe
 
+      - name: Check that it starts and can run the Discord bot
+        shell: bash
+        run: bash smoke-test.sh pkg-dist/quantum-org-server.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: release-org-server

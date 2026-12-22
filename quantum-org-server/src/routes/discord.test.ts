@@ -32,7 +32,8 @@ async function main(): Promise<void> {
     return { status: res.status, body: await res.json() as any };
   };
   const channels = [{ id: '11', name: 'news', canPost: true }, { id: '22', name: 'officers', canPost: true }];
-  const poll = async () => (await call('POST', '/discord/poll', { channels })).body.posts;
+  const report = { channels, guilds: [{ id: '1', name: 'Org', roles: [] }], inviteUrl: 'https://discord.com/x', problem: null };
+  const poll = async () => (await call('POST', '/discord/poll', report)).body.posts;
   const now = () => new Date().toISOString();
   const blueprints = (username: string, ...names: [string, string | null][]) =>
     call('POST', '/upload/blueprints', { username, blueprints: names.map(([product_name, discovered_at]) => ({ product_name, discovered_at })) });
@@ -47,7 +48,7 @@ async function main(): Promise<void> {
 
   // Only an admin can see or change any of this.
   assert.equal((await call('GET', '/discord', undefined, 'member-token')).status, 403);
-  assert.equal((await call('POST', '/discord/poll', { channels }, 'member-token')).status, 403);
+  assert.equal((await call('POST', '/discord/poll', report, 'member-token')).status, 403);
 
   // Everything is off to begin with, and nothing from before is posted once it's switched on.
   await call('POST', '/upload/hangar', { username: 'ana', ships: [] });
@@ -108,7 +109,16 @@ async function main(): Promise<void> {
   // The dashboard gets the bot's channels. Members don't see any of it in the org settings.
   const state = (await call('GET', '/discord')).body;
   assert.deepEqual(state.channels, channels);
-  assert.ok(Date.now() - Date.parse(state.botSeenAt) < 10_000);
+  assert.equal(state.bot.state, 'separate'); // it reports in, but this server didn't start it
+  assert.equal(state.bot.guilds[0].name, 'Org');
+
+  // The bot's own settings are checked, and its token is never sent back.
+  assert.equal((await call('PATCH', '/discord/bot', { token: 'nonsense' })).status, 400);
+  assert.equal((await call('PATCH', '/discord/bot', { timeZone: 'Mars/Olympus' })).status, 400);
+  const saved = await call('PATCH', '/discord/bot', { token: 'aa.bb.cc', enabled: false, timeZone: 'Europe/Amsterdam' });
+  assert.equal(saved.body.hasToken, true);
+  assert.ok(!JSON.stringify([saved.body, (await call('GET', '/discord')).body]).includes('aa.bb.cc'));
+  assert.equal((await call('PATCH', '/discord/bot', { enabled: false }, 'member-token')).status, 403);
   assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server', personalTokensOnly: 'false' });
 
   console.log('discord posts: ok');

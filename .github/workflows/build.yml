@@ -134,6 +134,10 @@ jobs:
       - name: Build exe
         run: npm run package:exe
 
+      - name: Check that it starts and can run the Discord bot
+        shell: bash
+        run: bash smoke-test.sh pkg-dist/quantum-org-server.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: quantum-org-server-exe
@@ -164,31 +168,6 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/quantum-org-server:latest
             ghcr.io/${{ github.repository_owner }}/quantum-org-server:${{ steps.pkg.outputs.version }}
-
-  # ── Discord bot — Docker image (ghcr.io) ───────────────────────────────────
-  build-discord-bot-docker:
-    name: Discord bot (Docker)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Read version
-        id: pkg
-        run: echo "version=$(node -p "require('./quantum-discord-bot/package.json').version")" >> $GITHUB_OUTPUT
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/build-push-action@v5
-        with:
-          context: quantum-discord-bot
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/quantum-discord-bot:latest
-            ghcr.io/${{ github.repository_owner }}/quantum-discord-bot:${{ steps.pkg.outputs.version }}
 
   # ── Publish .exe files to a rolling "latest" pre-release ───────────────────
   publish:

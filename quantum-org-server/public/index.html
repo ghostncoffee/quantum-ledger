@@ -164,13 +164,55 @@
         <h2>Member tokens</h2>
         <label class="post-toggle">
           <input type="checkbox" id="personal-only" />
-          <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first. The Discord bot needs ORG_SERVER_ADMIN_TOKEN.</small></span>
+          <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first.</small></span>
         </label>
         <p class="hint" id="personal-only-status"></p>
 
         <div class="section-divider"></div>
+        <h2>Discord bot</h2>
+        <p class="hint">Optional. Adds commands for stats, ships, members and operations to your Discord server. This server runs it for you.</p>
+        <p id="bot-status" class="bot-status"></p>
+
+        <form id="bot-token-form" class="settings-form">
+          <div class="form-group">
+            <label for="bot-token">Bot token</label>
+            <input type="password" id="bot-token" autocomplete="off" />
+            <p class="hint" id="bot-token-help">Create an application in the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord developer portal</a>, open its <strong>Bot</strong> page, choose <strong>Reset Token</strong> and paste the token here.</p>
+          </div>
+          <div class="form-actions">
+            <button type="submit">Connect</button>
+            <button type="button" id="bot-toggle" class="btn-plain"></button>
+            <span id="bot-token-saved"></span>
+          </div>
+        </form>
+
+        <div id="bot-setup" hidden>
+          <p><a id="bot-invite" target="_blank" rel="noopener">Add the bot to your Discord server</a> <span class="hint" id="bot-invite-hint"></span></p>
+          <form id="bot-form" class="settings-form">
+            <div class="form-group">
+              <label for="bot-guild">Discord server</label>
+              <select id="bot-guild"></select>
+            </div>
+            <div class="form-group">
+              <label for="bot-role">Officer role</label>
+              <select id="bot-role"></select>
+              <p class="hint">Can approve members and plan operations. People with the Manage Server permission always can.</p>
+            </div>
+            <div class="form-group">
+              <label for="bot-zone">Time zone for planning operations</label>
+              <select id="bot-zone"></select>
+            </div>
+            <div class="form-actions">
+              <button type="submit">Save</button>
+              <span id="bot-saved"></span>
+            </div>
+          </form>
+        </div>
+
+        <div id="discord-posts" hidden>
+        <div class="section-divider"></div>
         <h2>Discord posts</h2>
-        <p class="hint" id="bot-status"></p>
+        <p class="hint">Each kind of post can go to its own channel. While the bot is offline, posts wait up to 7 days.</p>
         <form id="discord-form">
             <div class="post-row" data-category="summary">
               <label class="post-toggle">
@@ -198,6 +240,7 @@
             <span id="discord-saved"></span>
           </div>
         </form>
+        </div>
       </section>
     </main>
   </div>
