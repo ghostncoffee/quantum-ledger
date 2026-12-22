@@ -2,6 +2,8 @@
 
 A small Discord bot that shows org stats, leaderboards, ships and blueprints from a self-hosted [Quantum Org Server](../quantum-org-server/), and can post news by itself. Each org runs its own copy of this bot alongside their org server — there's no shared/central bot.
 
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
 ---
 
 ## Commands

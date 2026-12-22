@@ -6,11 +6,11 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 
 ## Features
 
-- **Activity feed** — real-time log of every uploaded session (mining, hauling, salvage, contract, refining)
+- **Activity feed** — log of the sessions (mining, hauling, salvage, contract, refining) and blueprint discoveries members upload
 - **Blueprint index** — org-wide catalogue of who has discovered which blueprints
 - **Hangar overview** — aggregated fleet view showing every ship type across all approved members, and who owns it
 - **Leaderboards** — ranked by sessions, activity, payout, or SCU mined, salvaged and refined within a configurable time window
-- **Org statistics** — active members, session counts, and earnings summaries by week/month/all-time
+- **Org statistics** — active members and session counts by type, for today, the last 7 or 30 days, or all time
 - **Member approval system** — new members start as `pending`; an admin must approve them before their data appears in stats
 - **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings. Managing needs a separate admin token
 - **Discord posts** — weekly summaries, blueprint unlocks and approval requests through the [Quantum Discord Bot](../quantum-discord-bot/), each with its own on/off switch and channel
@@ -50,7 +50,7 @@ The Server ID, Auth Token and Admin Token are generated on first start and saved
 docker compose pull && docker compose up -d
 ```
 
-> **Updating from 1.2.0 or earlier:** those versions kept the generated Auth Token inside the container, so replacing it loses the token. Before you update, run `docker compose exec quantum-org-server cat .env` and copy the last `SERVER_ID` and `AUTH_TOKEN` lines into your own `.env`. Skip this if you already set both there.
+> **Updating to 2.0 from an earlier version:** earlier versions kept the generated Auth Token inside the container, so replacing it loses the token. Before you update, run `docker compose exec quantum-org-server cat .env` and copy the last `SERVER_ID` and `AUTH_TOKEN` lines into your own `.env`. Skip this if you already set both there.
 >
 > The update also adds a separate Admin Token, which approving members and changing settings now needs. Find `ADMIN_TOKEN` in `./data/.env` after the first start. Members don't need to change anything.
 
@@ -60,14 +60,14 @@ docker compose pull && docker compose up -d
 
 ### Option B — Windows .exe (no Docker / no Node.js required)
 
-Download `quantum-org-server.exe` from the [latest release](https://github.com/ghostncoffee/quantum-ledger/releases/tag/latest) and run it. On first launch it creates `data/` beside the executable — no runtime install needed.
+Download `quantum-org-server.exe` from the [latest release](https://github.com/ghostncoffee/quantum-ledger/releases/latest) and run it. On first launch it creates `data/` beside the executable — no runtime install needed.
 
 ```
 quantum-org-server.exe
 .env            ← optional, for your own settings
 data/
   .env          ← auto-generated on first run (SERVER_ID / AUTH_TOKEN / ADMIN_TOKEN)
-  quantum-org-server.db
+  clan-data-server.db   ← the database (it keeps the project's old name)
 ```
 
 ---
@@ -142,7 +142,7 @@ DATA_DIR=./data           # Directory for the SQLite database
 SERVER_ID=                # Auto-generated UUID — identifies this server instance
 AUTH_TOKEN=               # Auto-generated hex token — shared with members, syncs apps and reads org data
 ADMIN_TOKEN=              # Auto-generated hex token — for officers, approves members and changes settings
-DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days)
+DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days); the activity feed always keeps 30
 ```
 
 ---
@@ -169,6 +169,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`
 | `/api/members/ships` | — | Aggregated fleet — one row per ship model with its count and owners |
 | `/api/members/:username` | — | Individual member detail |
 | `/api/stats/clan` | `period=today\|week\|month\|all_time` | Org-wide activity summary |
+| `/api/stats/member/:username` | — | Session and activity counts for one approved member |
 | `/api/stats/activity/recent` | `limit` | Recent activity log entries |
 | `/api/blueprints` | — | Blueprint catalogue with per-blueprint member list |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
@@ -210,7 +211,7 @@ Valid values: `approved`, `rejected`, `pending`.
 - `AUTH_TOKEN` and `ADMIN_TOKEN` are generated using `crypto.randomBytes(32)` — 256 bits of entropy each.
 - All API routes except `GET /api/health` require one of them as a Bearer header.
 - Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name. Approving members and changing settings needs `ADMIN_TOKEN`.
-- In the desktop app the token never reaches the browser — the app proxies org API calls through its local Express backend, injecting the token server-side.
+- The desktop app sends org API calls through its local backend, so the token never reaches the app's own window. The admin dashboard does store it, in the `localStorage` of the browser you sign in with.
 - For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
 - Never commit `.env` or the `data/` directory — both are in `.gitignore`.
 
@@ -222,7 +223,7 @@ Two `node-cron` jobs run automatically in the background:
 
 | Job | Schedule | What it does |
 |---|---|---|
-| `aggregateStats` | Every 15 min | Processes unprocessed sessions and updates org stats |
+| `aggregateStats` | Every 15 min | Precalculates the org stats for each period |
 | `cleanupOldData` | Daily at 02:00 | Deletes sessions older than `DATA_RETENTION_DAYS`, after adding them to the all-time totals, and activity log entries older than 30 days |
 
 ---

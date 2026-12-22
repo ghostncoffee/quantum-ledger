@@ -2,14 +2,24 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
-## [Unreleased]
+## [2.0.0] — Unreleased
+
+Includes everything planned for 1.2.0, which was only available as a pre-release download.
+
+### Before you update
+- **Check amounts you entered as sums or with commas.** `6*57000` was saved as 6, and `1,000` was dropped. The app can't correct these for you
+- **Check entries you added in Accounting.** They now count in your totals. If you added one for something a run already records, it counts twice, so delete one of them
 
 ### Added
+- macOS downloads for Intel and Apple Silicon
 - Game telemetry (optional, off by default): read your balance and location from the running game
-- Location fields on runs, check-ins, purchases and sales start with your current in-game location
-- Runs record your balance at the start and end, and show how much of the change isn't logged
-- Prompts to log money spent in the game during an active run
-- Accounting → Add Entry can start from a recent in-game balance change
+  - Location fields on runs, check-ins, purchases and sales start with your current in-game location
+  - Runs record your balance at the start and end, and show how much of the change isn't logged
+  - You're asked about money that moves during an active run, so you can log it
+  - Accounting → Add Entry can start from a recent in-game balance change
+- Missions from Star Citizen's Game.log are saved and listed on the Contracts page, live and from older logs
+- A **New Run** button in the sidebar, on every page. **All Runs** opens the runs list again
+- Runs can be renamed from their page
 - Forms say what is missing or isn't a number, and an action that fails shows why. Before, many did nothing
 
 ### Changed
@@ -18,25 +28,19 @@ All notable changes to Quantum Ledger will be documented here.
 - Pages share the same cards, stat tiles, messages, labels and date format
 - Settings: optional features show their fields only when turned on, and "Clan sync" is now called "Org sync". Saved settings carry over
 - Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
-
-### Fixed
-- Sums typed into number fields work again. `6*57000` was saved as 6, and a number typed with commas, such as `1,000`, was dropped. Check amounts you entered that way
-- A run refused because of an empty crew row no longer leaves an empty run in All Runs
-- A form keeps what you typed when saving fails
-- Saving one part of Settings no longer discards unsaved changes in another
-- Entries added in Accounting now count in the Accounting and Dashboard totals. If you added an entry for something a run already records, it now counts twice, so delete one of them
-- Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
-
-## [1.2.0] — 2026-06-20
-
-### Added
-- macOS downloads for Intel and Apple Silicon
-
-### Changed
+- Starting a run opens it straight away
 - Game log monitoring reads only the newly added lines instead of the whole file each time
 - The desktop app, org server and Discord bot now share one version number
 
 ### Fixed
+- Sums and numbers with commas work again in number fields
+- Entries added in Accounting count in the Accounting and Dashboard totals
+- A run refused because of an empty crew row no longer leaves an empty run in All Runs
+- A form keeps what you typed when saving fails
+- Saving one part of Settings no longer discards unsaved changes in another
+- Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
+- A delivered haul is uploaded to the org server only once, and inert material is no longer included in mining uploads
+- Blueprints not tied to a mission are no longer added again on every app start
 - Blueprints are no longer missed after the game restarts and starts a new log
 - A log line that is still being written is no longer read before it is complete
 

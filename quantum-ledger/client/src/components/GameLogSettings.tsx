@@ -20,7 +20,7 @@ export function GameLogSettings({ settings }: { settings: any }) {
   return (
     <SettingsSection
       title="Game log"
-      description="Quantum Ledger watches the Star Citizen Game.log file and adds new blueprints as you receive them."
+      description="Quantum Ledger watches the Star Citizen Game.log file and saves your blueprints and missions as you play."
       onSave={() => save.mutate()}
       saving={save.isPending}
       changed={logPath !== savedPath}

@@ -1,6 +1,6 @@
 # Quantum Ledger
 
-> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. All data stays on your machine and no account is required — works fully offline, with optional sync to a self-hosted org server.
+> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
@@ -10,7 +10,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 | Module | What it tracks |
 |---|---|
-| **Runs** | Session containers — group all activity under a single run with start/end timing and P&L |
+| **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations |
 | **Refining** | Session queuing with timers, actual vs expected yield, auto-adds output to inventory |
@@ -18,12 +18,13 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
 | **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
-| **Blueprints** | Discovered blueprint catalogue — searchable, filterable by source and type |
+| **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
+| **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking |
 | **Crew** | Members, roles, payout percentages, earnings history |
-| **Vehicles** | Fleet management with ship type and SCU capacity |
-| **Log Import** | Scan the Star Citizen game log to import sessions automatically |
+| **Vehicles** | Your ships with type, crew size and SCU capacity, added by hand or imported from a hangar file |
+| **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
 
@@ -42,7 +43,7 @@ Head to [**Releases**](https://github.com/ghostncoffee/Quantum-Ledger/releases) 
 | `*-x64.dmg` | macOS Intel | Drag to Applications |
 | `*-arm64.dmg` | macOS Apple Silicon | Drag to Applications |
 
-> Your data is stored locally and never uploaded anywhere:
+> Your data is stored locally. Nothing is uploaded unless you turn on [org sync](#org-sync-optional):
 > - **Windows**: `%APPDATA%\Quantum Ledger\data\`
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
@@ -59,7 +60,7 @@ Windows Defender and other tools may flag unsigned Electron apps as "unknown pub
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 20+
+- [Node.js](https://nodejs.org/) 22 (the version releases are built with)
 
 ### Install
 
@@ -93,7 +94,18 @@ Output lands in `release/`. The pipeline:
 2. Compiles the TypeScript server (`server/dist/`)
 3. Builds the React client with Vite (`client/dist/`)
 4. Copies everything into the Electron shell
-5. Runs `electron-builder` → produces `*-Setup-x64.exe` + `*-Portable-x64.exe`
+5. Runs `electron-builder` → produces the files listed under [Download](#download) for the system you build on
+
+---
+
+## Game log
+
+The app watches Star Citizen's `Game.log` and saves the blueprints you receive and the missions you accept. Missions are listed on the **Contracts** page.
+
+- It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
+- To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- Logged missions have no payout and aren't linked to a run, so they don't count towards your totals.
+- The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
 
 ---
 
@@ -101,12 +113,12 @@ Output lands in `release/`. The pipeline:
 
 The app can optionally sync activity to a self-hosted **Quantum Org Server** run by your org leader. When configured:
 
-- Each completed session (mining bag, haul delivery, contract, etc.) is uploaded immediately in the background.
+- Each checked-in mining bag or salvage haul, delivered haul, completed contract and finished refining job is uploaded immediately in the background.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried every minute until the server has them; session and blueprint uploads are not queued or retried.
 
-To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. The auth token never leaves the desktop app — it is proxied through the local Express backend and never reaches the browser renderer.
+To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
 
@@ -148,13 +160,13 @@ This project is unofficial and independent. It is neither endorsed nor supported
 | Frontend | React 19, TypeScript, Vite, TailwindCSS, TanStack Query |
 | Backend | Express, libSQL / SQLite via `@libsql/client` |
 | Desktop | Electron 42 |
-| Packaging | electron-builder (NSIS for Windows) |
+| Packaging | electron-builder (NSIS and portable for Windows, AppImage and .deb for Linux, DMG for macOS) |
 
 ---
 
 ## Contributing
 
-Issues and PRs welcome. The project is a monorepo:
+Issues and PRs welcome. The app is made of:
 
 ```
 client/   React + Vite frontend
