@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { NOT_WIPED } from '../lib/wipe';
 
 const router = Router();
 
@@ -65,6 +66,7 @@ router.get('/', async (req, res) => {
        JOIN games g ON r.game_id = g.id
        WHERE mb.committed = 1
          AND mb.committed_location IS NOT NULL AND mb.committed_location != ''
+         AND ${NOT_WIPED('mb.committed_at', 'r.game_id')}
          ${gId ? 'AND r.game_id = ?' : ''}
        ORDER BY mb.committed_location, mb.id`,
       gId ? [gId] : []

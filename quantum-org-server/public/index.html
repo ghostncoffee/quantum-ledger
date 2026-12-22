@@ -192,6 +192,40 @@
         <p class="hint" id="personal-only-status"></p>
 
         <div class="section-divider"></div>
+        <h2>After a game wipe</h2>
+        <p class="hint">Clears the blueprints and in-game ships that a wipe took from everyone. Sessions, leaderboards, totals, members and operations stay.</p>
+        <div class="form-actions">
+          <button type="button" class="btn-reject" id="wipe-open">Wipe…</button>
+          <button type="button" class="btn-plain" id="wipe-undo" hidden>Undo</button>
+        </div>
+        <p class="hint" id="wipe-status" role="status"></p>
+
+        <dialog id="wipe-dialog" aria-labelledby="wipe-title">
+          <form id="wipe-form">
+            <h2 id="wipe-title">Clear data after a game wipe</h2>
+            <div class="form-group">
+              <label for="wipe-time">When was the wipe?</label>
+              <input type="datetime-local" id="wipe-time" required />
+              <p class="hint">Blueprints unlocked after this stay.</p>
+            </div>
+            <label class="post-toggle">
+              <input type="checkbox" id="wipe-blueprints" />
+              <span><strong id="wipe-blueprints-label"></strong><small>Apps can't upload the older ones again.</small></span>
+            </label>
+            <label class="post-toggle">
+              <input type="checkbox" id="wipe-ships" />
+              <span><strong id="wipe-ships-label"></strong><small>The server doesn't know which ships were pledged, so it clears them all. Members' apps send theirs again within a few minutes while they're open, without the in-game ships from before the wipe. That needs version 2.0 of the app.</small></span>
+            </label>
+            <p>This doesn't change what members have in their own app. The app asks them to clear that too.</p>
+            <p class="err-text" id="wipe-error" role="alert"></p>
+            <div class="form-actions">
+              <button type="submit" class="btn-reject" id="wipe-confirm">Clear</button>
+              <button type="button" class="btn-plain" id="wipe-cancel" autofocus>Cancel</button>
+            </div>
+          </form>
+        </dialog>
+
+        <div class="section-divider"></div>
         <h2>Discord bot</h2>
         <p class="hint">Optional. Adds commands for stats, ships, members and operations to your Discord server. This server runs it for you.</p>
         <p id="bot-status" class="bot-status"></p>

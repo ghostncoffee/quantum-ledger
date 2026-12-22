@@ -267,6 +267,12 @@ dialog .form-actions .btn-reject { background: var(--err); }
 .inline-form { display: flex; gap: 8px; margin-bottom: 8px; }
 .inline-form input { width: 260px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; }
 
+/* ── Game wipe ───────────────────────────────────────────────────────────── */
+#wipe-time { color-scheme: dark; }
+#wipe-form .post-toggle { margin-bottom: 12px; }
+#wipe-status:not(:empty) { margin-top: 8px; }
+.form-actions #wipe-open { background: var(--err); }
+
 /* ── Discord bot setup ───────────────────────────────────────────────────── */
 a { color: var(--accent); }
 .bot-status { display: flex; align-items: center; gap: 8px; margin: 12px 0 16px; font-size: 14px; }

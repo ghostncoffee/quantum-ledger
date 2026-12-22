@@ -43,6 +43,7 @@ async function listShips() {
     SELECT v.id, v.name, v.nickname, v.type, v.crew_min, v.crew_max, v.scu_capacity, g.name AS game_name
     FROM vehicles v
     LEFT JOIN games g ON v.game_id = g.id
+    WHERE v.wipe_id IS NULL
     ORDER BY g.name, v.name
   `);
   if (res.rows.length === 0) {

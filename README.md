@@ -14,6 +14,7 @@ Quantum Ledger is a free desktop app for Windows, Linux and macOS that tracks wh
 - **Know what you have and where:** ore, cargo and items go into your inventory as you log them. **Locations** shows what is stored, refining or due at each place.
 - **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have.
 - **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
+- **Start over after a game wipe:** clear the blueprints, items and in-game ships you lost with one button, and undo it if needed. Org servers have the same for everyone's blueprints and ships.
 - **Connect to the running game (optional, off by default):** fills in your location, records your balance at the start and end of a run, and offers to log money you spend.
 
 The [desktop app's README](quantum-ledger/README.md) explains each part.

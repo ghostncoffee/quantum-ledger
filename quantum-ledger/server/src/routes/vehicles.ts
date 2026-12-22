@@ -12,7 +12,7 @@ const toOrigin = (value: unknown) => (value === 'pledge' || value === 'in_game' 
 router.get('/', async (req, res) => {
   try {
     const { gameId, type } = req.query;
-    let q = 'SELECT v.*, g.name as game_name FROM vehicles v LEFT JOIN games g ON v.game_id = g.id WHERE 1=1';
+    let q = 'SELECT v.*, g.name as game_name FROM vehicles v LEFT JOIN games g ON v.game_id = g.id WHERE v.wipe_id IS NULL';
     const args: unknown[] = [];
     if (gameId) { q += ' AND v.game_id = ?'; args.push(gameId); }
     if (type) { q += ' AND v.type = ?'; args.push(type); }
@@ -44,7 +44,7 @@ router.post('/hangar', async (req, res) => {
       const { name, type, crew_min, crew_max, scu_capacity, notes, nickname, origin } = ship;
       if (!name || !type) continue;
       await db.run(
-        'INSERT INTO vehicles (name, type, crew_min, crew_max, scu_capacity, game_id, notes, nickname, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        "INSERT INTO vehicles (name, type, crew_min, crew_max, scu_capacity, game_id, notes, nickname, origin, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
         [name, type, crew_min ?? 1, crew_max ?? 1, scu_capacity ?? 0, gameId, notes ?? null, nickname ?? null, toOrigin(origin)]
       );
       count++;
@@ -61,7 +61,7 @@ router.post('/', async (req, res) => {
   if (!name || !type) return res.status(400).json({ error: 'name and type required' });
   try {
     const result = await db.run(
-      'INSERT INTO vehicles (name, type, crew_min, crew_max, scu_capacity, game_id, notes, nickname, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      "INSERT INTO vehicles (name, type, crew_min, crew_max, scu_capacity, game_id, notes, nickname, origin, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
       [name, type, crew_min ?? 1, crew_max ?? 1, scu_capacity ?? 0, gameId ?? null, notes ?? null, nickname ?? null, toOrigin(origin)]
     );
     res.status(201).json({ id: result.lastInsertRowid });

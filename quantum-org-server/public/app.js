@@ -254,8 +254,84 @@
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
       renderDiscord(await api('/api/discord'));
+      renderLastWipe((await api('/api/wipe')).last);
     } catch (e) { handleAuthError(e); }
   }
+
+  // ── Game wipe ──────────────────────────────────────────────────────────────
+
+  const wipeTime = document.getElementById('wipe-time');
+  let wipeNow = ''; // what the time field starts with. Left alone, it means this very moment
+  let wipeCount = 0;
+
+  const wipedAt = () => (wipeTime.value === wipeNow ? undefined : new Date(wipeTime.value).toISOString());
+
+  async function countWipe() {
+    const request = ++wipeCount;
+    if (!wipeTime.value) return;
+    try {
+      const at = wipedAt();
+      const { counts } = await api('/api/wipe' + (at ? '?wipedAt=' + encodeURIComponent(at) : ''));
+      if (request !== wipeCount) return; // the time was changed again
+      document.getElementById('wipe-blueprints-label').textContent = 'Blueprints: ' + counts.blueprints + ' over all members';
+      document.getElementById('wipe-ships-label').textContent = 'Ships: ' + counts.ships + ' over all members';
+    } catch (e) {
+      if (!handleAuthError(e)) document.getElementById('wipe-error').textContent = e.message;
+    }
+  }
+
+  function renderLastWipe(last) {
+    document.getElementById('wipe-undo').hidden = !last;
+    document.getElementById('wipe-status').textContent = !last ? '' :
+      'Last wiped on ' + fmtTime(last.at) + '. Undo makes members\' apps send their blueprints and ships again.';
+  }
+
+  document.getElementById('wipe-open').addEventListener('click', () => {
+    const now = new Date();
+    wipeNow = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    wipeTime.value = wipeTime.max = wipeNow;
+    document.getElementById('wipe-blueprints').checked = document.getElementById('wipe-ships').checked = true;
+    document.getElementById('wipe-blueprints-label').textContent = 'Blueprints';
+    document.getElementById('wipe-ships-label').textContent = 'Ships';
+    document.getElementById('wipe-error').textContent = '';
+    document.getElementById('wipe-dialog').showModal();
+    countWipe();
+  });
+  wipeTime.addEventListener('change', countWipe);
+  document.getElementById('wipe-cancel').addEventListener('click', () => document.getElementById('wipe-dialog').close());
+
+  document.getElementById('wipe-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const confirm = document.getElementById('wipe-confirm');
+    confirm.disabled = true;
+    try {
+      await api('/api/wipe', {
+        method: 'POST',
+        body: JSON.stringify({
+          wipedAt: wipedAt(),
+          blueprints: document.getElementById('wipe-blueprints').checked,
+          ships: document.getElementById('wipe-ships').checked,
+        }),
+      });
+      document.getElementById('wipe-dialog').close();
+      loadSettings();
+      refreshSlow();
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('wipe-error').textContent = 'Not cleared: ' + err.message;
+    } finally { confirm.disabled = false; }
+  });
+
+  document.getElementById('wipe-undo').addEventListener('click', async () => {
+    try {
+      await api('/api/wipe/undo', { method: 'POST' });
+      renderLastWipe(null);
+      document.getElementById('wipe-status').textContent =
+        'Undone. Blueprints and ships come back as members open their app, which needs version 2.0.';
+      refreshSlow();
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('wipe-status').textContent = err.message;
+    }
+  });
 
   document.getElementById('personal-only').addEventListener('change', async e => {
     const status = document.getElementById('personal-only-status');

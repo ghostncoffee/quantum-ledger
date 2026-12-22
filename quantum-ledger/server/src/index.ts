@@ -27,6 +27,7 @@ import blueprintsRouter from './routes/blueprints';
 import settingsRouter from './routes/settings';
 import clanRouter from './routes/clan';
 import telemetryRouter from './routes/telemetry';
+import wipeRouter from './routes/wipe';
 
 export async function startServer(port?: number, clientDist?: string): Promise<void> {
   const app = express();
@@ -78,6 +79,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   app.use('/api/settings', settingsRouter);
   app.use('/api/clan', clanRouter);
   app.use('/api/telemetry', telemetryRouter);
+  app.use('/api/wipe', wipeRouter);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 

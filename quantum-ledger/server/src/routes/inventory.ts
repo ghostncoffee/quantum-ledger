@@ -29,7 +29,7 @@ router.post('/', async (req, res) => {
       return res.json({ id: existing.id, updated: true });
     }
     const result = await db.run(
-      'INSERT INTO inventory (game_id, item, quantity, unit_cost, location) VALUES (?, ?, ?, ?, ?)',
+      "INSERT INTO inventory (game_id, item, quantity, unit_cost, location, added_at) VALUES (?, ?, ?, ?, ?, datetime('now'))",
       [gameId, item, quantity, unitCost ?? null, location ?? null]
     );
     res.status(201).json({ id: result.lastInsertRowid });

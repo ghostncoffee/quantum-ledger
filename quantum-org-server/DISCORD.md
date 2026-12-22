@@ -46,11 +46,12 @@ To run the bot on another machine than the server, start the server's program th
 | `/token` | Get your own token for the app, replacing the one you had. Only you see it. |
 | `/members pending` | Officers: approve or reject who is waiting. |
 | `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. To erase someone's data for good, use the dashboard. |
+| `/wipe [clear] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |
 | `/help` | List all available commands and what they do. |
 
 ## Officers
 
-`/members`, `/op create`, `/op cancel` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
+`/members`, `/op create`, `/op cancel`, `/wipe` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
 
 Before approving a `/link` request, check that the person really is that member. It lets them upload under that name.
 

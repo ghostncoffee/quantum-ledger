@@ -120,6 +120,17 @@ When a member connects the desktop app for the first time their account is creat
 - To let them back in, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
 - Some copies are out of the server's reach: messages already posted in Discord, your own backups of the data folder, and names in the server's log output. If they never linked their Discord account, operation sign-ups they made under their Discord name stay too.
 
+### Game wipe
+
+When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe` in Discord, to clear what everyone lost. You pick when the wipe was, and whether to clear blueprints, ships or both. Sessions, activity, leaderboards, totals, members and operations stay.
+
+- **Blueprints** unlocked before the wipe are deleted, and the server leaves them out if an app uploads them again.
+- **Ships** are all deleted, because apps don't tell the server which ones were bought in game. Each app then sends its ships again within about five minutes, or when it is next opened, without the in-game ships from before the wipe. Whatever comes back was therefore pledged, not labelled yet, or bought after the wipe.
+- This needs version 2.0 of the app. An older app sends its ships only when one changes, and then sends all of them.
+- Members keep the data in their own app, which asks them whether to clear it too.
+
+**Undo** in **Settings** goes back one wipe. The server keeps no copy, so blueprints and ships come back as members' apps send them again. What a member cleared in their own app doesn't.
+
 ### Personal tokens
 
 By default everyone uses the shared `AUTH_TOKEN`, so any member could upload under someone else's name. A personal token fixes that for one member at a time:
@@ -206,7 +217,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/leaderboard/mining`, `/salvage`, `/refining` | `period`, `limit` | Top members by SCU of ore checked in, salvage checked in, or refined output |
 | `/api/ops` | — | Operations that aren't over, with their sign-ups |
 | `/api/requests` | — | *Admin.* New members and Discord links waiting for an officer |
-| `/api/settings` | — | The org name, as `clanName`, and `personalTokensOnly` |
+| `/api/settings` | — | The org name, as `clanName`, `personalTokensOnly`, and the last game `wipe` |
 | `/api/discord` | — | *Admin.* The Discord bot's settings and status, without its token, and the automatic posts |
 
 Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
@@ -241,10 +252,13 @@ Every field is optional. The bot restarts with the new settings.
 
 Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also ends the member's personal token.
 
-### Other member routes (*admin*)
+### Other routes (*admin*)
 
 | Route | Body | Description |
 |---|---|---|
+| `GET /api/wipe` | — | What a wipe would clear, optionally at `?wipedAt=`, and the last one if it can be undone |
+| `POST /api/wipe` | `{ wipedAt?, blueprints, ships }` | Clears blueprints from before a game wipe, and all ships |
+| `POST /api/wipe/undo` | — | Undoes the last wipe and has apps send everything again |
 | `DELETE /api/members/:id` | — | Deletes everything stored about a member, for good, and blocks their name |
 | `GET /api/deleted-members` | — | How many deleted names are blocked |
 | `POST /api/deleted-members/allow` | `{ username }` | Lets a deleted member's name upload again |

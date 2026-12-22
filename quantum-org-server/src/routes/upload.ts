@@ -5,6 +5,7 @@ import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { queuePost } from '../lib/discordPosts';
+import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
 import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
 
@@ -149,11 +150,9 @@ router.post('/session', async (req, res) => {
 });
 
 // The first sync sends everything a member ever unlocked, which isn't news.
-// A time without a zone comes from SQLite and is UTC.
 function isRecent(discoveredAt: string | null | undefined): boolean {
   if (!discoveredAt) return false;
-  const iso = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(discoveredAt) ? `${discoveredAt.replace(' ', 'T')}Z` : discoveredAt;
-  return Date.now() - Date.parse(iso) < 24 * 3_600_000;
+  return Date.now() - Date.parse(toIso(discoveredAt)) < 24 * 3_600_000;
 }
 
 // POST /blueprints — merge a member's discovered blueprints into the clan index
@@ -170,9 +169,11 @@ router.post('/blueprints', async (req, res) => {
     if (!member) return;
     const { username } = member;
 
+    const wipe = await getGameWipe();
     let inserted = 0;
     const justUnlocked: string[] = [];
     for (const bp of blueprints) {
+      if (isWiped(bp.discovered_at, wipe)) continue;
       const result = await db.run(
         `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
          VALUES (?, ?, ?, ?)
@@ -181,18 +182,16 @@ router.post('/blueprints', async (req, res) => {
       );
       if (result.rowsAffected > 0) {
         inserted++;
-        if (isRecent(bp.discovered_at)) justUnlocked.push(bp.product_name);
-        await db.run(
+        const description = `${username} discovered blueprint: ${bp.product_name}`;
+        const occurredAt = bp.discovered_at ?? new Date().toISOString();
+        // Apps send everything again after a wipe is undone, and that isn't news either.
+        const logged = await db.run(
           `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
-           VALUES (?, ?, ?, ?, ?)`,
-          [
-            crypto.randomUUID(),
-            member.id,
-            'blueprint',
-            `${username} discovered blueprint: ${bp.product_name}`,
-            bp.discovered_at ?? new Date().toISOString(),
-          ]
+           SELECT ?, ?, 'blueprint', ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM activity_log WHERE member_id = ? AND description = ? AND occurred_at = ?)`,
+          [crypto.randomUUID(), member.id, description, occurredAt, member.id, description, occurredAt]
         );
+        if (logged.rowsAffected > 0 && isRecent(bp.discovered_at)) justUnlocked.push(bp.product_name);
       }
     }
 
