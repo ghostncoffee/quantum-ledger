@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchBlueprints, BlueprintEntry } from '../lib/orgClient';
-import { joinWithLimit, truncate } from '../lib/format';
+import { joinWithLimit, plain, truncate } from '../lib/format';
 import { findClosest } from '../lib/match';
 
 const MAX_DESCRIPTION_LENGTH = 4096;
@@ -36,7 +36,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 }
 
 function buildListEmbed(blueprints: BlueprintEntry[]): EmbedBuilder {
-  const lines = blueprints.map((bp) => `**${bp.product_name}** — ${bp.members.join(', ')}`);
+  const lines = blueprints.map((bp) => `**${plain(bp.product_name)}** — ${plain(bp.members.join(', '))}`);
 
   return new EmbedBuilder()
     .setTitle(`📘 Org Blueprints — ${blueprints.length} unlocked`)
@@ -48,14 +48,14 @@ function buildListEmbed(blueprints: BlueprintEntry[]): EmbedBuilder {
 
 function buildMatchEmbed(query: string, match: BlueprintEntry): EmbedBuilder {
   const embed = new EmbedBuilder()
-    .setTitle(`📘 ${match.product_name}`)
+    .setTitle(`📘 ${truncate(match.product_name, 200)}`)
     .setColor(0x5865f2)
-    .addFields({ name: 'Unlocked by', value: truncate(match.members.join(', '), MAX_FIELD_LENGTH) })
+    .addFields({ name: 'Unlocked by', value: truncate(plain(match.members.join(', ')), MAX_FIELD_LENGTH) })
     .setFooter({ text: 'Quantum Org Server' })
     .setTimestamp();
 
   if (match.product_name.toLowerCase() !== query.toLowerCase()) {
-    embed.setDescription(`Closest match for "${query}"`);
+    embed.setDescription(`Closest match for "${plain(query)}"`);
   }
 
   return embed;

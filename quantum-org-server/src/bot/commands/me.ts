@@ -1,6 +1,6 @@
 import { ChatInputCommandInteraction, EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { fetchLinkedMember } from '../lib/orgClient';
-import { formatAmount, joinWithLimit } from '../lib/format';
+import { formatAmount, joinWithLimit, plain } from '../lib/format';
 import { BOARDS, EMBED_COLOR } from '../lib/labels';
 import { memberProblem, NOT_LINKED } from '../lib/member';
 
@@ -20,7 +20,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     return;
   }
   const week = member.week.map((b) => `${BOARDS[b.metric]}: **${formatAmount(b.value, b.unit)}**, #${b.rank} in the org`);
-  const ships = member.ships.map((s) => (s.count > 1 ? `${s.name} ×${s.count}` : s.name));
+  const ships = member.ships.map((s) => (s.count > 1 ? `${plain(s.name)} ×${s.count}` : plain(s.name)));
 
   const embed = new EmbedBuilder()
     .setTitle(`👤 ${member.username}`)

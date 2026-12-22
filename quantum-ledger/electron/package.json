@@ -26,7 +26,7 @@
     "protobufjs": "7.6.6"
   },
   "devDependencies": {
-    "electron": "42.2.0",
+    "electron": "42.11.18",
     "electron-builder": "26.8.1"
   },
   "build": {

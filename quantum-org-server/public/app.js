@@ -38,7 +38,7 @@
   function fmtTime(iso) {
     if (!iso) return '—';
     const d = new Date(iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z'));
-    return isNaN(d.getTime()) ? iso : d.toLocaleString();
+    return isNaN(d.getTime()) ? '—' : esc(d.toLocaleString());
   }
 
   function esc(s) {

@@ -1,10 +1,10 @@
 import {
   AutocompleteInteraction, ChatInputCommandInteraction, EmbedBuilder, GuildScheduledEventEntityType,
-  GuildScheduledEventPrivacyLevel, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, escapeMarkdown,
+  GuildScheduledEventPrivacyLevel, MessageFlags, PermissionFlagsBits, SlashCommandBuilder,
 } from 'discord.js';
 import { config } from '../config';
 import { cancelOp, createOp, fetchOps, OpRole, saveOpPost } from '../lib/orgClient';
-import { joinWithLimit, truncate } from '../lib/format';
+import { joinWithLimit, plain, truncate } from '../lib/format';
 import { EMBED_COLOR } from '../lib/labels';
 import { logger } from '../../lib/logger';
 import { officerProblem } from '../lib/officer';
@@ -62,7 +62,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 async function list(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply();
   const lines = (await fetchOps()).map((op) => {
-    const link = op.messageId ? `[${escapeMarkdown(op.title)}](https://discord.com/channels/${interaction.guildId}/${op.channelId}/${op.messageId})` : escapeMarkdown(op.title);
+    const link = op.messageId ? `[${plain(op.title)}](https://discord.com/channels/${interaction.guildId}/${op.channelId}/${op.messageId})` : plain(op.title);
     return `**${link}** — ${discordTime(op.startsAt, 'f')}, ${op.signups.length} signed up`;
   });
   const embed = new EmbedBuilder()
@@ -77,8 +77,8 @@ export function parseRoles(text: string): OpRole[] | string {
   const roles: OpRole[] = [];
   for (const part of text.split(',').map((p) => p.trim()).filter(Boolean)) {
     const match = /^([^:]{1,40}?)\s*(?::\s*(\d{1,2}))?$/.exec(part);
-    if (!match || match[2] === '0' || match[2] === '00') return `I can't read the role "${escapeMarkdown(part)}". Write it like \`Pilot\` or \`Pilot:2\`.`;
-    if (roles.some((r) => r.name.toLowerCase() === match[1].toLowerCase())) return `The role "${escapeMarkdown(match[1])}" is in there twice.`;
+    if (!match || match[2] === '0' || match[2] === '00') return `I can't read the role "${plain(part)}". Write it like \`Pilot\` or \`Pilot:2\`.`;
+    if (roles.some((r) => r.name.toLowerCase() === match[1].toLowerCase())) return `The role "${plain(match[1])}" is in there twice.`;
     roles.push({ name: match[1], slots: match[2] ? Number(match[2]) : null });
   }
   if (!roles.length || roles.length > 8) return 'Give between one and eight roles.';
@@ -139,7 +139,7 @@ async function create(interaction: ChatInputCommandInteraction): Promise<void> {
   await saveOpPost(op.id, { channelId: channel.id, messageId: message.id, eventId });
 
   await interaction.editReply(
-    `Posted **${escapeMarkdown(title)}** for ${discordTime(op.startsAt, 'F')}. If that time is wrong, use \`/op cancel\` and plan it again.` +
+    `Posted **${plain(title)}** for ${discordTime(op.startsAt, 'F')}. If that time is wrong, use \`/op cancel\` and plan it again.` +
       (eventId ? '' : '\n\nI couldn\'t add it to the server\'s events. That needs the **Create Events** permission.'),
   );
 }
@@ -161,5 +161,5 @@ async function cancel(interaction: ChatInputCommandInteraction): Promise<void> {
   if (op.eventId) {
     await interaction.guild?.scheduledEvents.delete(op.eventId).catch((err) => logger.warn(`Could not delete an event: ${err}`));
   }
-  await interaction.editReply(`Cancelled **${escapeMarkdown(op.title)}**. The people who signed up aren't notified.`);
+  await interaction.editReply(`Cancelled **${plain(op.title)}**. The people who signed up aren't notified.`);
 }

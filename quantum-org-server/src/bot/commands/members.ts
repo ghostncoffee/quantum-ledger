@@ -1,6 +1,7 @@
 import {
-  AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, escapeMarkdown,
+  AutocompleteInteraction, ChatInputCommandInteraction, MessageFlags, PermissionFlagsBits, SlashCommandBuilder,
 } from 'discord.js';
+import { plain } from '../lib/format';
 import { config } from '../config';
 import { fetchMembers, fetchRequests, setMemberStatus } from '../lib/orgClient';
 import { officerProblem } from '../lib/officer';
@@ -61,13 +62,13 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   const name = interaction.options.getString('name', true);
   const member = (await matching(subcommand)).find((m) => m.username.toLowerCase() === name.trim().toLowerCase());
   if (!member) {
-    await interaction.editReply(`There's no ${subcommand === 'restore' ? 'removed' : 'approved'} member called "${escapeMarkdown(name)}".`);
+    await interaction.editReply(`There's no ${subcommand === 'restore' ? 'removed' : 'approved'} member called "${plain(name)}".`);
     return;
   }
   await setMemberStatus(member.id, subcommand === 'restore' ? 'approved' : 'rejected');
   await interaction.editReply(
     subcommand === 'restore'
-      ? `**${escapeMarkdown(member.username)}** is a member again. If they had a personal token, they need a new one from \`/token\`.`
-      : `**${escapeMarkdown(member.username)}** was removed. Their data is hidden but kept, so \`/members restore\` brings it back.`,
+      ? `**${plain(member.username)}** is a member again. If they had a personal token, they need a new one from \`/token\`.`
+      : `**${plain(member.username)}** was removed. Their data is hidden but kept, so \`/members restore\` brings it back.`,
   );
 }

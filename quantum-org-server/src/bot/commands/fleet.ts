@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchFleet } from '../lib/orgClient';
-import { joinWithLimit } from '../lib/format';
+import { joinWithLimit, plain } from '../lib/format';
 
 const TYPE_EMOJI: Record<string, string> = {
   mining: '⛏️',
@@ -31,7 +31,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   const lines = ships.map((ship) => {
     const emoji = TYPE_EMOJI[ship.type] ?? '•';
     const scu = ship.scu_capacity > 0 ? ` (${ship.scu_capacity} SCU)` : '';
-    return `${emoji} **${ship.count}×** ${ship.name}${scu}`;
+    return `${emoji} **${ship.count}×** ${plain(ship.name)}${scu}`;
   });
 
   const embed = new EmbedBuilder()

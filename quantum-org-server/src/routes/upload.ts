@@ -5,6 +5,7 @@ import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { queuePost } from '../lib/discordPosts';
+import { MAX_AMOUNT } from '../lib/leaderboard';
 import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
 import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
@@ -57,10 +58,14 @@ async function touchMember(username: string, res: Response): Promise<{ id: strin
   return { id, username, status: 'pending' };
 }
 
+const DAY_MS = 24 * 3_600_000;
+
 const uploadSchema = z.object({
   username: z.string().trim().min(1).max(64),
   session_type: z.string().trim().min(1).max(64),
-  occurred_at: z.string().min(1),
+  occurred_at: z.string().refine(v => !Number.isNaN(Date.parse(toIso(v))), 'Not a date')
+    // A clock that is far ahead would keep the session on top of the activity feed.
+    .transform(v => (Date.parse(toIso(v)) > Date.now() + DAY_MS ? new Date().toISOString() : v)),
   data: z.record(z.unknown()),
 });
 
@@ -74,10 +79,10 @@ function extractAmount(sessionType: string, data: Record<string, unknown>): numb
     case 'hauling':
     case 'contract': {
       const payout = Number(data.agreed_payout ?? 0) + Number(data.bonus_payout ?? 0);
-      return payout > 0 ? payout : null;
+      return payout > 0 && payout <= MAX_AMOUNT ? payout : null;
     }
     case 'mining':
-      return data.total_value_estimate != null ? Number(data.total_value_estimate) : null;
+      return typeof data.total_value_estimate === 'number' && data.total_value_estimate <= MAX_AMOUNT ? data.total_value_estimate : null;
     default:
       return null;
   }

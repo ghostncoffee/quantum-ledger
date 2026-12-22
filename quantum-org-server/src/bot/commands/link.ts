@@ -1,4 +1,5 @@
-import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder, escapeMarkdown } from 'discord.js';
+import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { plain } from '../lib/format';
 import { requestLink } from '../lib/orgClient';
 import { memberProblem } from '../lib/member';
 
@@ -22,7 +23,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     interaction.user.username,
     interaction.options.getString('name', true).trim(),
   );
-  const name = `**${escapeMarkdown(username)}**`;
+  const name = `**${plain(username)}**`;
   const replies = {
     requested: `An officer now needs to confirm that you're ${name}. After that, \`/token\` and \`/me\` will work.`,
     already_linked: `You're already linked to ${name}.`,

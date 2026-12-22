@@ -48,6 +48,14 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The dashboard loads over plain `http://`, not only on `localhost` or behind HTTPS
 - The generated Server ID and Auth Token are saved in the data folder, so replacing the Docker container no longer changes them
 
+### Security
+- Uploads need a real date, and one that is far ahead counts as now. The dashboard no longer shows a date it can't read
+- One absurd amount in an upload no longer breaks a leaderboard for everyone
+- The server only reads what is sent to it once the token is accepted, and accepts up to 2 MB at once instead of 10 MB
+- On Linux, only the server's own user can read the database, which holds the Discord bot's token
+- Names, ships and blueprints from members' apps can't format the Discord bot's messages or put links in them behind other words
+- Updated the packages the server is built with
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

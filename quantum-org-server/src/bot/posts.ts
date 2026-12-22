@@ -1,7 +1,7 @@
-import { ChannelType, Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { ChannelType, Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits } from 'discord.js';
 import { config } from './config';
 import { AutomaticPost, BotChannel, BotReport, confirmPosted, pollPosts } from './lib/orgClient';
-import { capitalize, formatAmount, joinWithLimit, truncate } from './lib/format';
+import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/format';
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from '../lib/logger';
 import { registerCommands } from './register';
@@ -124,7 +124,7 @@ function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' }>): Em
     case 'blueprints': {
       const lines = post.items.map(
         ({ username, blueprints }) =>
-          truncate(`**${escapeMarkdown(username)}** unlocked ${escapeMarkdown(blueprints.join(', '))}`, 1000),
+          truncate(`**${plain(username)}** unlocked ${plain(blueprints.join(', '))}`, 1000),
       );
       return embed.setTitle('📘 New blueprints').setDescription(joinWithLimit(lines, MAX_DESCRIPTION_LENGTH));
     }
@@ -143,7 +143,7 @@ function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' }>): Em
         embed.addFields({
           name: 'Activity',
           value: joinWithLimit(
-            week.sessionsByType.map((t) => `${TYPE_EMOJI[t.session_type] ?? '•'} ${capitalize(t.session_type)} — ${t.count}`),
+            week.sessionsByType.map((t) => `${TYPE_EMOJI[t.session_type] ?? '•'} ${plain(capitalize(t.session_type))} — ${t.count}`),
             1024,
           ),
         });
@@ -152,7 +152,7 @@ function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' }>): Em
         embed.addFields({
           name: 'Top members',
           value: week.leaders
-            .map((l) => `${LEADER_LABELS[l.metric] ?? l.metric}: **${escapeMarkdown(l.username)}** (${formatAmount(l.value, l.unit)})`)
+            .map((l) => `${LEADER_LABELS[l.metric] ?? l.metric}: **${plain(l.username)}** (${formatAmount(l.value, l.unit)})`)
             .join('\n'),
         });
       }
