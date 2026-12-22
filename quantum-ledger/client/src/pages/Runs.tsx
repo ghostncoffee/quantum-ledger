@@ -8,6 +8,7 @@ import { SHIP_ORIGINS, type ShipOrigin } from '@/lib/hangar';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
@@ -160,6 +161,7 @@ export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => v
 export function Runs() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: number; title: string | null; currency: string } | null>(null);
   const [filter, setFilter] = useState<{ type: string; status: string }>({ type: '', status: '' });
 
   const { data: runs = [], isLoading } = useQuery({
@@ -169,10 +171,6 @@ export function Runs() {
 
   const completeMut = useMutation({
     mutationFn: (id: number) => runsApi.complete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['runs'] }),
-  });
-  const deleteMut = useMutation({
-    mutationFn: (id: number) => runsApi.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['runs'] }),
   });
 
@@ -255,8 +253,7 @@ export function Runs() {
                       <Button
                         variant="danger"
                         size="sm"
-                        onClick={() => { if (window.confirm(`Delete "${r.title || `Run #${r.id}`}"? This cannot be undone.`)) deleteMut.mutate(r.id); }}
-                        disabled={deleteMut.isPending}
+                        onClick={() => setDeleting(r)}
                       >
                         <Trash2 size={12} />
                       </Button>
@@ -270,6 +267,7 @@ export function Runs() {
       </Card>
 
       <NewRunModal open={newOpen} onClose={() => setNewOpen(false)} />
+      {deleting && <DeleteRunModal run={deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
 }

@@ -49,6 +49,7 @@ export const runsApi = {
   create: (d: unknown) => post('/runs', d),
   update: (id: number, d: unknown) => put(`/runs/${id}`, d),
   complete: (id: number) => post(`/runs/${id}/complete`),
+  previewRemove: (id: number) => get(`/runs/${id}/deletion`),
   remove: (id: number) => del(`/runs/${id}`),
   getCrew: (id: number) => get(`/runs/${id}/crew`),
   addCrew: (id: number, d: unknown) => post(`/runs/${id}/crew`, d),

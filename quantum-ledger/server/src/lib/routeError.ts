@@ -6,7 +6,6 @@ const STILL_IN_USE: Record<string, string> = {
   'DELETE /api/vehicles': "This vehicle was used on a run, so it can't be deleted.",
   // The import replaces every vehicle not marked in-game, which fails before anything is changed.
   'POST /api/vehicles': "One of the ships it would replace was used on a run, so the list can't be replaced. Nothing was changed.",
-  'DELETE /api/runs': "This run can't be deleted, because sales, inventory changes or ledger entries still refer to it.",
   'DELETE /api/mining': "This can't be deleted, because a sale is recorded against its refining job.",
 };
 

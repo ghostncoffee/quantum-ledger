@@ -1,0 +1,147 @@
+import { db } from '../db';
+
+interface StockChange {
+  id: number;
+  item: string;
+  from: number;
+  to: number;
+  unitCost: number | null;
+}
+
+export interface RunDeletion {
+  sales: { count: number; total: number };
+  /** What the Accounting totals go down by. */
+  totals: { income: number; expenses: number; crewPayouts: number };
+  stock: StockChange[];
+  /** Entries on the Accounting page about this run, which are kept. */
+  ledgerEntries: number;
+}
+
+interface Transaction {
+  run_id: number | null;
+  type: string;
+  quantity: number;
+  unit_cost: number | null;
+}
+
+const JOBS = `SELECT id FROM refining_jobs
+  WHERE mining_entry_id IN (SELECT id FROM mining_entries WHERE run_id = ?)
+     OR bag_id IN (SELECT id FROM mining_bags WHERE run_id = ?)`;
+
+// Sales made on the Refining page have no run, only a refining job, which is deleted with the run.
+const SALES = `FROM sales WHERE run_id = ? OR (run_id IS NULL AND refining_job_id IN (${JOBS}))`;
+
+/** Only stock that a run brought in changes an item's average cost. */
+const changesCost = (t: Transaction) => t.type === 'in' && t.run_id != null && (t.unit_cost ?? 0) > 0;
+
+const round = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/**
+ * What an item's stock would be if the run had never touched it. Its history is walked back to
+ * the start, then forward again without the run, so stock is never taken below zero.
+ */
+export function stockWithoutRun(
+  current: { quantity: number; unitCost: number | null },
+  history: Transaction[],
+  runId: number,
+): { quantity: number; unitCost: number | null } {
+  let quantity = current.quantity;
+  let cost = current.unitCost ?? 0;
+  for (const t of [...history].reverse()) {
+    if (t.type !== 'in') { quantity += t.quantity; continue; }
+    const before = quantity - t.quantity;
+    if (changesCost(t)) cost = before > 0 ? (cost * quantity - t.quantity * t.unit_cost!) / before : 0;
+    quantity = before;
+  }
+  quantity = Math.max(0, quantity);
+
+  for (const t of history) {
+    if (t.run_id === runId) continue;
+    if (t.type !== 'in') { quantity = Math.max(0, quantity - t.quantity); continue; }
+    const after = quantity + t.quantity;
+    if (changesCost(t)) cost = (cost * quantity + t.quantity * t.unit_cost!) / after;
+    quantity = after;
+  }
+
+  // A cost of nothing or less means it was edited by hand since, so the walk back can't be trusted.
+  const costChanged = history.some(t => t.run_id === runId && changesCost(t));
+  return {
+    quantity: round(quantity),
+    unitCost: costChanged && quantity > 0 && cost > 1e-6 ? round(cost) : current.unitCost,
+  };
+}
+
+async function stockChanges(runId: number): Promise<StockChange[]> {
+  const items = await db.all(
+    `SELECT id, item, quantity, unit_cost FROM inventory
+     WHERE id IN (SELECT inventory_id FROM inventory_transactions WHERE run_id = ?) ORDER BY item`,
+    [runId],
+  );
+  const changes: StockChange[] = [];
+  for (const i of items) {
+    const history = await db.all(
+      'SELECT run_id, type, quantity, unit_cost FROM inventory_transactions WHERE inventory_id = ? ORDER BY id',
+      [i.id],
+    );
+    const to = stockWithoutRun({ quantity: i.quantity, unitCost: i.unit_cost }, history as Transaction[], runId);
+    changes.push({ id: i.id, item: i.item, from: i.quantity, to: to.quantity, unitCost: to.unitCost });
+  }
+  return changes;
+}
+
+/** What deleting a run would do to sales, totals and stock, or null if there is no such run. */
+export async function previewRunDeletion(runId: number): Promise<RunDeletion | null> {
+  if (!await db.get('SELECT id FROM runs WHERE id = ?', [runId])) return null;
+  const sum = async (sql: string, args: unknown[] = [runId]) => Number((await db.get(sql, args)).total);
+
+  const sales = await db.get(
+    `SELECT COUNT(*) AS count, COALESCE(SUM(total_revenue), 0) AS total ${SALES}`, [runId, runId, runId]);
+  // The same income as the Accounting summary counts
+  const income =
+    await sum('SELECT COALESCE(SUM(total_revenue), 0) AS total FROM sales WHERE run_id = ?')
+    + await sum(`SELECT COALESCE(SUM(agreed_payout + COALESCE(bonus_payout, 0)), 0) AS total
+                 FROM hauling_jobs WHERE run_id = ? AND status = 'delivered'`)
+    + await sum(`SELECT COALESCE(SUM((agreed_payout + COALESCE(bonus_payout, 0))
+                   / CASE WHEN is_shared = 1 AND shared_player_count > 0 THEN shared_player_count ELSE 1 END), 0) AS total
+                 FROM contracts WHERE run_id = ? AND status = 'complete'`);
+  return {
+    sales: { count: Number(sales.count), total: Number(sales.total) },
+    totals: {
+      income,
+      expenses: await sum('SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE run_id = ?'),
+      crewPayouts: await sum(
+        'SELECT COALESCE(SUM(actual_payout), 0) AS total FROM run_crew WHERE run_id = ? AND payout_settled = 1'),
+    },
+    stock: (await stockChanges(runId)).filter(s => s.from !== s.to),
+    ledgerEntries: await sum(
+      `SELECT COUNT(*) AS total FROM ledger_entries
+       WHERE run_id = ? OR id IN (SELECT ledger_entry_id FROM balance_changes WHERE run_id = ?)`, [runId, runId]),
+  };
+}
+
+/** Deletes a run with everything recorded on it, and undoes what it did to the stock. */
+export async function deleteRun(runId: number): Promise<void> {
+  const stock = await stockChanges(runId);
+  await db.batch([
+    { sql: `DELETE ${SALES}`, args: [runId, runId, runId] },
+    // A sale on another run keeps its income there.
+    { sql: `UPDATE sales SET refining_job_id = NULL WHERE refining_job_id IN (${JOBS})`, args: [runId, runId] },
+    ...stock.map(s => ({
+      sql: "UPDATE inventory SET quantity = ?, unit_cost = ?, updated_at = datetime('now') WHERE id = ?",
+      args: [s.to, s.unitCost, s.id],
+    })),
+    { sql: 'DELETE FROM inventory_transactions WHERE run_id = ?', args: [runId] },
+    // Without this they would lose their run but still count in the totals.
+    { sql: 'DELETE FROM expenses WHERE run_id = ?', args: [runId] },
+    { sql: 'UPDATE ledger_entries SET run_id = NULL WHERE run_id = ?', args: [runId] },
+    // Refinery sessions that would be left with no jobs. The rest keep their other jobs.
+    {
+      sql: `DELETE FROM refinery_sessions
+            WHERE id IN (SELECT session_id FROM refining_jobs WHERE id IN (${JOBS}))
+              AND NOT EXISTS (SELECT 1 FROM refining_jobs rj
+                              WHERE rj.session_id = refinery_sessions.id AND rj.id NOT IN (${JOBS}))`,
+      args: [runId, runId, runId, runId],
+    },
+    { sql: 'DELETE FROM runs WHERE id = ?', args: [runId] },
+  ]);
+}

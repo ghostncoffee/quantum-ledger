@@ -370,7 +370,9 @@ router.put('/refining/sessions/:id', async (req, res) => {
 
       if (resolvedGameId) {
         const completedLines = await db.all(
-          `SELECT output_material, output_quantity FROM refining_jobs WHERE session_id = ? AND output_quantity > 0`,
+          `SELECT rj.output_material, rj.output_quantity, mb.run_id
+           FROM refining_jobs rj LEFT JOIN mining_bags mb ON rj.bag_id = mb.id
+           WHERE rj.session_id = ? AND rj.output_quantity > 0`,
           [req.params.id]
         );
         for (const line of completedLines as any[]) {
@@ -378,7 +380,7 @@ router.put('/refining/sessions/:id', async (req, res) => {
             resolvedGameId,
             line.output_material,
             line.output_quantity,
-            null,
+            line.run_id,
             null,
             `Refined: ${line.output_material}`,
           );
