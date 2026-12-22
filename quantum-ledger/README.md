@@ -23,7 +23,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking |
 | **Crew** | Members, roles, payout percentages, earnings history |
-| **Vehicles** | Your ships with type, crew size and SCU capacity, added by hand or imported from a hangar file |
+| **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
@@ -112,6 +112,26 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
 - Logged missions have no payout and aren't linked to a run, so they don't count towards your totals.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
+
+---
+
+## Importing your hangar
+
+**Vehicles → Import HangarXPLOR .json** loads your pledged ships from the [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) browser extension.
+
+1. Install HangarXPLOR and open [your hangar page](https://robertsspaceindustries.com/account/pledges) on the Star Citizen website.
+2. Choose **Download JSON**. The CSV download can't be imported. If you select items first, only those are exported.
+3. In Quantum Ledger, open **Vehicles**, choose **Import HangarXPLOR .json** and pick the file.
+
+**Pledge or in-game:** each ship has an origin, which you can change in the list.
+
+- **Pledge** means the ship is on your RSI account, including gifts and rewards. Imported ships are marked this way, because HangarXPLOR lists only pledges.
+- **In-game** means you bought or earned it while playing. HangarXPLOR can't see these ships, so add them with **Add Vehicle**.
+- **Not set** means the app doesn't know. Ships saved before version 2.0 start this way.
+
+Importing again replaces the ships marked Pledge or Not set, and keeps those marked In-game. Before your first import in 2.0, mark any ship you bought in game. An import is refused if it would replace a ship you used on a run.
+
+The origin stays on your computer. Org sync doesn't send it, and what you paid for a pledge isn't saved at all.
 
 ---
 

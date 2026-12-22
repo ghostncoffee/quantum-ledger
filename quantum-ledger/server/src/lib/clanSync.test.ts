@@ -7,6 +7,7 @@ import path from 'node:path';
 // Stand-in org server: records each hangar it accepts and answers with `status`.
 let status = 200;
 let received: string[][] = [];
+let sentFields: string[] = [];
 let onRequest: (() => Promise<void>) | null = null;
 const org = http.createServer((req, res) => {
   let body = '';
@@ -15,7 +16,9 @@ const org = http.createServer((req, res) => {
     const hook = onRequest;
     onRequest = null;
     await hook?.();
-    if (status === 200) received.push(JSON.parse(body).ships.map((s: any) => s.name));
+    const { ships } = JSON.parse(body);
+    if (ships.length) sentFields = Object.keys(ships[0]).sort();
+    if (status === 200) received.push(ships.map((s: any) => s.name));
     res.writeHead(status).end('{}');
   });
 });
@@ -29,7 +32,7 @@ async function main(): Promise<void> {
 
   const game = await db.get("SELECT id FROM games WHERE name = 'Star Citizen'");
   const addShip = (name: string) =>
-    db.run("INSERT INTO vehicles (name, type, game_id) VALUES (?, 'cargo', ?)", [name, game.id]);
+    db.run("INSERT INTO vehicles (name, type, game_id, origin) VALUES (?, 'cargo', ?, 'pledge')", [name, game.id]);
   const pending = () => db.get("SELECT value FROM settings WHERE key = 'clanHangarPending'");
 
   // Not configured: nothing is sent or left pending.
@@ -71,6 +74,9 @@ async function main(): Promise<void> {
   await second;
   assert.deepEqual(received, [['A', 'B'], ['A', 'B', 'C']]);
   assert.equal(await pending(), null);
+
+  // Whether a ship was pledged is never sent.
+  assert.deepEqual(sentFields, ['name', 'nickname', 'scu_capacity', 'type']);
 
   // Deleting the last ship while the server is down still empties the org's copy.
   received = [];

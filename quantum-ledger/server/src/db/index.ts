@@ -375,6 +375,7 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN scu_capacity REAL NOT NULL DEFAULT 0',
     'ALTER TABLE vehicles ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE vehicles ADD COLUMN nickname TEXT',
+    'ALTER TABLE vehicles ADD COLUMN origin TEXT', // 'pledge', 'in_game', or NULL while unknown
     'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
     'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
     'ALTER TABLE mining_bags ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
