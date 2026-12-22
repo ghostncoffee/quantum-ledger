@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { hasToken, issueToken, revokeToken } from '../lib/memberTokens';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
@@ -31,6 +32,8 @@ router.get('/', async (req, res) => {
   try {
     const rows = await db.all(
       `SELECT m.id, m.username, m.status, m.first_seen, m.last_seen,
+              m.discord_id IS NOT NULL AS has_discord,
+              EXISTS (SELECT 1 FROM member_tokens t WHERE t.member_id = m.id) AS has_token,
               COUNT(DISTINCT s.id)
                 + COALESCE((SELECT SUM(t.session_count) FROM session_totals t WHERE t.member_id = m.id), 0) AS session_count,
               COUNT(DISTINCT sh.id) AS ship_count
@@ -83,8 +86,22 @@ router.patch('/:id/status', requireAdmin, async (req, res) => {
     const member = await db.get('SELECT username FROM members WHERE id = ?', [req.params.id]) as any;
     if (!member) { res.status(404).json({ error: 'Member not found' }); return; }
     await db.run('UPDATE members SET status = ? WHERE id = ?', [status, req.params.id]);
+    if (status !== 'approved') await revokeToken(req.params.id);
     logger.info(`Member ${member.username} status → ${status}`);
     res.json({ ok: true });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// POST /api/members/:id/token — creates the member's personal token, replacing any earlier one.
+// It is only shown here, because the server keeps just a hash.
+router.post('/:id/token', requireAdmin, async (req, res) => {
+  try {
+    const member = await db.get("SELECT username FROM members WHERE id = ? AND status = 'approved'", [req.params.id]);
+    if (!member) { res.status(404).json({ error: 'No approved member with that id' }); return; }
+    const replaced = await hasToken(req.params.id);
+    const token = await issueToken(req.params.id);
+    logger.info(`Personal token ${replaced ? 'replaced' : 'created'} for ${member.username}`);
+    res.json({ username: member.username, token, replaced });
   } catch (e: unknown) { routeError(res, e); }
 });
 

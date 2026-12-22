@@ -3,6 +3,9 @@ import { z } from 'zod';
 import {
   collectPosts, getBotState, getPostSettings, markPosted, nextSummaryTime, saveBotState, savePostSettings,
 } from '../lib/discordPosts';
+import { db } from '../db';
+import { getLeaderboard } from '../lib/leaderboard';
+import { requestLink } from '../lib/requests';
 import { routeError } from '../lib/routeError';
 
 // Mounted behind requireAdmin.
@@ -71,6 +74,42 @@ router.post('/posted', async (req, res) => {
   try {
     await markPosted(parsed.data.ids);
     res.json({ ok: true });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+const linkSchema = z.object({
+  discordId: channelId,
+  discordName: z.string().trim().min(1).max(100),
+  username: z.string().trim().min(1).max(64),
+});
+
+// POST /api/discord/links — a Discord user says which member they are. An officer decides.
+router.post('/links', async (req, res) => {
+  const parsed = linkSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: 'Invalid payload' }); return; }
+  try {
+    res.json(await requestLink(parsed.data.discordId, parsed.data.discordName, parsed.data.username));
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /api/discord/members/:discordId — the member a Discord user is linked to, with their last 7 days
+router.get('/members/:discordId', async (req, res) => {
+  try {
+    const member = await db.get(
+      "SELECT id, username FROM members WHERE discord_id = ? AND status = 'approved'", [req.params.discordId]);
+    if (!member) { res.status(404).json({ error: 'Not linked to a member' }); return; }
+    const [ships, blueprints, ...boards] = await Promise.all([
+      db.all('SELECT name, COUNT(*) AS count FROM member_ships WHERE member_id = ? GROUP BY name ORDER BY name', [member.id]),
+      db.get('SELECT COUNT(*) AS count FROM member_blueprints WHERE member_id = ?', [member.id]),
+      ...['sessions', 'payout', 'mining', 'salvage', 'refining'].map(m => getLeaderboard(m, 'week', 100_000)),
+    ]);
+    res.json({
+      ...member,
+      ships,
+      blueprintCount: blueprints.count,
+      week: boards.flatMap(({ metric, unit, entries }) =>
+        entries.filter(e => e.username === member.username && e.value > 0).map(e => ({ metric, unit, rank: e.rank, value: e.value }))),
+    });
   } catch (e: unknown) { routeError(res, e); }
 });
 

@@ -95,8 +95,8 @@ export async function collectPosts() {
 
   await db.run("DELETE FROM discord_posts WHERE created_at < datetime('now', ?)", [MAX_WAIT]);
   // Someone who was approved or rejected in the meantime is no longer waiting.
-  await db.run(`DELETE FROM discord_posts WHERE category = 'approvals' AND json_extract(payload, '$.username')
-                NOT IN (SELECT username FROM members WHERE status = 'pending')`);
+  await db.run(`DELETE FROM discord_posts WHERE category = 'approvals' AND json_extract(payload, '$.id')
+                NOT IN (SELECT id FROM members WHERE status = 'pending' UNION SELECT discord_id FROM link_requests)`);
 
   const posts = [];
   for (const category of CATEGORIES) {

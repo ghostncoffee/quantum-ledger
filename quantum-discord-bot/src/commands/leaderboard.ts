@@ -1,17 +1,8 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction, escapeMarkdown } from 'discord.js';
 import { fetchLeaderboard, StatsPeriod } from '../lib/orgClient';
 import { formatAmount } from '../lib/format';
-import { EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS } from '../lib/labels';
+import { BOARDS, EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS } from '../lib/labels';
 
-const BOARDS: Record<string, string> = {
-  sessions: 'Sessions',
-  payout: 'Payout',
-  hauling: 'Hauling',
-  contract: 'Contracts',
-  mining: 'Mining',
-  salvage: 'Salvage',
-  refining: 'Refining',
-};
 const MEDALS = ['🥇', '🥈', '🥉'];
 
 export const data = new SlashCommandBuilder()

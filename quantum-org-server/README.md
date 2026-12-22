@@ -13,6 +13,8 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 - **Org statistics** — active members and session counts by type, for today, the last 7 or 30 days, or all time
 - **Member approval system** — new members start as `pending`; an admin must approve them before their data appears in stats
 - **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings. Managing needs a separate admin token
+- **Personal tokens** — each member can have their own token, so nobody else can upload under their name and one person can be cut off alone
+- **Operations** — upcoming org operations and who signed up, planned in Discord
 - **Discord posts** — weekly summaries, blueprint unlocks and approval requests through the [Quantum Discord Bot](../quantum-discord-bot/), each with its own on/off switch and channel
 - **Org name** — configurable display name shown in the dashboard header and browser title
 
@@ -100,14 +102,29 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 |---|---|
 | **Overview** | Org stats (last 7 days) + a leaderboard for sessions, payout, hauling, contracts, mining, salvage or refining |
 | **Activity** | Incoming activity feed (last 50 entries) |
-| **Members** | Pending approvals section (if any) + approved member list |
+| **Members** | Approved members. Admins also see who is waiting and who was removed, and can approve, remove, restore and create personal tokens |
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
-| **Settings** | Org name and Discord posts (admin only) |
+| **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
+| **Settings** | Org name, member tokens and Discord posts (admin only) |
 
 ### Member approval
 
 When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
+
+**Remove** hides a member and everything they uploaded, and stops their personal token. Nothing is deleted, so **Restore** brings it all back. A removed member still knows the shared token, so also switch on **Only accept personal tokens** to shut them out completely.
+
+### Personal tokens
+
+By default everyone uses the shared `AUTH_TOKEN`, so any member could upload under someone else's name. A personal token fixes that for one member at a time:
+
+- It always uploads as its owner, whatever handle is set in the app.
+- Once a member has one, the shared token can no longer upload under their name.
+- Removing the member stops it at once.
+
+Members get theirs with `/link` and `/token` in Discord, or an officer creates one with **Create token** in the **Members** tab and passes it on. It is only shown once, because the server keeps just a hash. The member pastes it into the app's **Settings** as the org's **Auth token**. Creating another one replaces it.
+
+When everyone has their own, switch on **Only accept personal tokens** under **Settings**. The shared token then stops working everywhere. The Discord bot needs `ORG_SERVER_ADMIN_TOKEN` for that.
 
 ### Discord posts
 
@@ -117,7 +134,7 @@ With the [Quantum Discord Bot](../quantum-discord-bot/) connected, the **Setting
 |---|---|
 | **Weekly summary** | Mondays at 09:00 UTC, about the last 7 days. The first one comes on the Monday after you switch it on |
 | **Blueprint unlocks** | When an approved member unlocks a blueprint. What an app sends when it first connects isn't posted |
-| **Approval requests** | When someone new is waiting to be approved |
+| **Approval requests** | When someone new is waiting to be approved, or a Discord user says a member name is theirs |
 
 To list its channels here, the bot needs `ORG_SERVER_ADMIN_TOKEN` in its own `.env`. It checks for posts once a minute. If it is offline, posts wait for up to 7 days.
 
@@ -128,7 +145,7 @@ The dashboard uses two independent polling intervals to keep API traffic low:
 | Tier | Interval | What it refreshes |
 |---|---|---|
 | Fast | 60 s | Health, org stats, activity feed |
-| Slow | 5 min | Members, ships, blueprints, leaderboard |
+| Slow | 5 min | Members, requests, ships, blueprints, operations, leaderboard |
 
 ---
 
@@ -149,7 +166,7 @@ DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days); the activ
 
 ## API overview
 
-All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`. Routes marked *admin* need `ADMIN_TOKEN` instead, which works everywhere.
+All routes except `GET /api/health` require `Authorization: Bearer <token>`, with the shared `AUTH_TOKEN` or a member's personal token. Routes marked *admin* need `ADMIN_TOKEN` instead, which works everywhere.
 
 ### Upload endpoints (`POST`)
 
@@ -177,7 +194,9 @@ All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`
 | `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |
 | `/api/leaderboard/hauling`, `/contract` | `period`, `limit` | The same, for hauls or contracts only (UEC) |
 | `/api/leaderboard/mining`, `/salvage`, `/refining` | `period`, `limit` | Top members by SCU of ore checked in, salvage checked in, or refined output |
-| `/api/settings` | — | The org name, as `clanName` |
+| `/api/ops` | — | Operations that aren't over, with their sign-ups |
+| `/api/requests` | — | *Admin.* New members and Discord links waiting for an officer |
+| `/api/settings` | — | The org name, as `clanName`, and `personalTokensOnly` |
 | `/api/discord` | — | *Admin.* Discord post settings and the bot's channels |
 
 Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
@@ -185,7 +204,7 @@ Leaderboard payouts are the full agreed amount plus bonus of each haul or contra
 ### Settings (`PATCH /api/settings`, *admin*)
 
 ```json
-{ "clanName": "My Org" }
+{ "clanName": "My Org", "personalTokensOnly": true }
 ```
 
 ### Discord posts (`PATCH /api/discord`, *admin*)
@@ -202,15 +221,26 @@ The categories are `summary`, `blueprints` and `approvals`. The bot uses `POST /
 { "status": "approved" }
 ```
 
-Valid values: `approved`, `rejected`, `pending`.
+Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also ends the member's personal token.
+
+### Other member routes (*admin*)
+
+| Route | Body | Description |
+|---|---|---|
+| `POST /api/members/:id/token` | — | Creates a member's personal token and returns it once |
+| `POST /api/requests/member/:id` | `{ approve }` | Decides on a new member. `409` if someone already did |
+| `POST /api/requests/link/:discordId` | `{ approve }` | Decides on a Discord link. Approving also approves the member |
+
+The bot plans operations and handles sign-ups through the *admin* routes under `/api/ops`.
 
 ---
 
 ## Security model
 
 - `AUTH_TOKEN` and `ADMIN_TOKEN` are generated using `crypto.randomBytes(32)` — 256 bits of entropy each.
-- All API routes except `GET /api/health` require one of them as a Bearer header.
-- Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name. Approving members and changing settings needs `ADMIN_TOKEN`.
+- Personal tokens are just as long. Only their SHA-256 hash is stored.
+- All API routes except `GET /api/health` require one of these as a Bearer header.
+- Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name that has no personal token. Approving members and changing settings needs `ADMIN_TOKEN`.
 - The desktop app sends org API calls through its local backend, so the token never reaches the app's own window. The admin dashboard does store it, in the `localStorage` of the browser you sign in with.
 - For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
 - Never commit `.env` or the `data/` directory — both are in `.gitignore`.

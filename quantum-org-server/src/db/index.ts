@@ -117,6 +117,42 @@ CREATE TABLE IF NOT EXISTS discord_posts (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS member_tokens (
+  member_id TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS link_requests (
+  discord_id TEXT PRIMARY KEY,
+  discord_name TEXT NOT NULL,
+  username TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ops (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  starts_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL,
+  roles TEXT NOT NULL,
+  channel_id TEXT,
+  message_id TEXT,
+  event_id TEXT,
+  cancelled INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS op_signups (
+  op_id TEXT NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+  discord_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  ship TEXT,
+  signed_up_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (op_id, discord_id)
+);
+
 CREATE TABLE IF NOT EXISTS clan_stats (
   id TEXT PRIMARY KEY,
   stat_type TEXT NOT NULL,
@@ -139,4 +175,7 @@ export async function initDb(): Promise<void> {
   // existing rows stay visible after a server upgrade).
   await db.run("ALTER TABLE members ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'")
     .catch(() => { /* column already exists — safe to ignore */ });
+  await db.run('ALTER TABLE members ADD COLUMN discord_id TEXT')
+    .catch(() => { /* column already exists — safe to ignore */ });
+  await db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_members_discord ON members(discord_id)');
 }

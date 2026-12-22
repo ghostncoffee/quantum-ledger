@@ -19,6 +19,9 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The dashboard shows every leaderboard, for any period
 - The dashboard's **Ships** tab shows who owns each ship
 - The dashboard has a **Sign out** button
+- **Member management:** admins can remove and restore members in the dashboard, or with `/members` in Discord. Rejected members no longer disappear from the dashboard
+- **Personal tokens:** a member can have their own token, which always uploads as them. Nobody else can then use their name, and removing them stops it at once. **Settings** can switch off the shared token once everyone has one
+- **Operations** tab with upcoming org operations and who signed up, planned with the Discord bot
 - Docker images are also tagged with their version number, so update tools can follow new versions
 - The new optional [Quantum Discord Bot](../quantum-discord-bot/) shows org stats, leaderboards, ships and blueprints from this server
 
