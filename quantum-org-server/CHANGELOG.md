@@ -12,6 +12,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - **Discord bot:** it is now part of this server. If you ran the separate `quantum-discord-bot`, stop it, then paste its token into the dashboard's **Settings**. See [Discord bot](DISCORD.md)
 
 ### Added
+- Before this update changes the database, the server saves a copy next to it as `backup-before-update-2.db`. Deleting a member's data also deletes that copy
 - `payout` leaderboard, which the README listed but the server rejected
 - Leaderboard responses include the `unit` of their values
 - **Admin token:** approving members and changing settings needs the new `ADMIN_TOKEN`, generated on first start and saved in the data folder's `.env`. The shared token still syncs apps and opens the dashboard, view only

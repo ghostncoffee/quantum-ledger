@@ -13,6 +13,8 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - **Check your income after importing older logs.** Payouts found in them are added to your totals under the day they were paid
 
 ### Added
+- Before this update changes your database, the app saves a copy next to it as `backup-before-update-2.db`
+- Settings → Org sync warns you when your org's server address isn't encrypted
 - Each ship on Vehicles shows whether it is a **Pledge** or was bought **In-game**. Ships you already saved start as Not set. The origin is never sent to the org server
 - **Wipe** button in Settings: after a game wipe, clears your blueprints, inventory items and in-game ships from before it. Pledged ships, runs and accounting stay, and you can undo it. If your org's server is cleared, the app asks whether to clear yours too
 - macOS downloads for Intel and Apple Silicon, each as a disk image and a portable zip

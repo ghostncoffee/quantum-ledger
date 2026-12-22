@@ -46,6 +46,8 @@ The Server ID, Auth Token and Admin Token are generated on first start and saved
 
 **Data persistence:** the SQLite database and the generated Server ID and tokens are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
+Before an update that changes the database, the server saves a copy in the same folder, such as `backup-before-update-2.db`. To go back, stop the server, move `clan-data-server.db` away, rename the copy to `clan-data-server.db`, and start the version you had. The copy is as large as the database, and you can delete it once the update works.
+
 **Updating to the latest image:**
 
 ```bash
@@ -118,6 +120,7 @@ When a member connects the desktop app for the first time their account is creat
 
 - Their app may still be syncing, so the server refuses uploads under that name from then on. It keeps only a hash of the name for this, not the name itself.
 - To let them back in, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
+- The copy the server saved before an update is deleted too, because it still holds their data.
 - Some copies are out of the server's reach: messages already posted in Discord, your own backups of the data folder, and names in the server's log output. If they never linked their Discord account, operation sign-ups they made under their Discord name stay too.
 
 ### Game wipe
