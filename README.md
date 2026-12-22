@@ -49,3 +49,10 @@ docker compose up -d
 
 The versioned tags work with image-update-automation tools (e.g. Keel, Flux, Argo CD Image Updater) that watch a registry for new semver tags and roll deployments forward automatically. A version's tag is pushed again by every later change on `main` until the version number goes up, so pin an image digest if you need one that never changes.
 
+## License
+
+MIT — free to use, modify, and distribute.
+
+The exception is the telemetry schema in the desktop app, which is covered by the [Star Citizen Developer Terms and Licence](quantum-ledger/third_party/starcitizen-sdk/).
+
+*Not affiliated with Cloud Imperium Games or the Star Citizen project.*
