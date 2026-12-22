@@ -195,6 +195,8 @@ jobs:
     name: Publish latest release
     needs: [build-desktop, build-desktop-linux, build-org-server-exe]
     runs-on: ubuntu-latest
+    outputs:
+      new_tag: ${{ steps.tag.outputs.new_tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -218,18 +220,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: "Quantum Ledger v${{ steps.pkg.outputs.version }}"
+          name: "Development build (v${{ steps.pkg.outputs.version }} + latest changes)"
           prerelease: true
           make_latest: false
           body: |
             Automated build from the latest commit on `main` — ${{ github.sha }}
 
+            For stable versions, including macOS, see [all releases](https://github.com/${{ github.repository }}/releases).
+
             | File | What it is |
             |---|---|
-            | `Quantum Ledger-*-Setup-x64.exe` | Desktop app — Windows installer |
-            | `Quantum Ledger-*-Portable-x64.exe` | Desktop app — Windows portable, no install needed |
-            | `Quantum Ledger-*-x64.AppImage` | Desktop app — Linux, `chmod +x` then run |
-            | `Quantum Ledger-*-x64.deb` | Desktop app — Ubuntu / Debian, `sudo dpkg -i *.deb` |
+            | `*-Setup-x64.exe` | Desktop app — Windows installer |
+            | `*-Portable-x64.exe` | Desktop app — Windows portable, no install needed |
+            | `*-x86_64.AppImage` | Desktop app — Linux, `chmod +x` then run |
+            | `*-amd64.deb` | Desktop app — Ubuntu / Debian, `sudo dpkg -i *.deb` |
             | `quantum-org-server.exe` | Org server — Windows, self-contained |
 
             **Org server on Linux / VPS:** use the Docker image — `ghcr.io/ghostncoffee/quantum-org-server:latest`
@@ -239,6 +243,7 @@ jobs:
       # tracked in git (not just the rolling `latest`). Idempotent: skips if the
       # tag already exists, so ordinary commits that don't bump the version no-op.
       - name: Tag this version
+        id: tag
         run: |
           tag="v${{ steps.pkg.outputs.version }}"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
@@ -247,4 +252,15 @@ jobs:
             git tag "$tag" "${{ github.sha }}"
             git push origin "$tag"
             echo "Created $tag"
+            echo "new_tag=$tag" >> "$GITHUB_OUTPUT"
           fi
+
+  # ── Publish a versioned release whenever a new version was tagged ──────────
+  # Called directly because a tag pushed with GITHUB_TOKEN can't trigger it.
+  release:
+    name: Release
+    needs: publish
+    if: needs.publish.outputs.new_tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.publish.outputs.new_tag }}

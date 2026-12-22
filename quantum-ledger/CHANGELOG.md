@@ -2,6 +2,19 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [1.2.0] — 2026-06-20
+
+### Added
+- macOS downloads for Intel and Apple Silicon
+
+### Changed
+- Game log monitoring reads only the newly added lines instead of the whole file each time
+- The desktop app, org server and Discord bot now share one version number
+
+### Fixed
+- Blueprints are no longer missed after the game restarts and starts a new log
+- A log line that is still being written is no longer read before it is complete
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

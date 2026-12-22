@@ -2,6 +2,17 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [1.2.0] — 2026-06-20
+
+No changes to how the server behaves.
+
+### Added
+- Docker images are also tagged with their version number, so update tools can follow new versions
+- The new optional [Quantum Discord Bot](../quantum-discord-bot/) can post org stats, ships and blueprints from this server
+
+### Changed
+- The server, desktop app and Discord bot now share one version number
+
 ## [1.1.0] — 2026-06-11
 
 ### Added
