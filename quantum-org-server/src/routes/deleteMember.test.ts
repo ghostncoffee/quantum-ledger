@@ -18,6 +18,8 @@ async function main(): Promise<void> {
   const { cleanup } = await import('../jobs/cleanupOldData');
   const { aggregate } = await import('../jobs/aggregateStats');
   await initDb();
+  const backup = path.join(dataDir, 'backup-before-update-2.db');
+  fs.writeFileSync(backup, 'still names members');
 
   const app = express().use(express.json(), requireAuth);
   app.use('/upload', (await import('./upload')).default);
@@ -129,6 +131,7 @@ async function main(): Promise<void> {
   assert.equal((await hangar('Zebulon')).status, 200);
   assert.deepEqual((await admin('GET', '/deleted-members')).body, { count: 0 });
 
+  assert.equal(fs.existsSync(backup), false, 'the copy from before the update still held their data');
   console.log("deleting a member's data: ok");
 }
 

@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SettingsSection } from '@/components/SettingsSection';
 import { Field } from '@/components/ui/Field';
+import { Notice } from '@/components/ui/Notice';
 import { settingsApi } from '@/lib/api';
+
+/** Whether what is sent to this address can be read on the way. This computer itself is fine. */
+function isUnencrypted(address: string): boolean {
+  const url = address.trim();
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  return protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname);
+}
 
 /** The saved settings keep their original "clan" names, so existing setups carry on working. */
 export function OrgSyncSettings({ settings }: { settings: any }) {
@@ -77,6 +86,12 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           />
         </Field>
       </div>
+      {isUnencrypted(serverUrl) && (
+        <Notice kind="warning">
+          This address starts with http://, so your auth token and what you share are sent unencrypted. Others on the
+          same network could read them. Ask your org leader whether there is an https:// address.
+        </Notice>
+      )}
       <div className="space-y-2 text-xs text-slate-500">
         <p>
           <strong className="text-slate-400">What is shared:</strong> your handle, blueprints and ships, and

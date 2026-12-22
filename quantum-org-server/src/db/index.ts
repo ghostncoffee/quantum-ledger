@@ -2,6 +2,7 @@ import { createClient, type Client } from '@libsql/client';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config/env';
+import { backUpAndMigrate, backupPath } from './backup';
 
 if (!fs.existsSync(config.dataDir)) fs.mkdirSync(config.dataDir, { recursive: true });
 
@@ -173,7 +174,12 @@ CREATE TABLE IF NOT EXISTS server_settings (
 );
 `;
 
-export async function initDb(): Promise<void> {
+export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+
+/** The copy from before an update still names members whose data is deleted later. */
+export const deleteBackup = () => fs.rmSync(backupPath(DB_PATH), { force: true });
+
+async function migrate(): Promise<void> {
   await db.exec(CREATE_TABLES);
   // It holds the Discord bot's token, so only the server's own user may read it.
   // Does nothing on Windows, or where the folder's file system has no permissions.

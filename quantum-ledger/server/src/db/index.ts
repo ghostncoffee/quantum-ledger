@@ -1,6 +1,7 @@
 import { createClient, type Client } from '@libsql/client';
 import path from 'path';
 import fs from 'fs';
+import { backUpAndMigrate } from './backup';
 
 const DATA_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../../data'));
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -376,7 +377,9 @@ CREATE TABLE IF NOT EXISTS wipes (
 );
 `;
 
-export async function initDb() {
+export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+
+async function migrate() {
   await db.exec(CREATE_TABLES);
 
   const vehicleCols = (await db.all('PRAGMA table_info(vehicles)')).map((c: any) => c.name);
