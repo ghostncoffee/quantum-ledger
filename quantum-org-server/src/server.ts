@@ -6,7 +6,6 @@ import { initDb } from './db';
 import { requireAdmin, requireAuth } from './middleware/auth';
 import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit';
 import { logger } from './lib/logger';
-import { startAggregationJob } from './jobs/aggregateStats';
 import { startCleanupJob } from './jobs/cleanupOldData';
 import { botProcess, getBotConfig } from './lib/botProcess';
 
@@ -94,8 +93,7 @@ async function main(): Promise<void> {
     });
   }
 
-  // Background jobs
-  startAggregationJob();
+  // Background job
   startCleanupJob();
 }
 

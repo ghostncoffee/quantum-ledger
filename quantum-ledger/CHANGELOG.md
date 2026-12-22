@@ -41,6 +41,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - Org sync no longer sends where you checked in a mining bag or salvage haul, or where you refined. Settings → Org sync now says what is shared, who can see it and how long it is kept
 - Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
 - Starting a run opens it straight away
+- While the org server is unreachable or refuses the app, it tries again less and less often, up to every 15 minutes. Your own changes are still sent right away
 - Game log monitoring reads only the newly added lines instead of the whole file each time
 - The desktop app and org server now share one version number
 

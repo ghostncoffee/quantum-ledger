@@ -35,14 +35,11 @@ router.get('/', async (req, res) => {
       `SELECT m.id, m.username, m.status, m.first_seen, m.last_seen,
               m.discord_id IS NOT NULL AS has_discord,
               EXISTS (SELECT 1 FROM member_tokens t WHERE t.member_id = m.id) AS has_token,
-              COUNT(DISTINCT s.id)
+              (SELECT COUNT(*) FROM uploaded_sessions s WHERE s.member_id = m.id)
                 + COALESCE((SELECT SUM(t.session_count) FROM session_totals t WHERE t.member_id = m.id), 0) AS session_count,
-              COUNT(DISTINCT sh.id) AS ship_count
+              (SELECT COUNT(*) FROM member_ships sh WHERE sh.member_id = m.id) AS ship_count
          FROM members m
-         LEFT JOIN uploaded_sessions s  ON s.member_id  = m.id
-         LEFT JOIN member_ships     sh ON sh.member_id = m.id
         WHERE 1=1 ${statusFilter}
-        GROUP BY m.id
         ORDER BY m.last_seen DESC
         LIMIT ? OFFSET ?`,
       params,

@@ -286,13 +286,12 @@ The bot plans operations and handles sign-ups through the *admin* routes under `
 
 ---
 
-## Background jobs
+## Background job
 
-Two `node-cron` jobs run automatically in the background:
+One `node-cron` job runs automatically in the background:
 
 | Job | Schedule | What it does |
 |---|---|---|
-| `aggregateStats` | Every 15 min | Precalculates the org stats for each period |
 | `cleanupOldData` | Daily at 02:00 | Deletes sessions older than `DATA_RETENTION_DAYS`, after adding them to the all-time totals, and activity log entries older than 30 days |
 
 ---

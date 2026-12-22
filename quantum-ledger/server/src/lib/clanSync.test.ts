@@ -11,7 +11,9 @@ let sentFields: string[] = [];
 let onRequest: (() => Promise<void>) | null = null;
 let wipe: object | undefined;
 let sentBlueprints: any[] = [];
+let requests = 0;
 const org = http.createServer((req, res) => {
+  requests++;
   let body = '';
   req.on('data', chunk => { body += chunk; });
   req.on('end', async () => {
@@ -34,7 +36,7 @@ const org = http.createServer((req, res) => {
 async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
-  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe } = await import('./clanSync');
+  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, startHangarRetry, stopHangarRetry } = await import('./clanSync');
   await initDb();
   await new Promise<void>(resolve => org.listen(0, '127.0.0.1', resolve));
 
@@ -143,6 +145,35 @@ async function main(): Promise<void> {
   await queueHangarSync(game.id);
   assert.equal(received[2].length, 5);
   assert.equal(sentBlueprints.length, 2);
+
+  // While the server refuses the app, each try waits longer than the one before, up to 15 minutes.
+  status = 503;
+  let minute = 30;
+  Date.now = () => realNow() + minute * 60_000;
+  await queueHangarSync(game.id);
+  const realInterval = global.setInterval;
+  let tick = () => {};
+  global.setInterval = ((run: () => void) => { tick = run; return realInterval(() => {}, 1e9); }) as any;
+  startHangarRetry();
+  global.setInterval = realInterval;
+  await flushHangar();
+  const triedAt: number[] = [];
+  for (let i = 1; i <= 60; i++) {
+    minute++;
+    const before = requests;
+    tick();
+    await new Promise(r => setTimeout(r, 15));
+    if (requests > before) triedAt.push(i);
+  }
+  assert.deepEqual(triedAt, [4, 12, 27, 42, 57]); // three tries came before the first minute
+
+  // A change of the player's own doesn't wait, and success brings back the normal pace.
+  status = 200;
+  received = [];
+  await queueHangarSync(game.id);
+  assert.equal(received.length, 1);
+  assert.equal(await pending(), null);
+  stopHangarRetry();
   Date.now = realNow;
 
   console.log('clanSync hangar retry: ok');

@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS uploaded_sessions (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_dedupe ON uploaded_sessions(member_id, dedupe_hash);
+CREATE INDEX IF NOT EXISTS idx_sessions_member_type ON uploaded_sessions(member_id, session_type);
 CREATE INDEX IF NOT EXISTS idx_sessions_type ON uploaded_sessions(session_type);
 CREATE INDEX IF NOT EXISTS idx_sessions_occurred ON uploaded_sessions(occurred_at);
 
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS activity_log (
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_occurred ON activity_log(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_activity_member ON activity_log(member_id, occurred_at);
 
 CREATE TABLE IF NOT EXISTS member_ships (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -158,15 +160,6 @@ CREATE TABLE IF NOT EXISTS op_signups (
   PRIMARY KEY (op_id, discord_id)
 );
 
-CREATE TABLE IF NOT EXISTS clan_stats (
-  id TEXT PRIMARY KEY,
-  stat_type TEXT NOT NULL,
-  time_period TEXT NOT NULL,
-  value TEXT NOT NULL,
-  calculated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE(stat_type, time_period)
-);
-
 CREATE TABLE IF NOT EXISTS server_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -181,6 +174,7 @@ export const deleteBackup = () => fs.rmSync(backupPath(DB_PATH), { force: true }
 
 async function migrate(): Promise<void> {
   await db.exec(CREATE_TABLES);
+  await db.run('DROP TABLE IF EXISTS clan_stats'); // earlier versions filled it, but nothing read it
   // It holds the Discord bot's token, so only the server's own user may read it.
   // Does nothing on Windows, or where the folder's file system has no permissions.
   try { fs.chmodSync(DB_PATH, 0o600); } catch { /* keeps working without */ }

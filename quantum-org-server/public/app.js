@@ -617,9 +617,21 @@
     stopPolling();
     refreshSlow();
     refreshFast();
-    slowTimer = setInterval(refreshSlow, SLOW_REFRESH_MS);
-    fastTimer = setInterval(refreshFast, FAST_REFRESH_MS);
+    slowTimer = setInterval(() => refreshIfVisible(refreshSlow), SLOW_REFRESH_MS);
+    fastTimer = setInterval(() => refreshIfVisible(refreshFast), FAST_REFRESH_MS);
   }
+
+  // A dashboard left open in a background tab catches up once someone looks at it again
+  let missed = new Set();
+  function refreshIfVisible(refresh) {
+    if (document.hidden) missed.add(refresh); else refresh();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !fastTimer) return;
+    const due = missed;
+    missed = new Set();
+    due.forEach(refresh => refresh());
+  });
 
   function stopPolling() {
     if (fastTimer) { clearInterval(fastTimer); fastTimer = null; }
