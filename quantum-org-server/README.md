@@ -102,7 +102,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 |---|---|
 | **Overview** | Org stats (last 7 days) + a leaderboard for sessions, payout, hauling, contracts, mining, salvage or refining |
 | **Activity** | Incoming activity feed (last 50 entries) |
-| **Members** | Approved members. Admins also see who is waiting and who was removed, and can approve, remove, restore and create personal tokens |
+| **Members** | Approved members. Admins also see who is waiting and who was removed, and can approve, remove, restore, create personal tokens and delete someone's data |
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
@@ -113,6 +113,12 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
 
 **Remove** hides a member and everything they uploaded, and stops their personal token. Nothing is deleted, so **Restore** brings it all back. A removed member still knows the shared token, so also switch on **Only accept personal tokens** to shut them out completely.
+
+**Delete data** erases a member for good, for example when they ask you to. It deletes their sessions, activity, all-time totals, ships, blueprints, operation sign-ups, Discord link and personal token, and can't be undone.
+
+- Their app may still be syncing, so the server refuses uploads under that name from then on. It keeps only a hash of the name for this, not the name itself.
+- To let them back in, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
+- Some copies are out of the server's reach: messages already posted in Discord, your own backups of the data folder, and names in the server's log output. If they never linked their Discord account, operation sign-ups they made under their Discord name stay too.
 
 ### Personal tokens
 
@@ -239,6 +245,9 @@ Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also en
 
 | Route | Body | Description |
 |---|---|---|
+| `DELETE /api/members/:id` | — | Deletes everything stored about a member, for good, and blocks their name |
+| `GET /api/deleted-members` | — | How many deleted names are blocked |
+| `POST /api/deleted-members/allow` | `{ username }` | Lets a deleted member's name upload again |
 | `POST /api/members/:id/token` | — | Creates a member's personal token and returns it once |
 | `POST /api/requests/member/:id` | `{ approve }` | Decides on a new member. `409` if someone already did |
 | `POST /api/requests/link/:discordId` | `{ approve }` | Decides on a Discord link. Approving also approves the member |

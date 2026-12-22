@@ -143,7 +143,7 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
 - Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
-- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay. Turning org sync off stops new uploads but doesn't remove what was already sent.
+- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried every minute until the server has them; session and blueprint uploads are not queued or retried.
 

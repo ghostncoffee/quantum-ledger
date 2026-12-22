@@ -91,7 +91,8 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
         <p>
           <strong className="text-slate-400">How long it is kept:</strong> sessions for 90 days unless your org
           changes that, and the activity feed for 30 days. Your all-time totals, blueprints and ships stay on the server.
-          Turning this off stops new uploads but doesn't remove what was already sent.
+          Turning this off stops new uploads but doesn't remove what was already sent. To have it deleted, ask your org's
+          officers. Messages already posted in Discord stay there.
         </p>
       </div>
     </SettingsSection>

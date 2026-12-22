@@ -123,6 +123,10 @@ CREATE TABLE IF NOT EXISTS member_tokens (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS deleted_names (
+  name_hash TEXT PRIMARY KEY
+);
+
 CREATE TABLE IF NOT EXISTS link_requests (
   discord_id TEXT PRIMARY KEY,
   discord_name TEXT NOT NULL,

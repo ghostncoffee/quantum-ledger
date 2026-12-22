@@ -119,11 +119,54 @@
     },
   };
 
+  // Deleting can't be undone, so it asks in a dialog that says what will be lost.
+  const deleteDialog = document.getElementById('delete-dialog');
+  const deleteConfirm = document.getElementById('delete-confirm');
+  function askToDelete(id, username) {
+    document.getElementById('delete-title').textContent = 'Delete all data of ' + username + '?';
+    document.getElementById('delete-error').textContent = '';
+    deleteConfirm.dataset.id = id;
+    deleteDialog.showModal();
+  }
+  document.getElementById('delete-cancel').addEventListener('click', () => deleteDialog.close());
+  deleteConfirm.addEventListener('click', async () => {
+    deleteConfirm.disabled = true;
+    try {
+      await api('/api/members/' + deleteConfirm.dataset.id, { method: 'DELETE' });
+      deleteDialog.close();
+      hideNewToken();
+      refreshSlow();
+      refreshFast();
+    } catch (e) {
+      handleAuthError(e);
+      document.getElementById('delete-error').textContent = 'Not deleted: ' + e.message;
+    } finally { deleteConfirm.disabled = false; }
+  });
+
+  document.getElementById('allow-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = document.getElementById('allow-name');
+    const status = document.getElementById('allow-status');
+    try {
+      await api('/api/deleted-members/allow', { method: 'POST', body: JSON.stringify({ username: name.value }) });
+      status.textContent = name.value.trim() + ' can join again. They will wait for approval after their app next uploads something.';
+      name.value = '';
+      refreshSlow();
+    } catch (err) {
+      handleAuthError(err);
+      status.textContent = err.message;
+    }
+  });
+
   // One listener for all rows: the server's Content-Security-Policy blocks inline onclick handlers
   document.getElementById('tab-members').addEventListener('click', e => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const { action, id } = btn.dataset;
+    if (action === 'delete') {
+      askToDelete(id, btn.closest('tr').cells[0].textContent);
+      return;
+    }
     const question = { 'Remove': 'Really remove?', 'Replace token': 'Really replace?' }[btn.textContent];
     if (question) {
       btn.textContent = question; // a second click goes ahead
@@ -163,7 +206,7 @@
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
           '<td>' + (m.has_token ? 'Yes' : '—') + '</td>' +
           '<td>' + button('pending', 'token', m.id, m.has_token ? 'Replace token' : 'Create token') +
-            button('reject', 'remove', m.id, 'Remove') + '</td>'
+            button('reject', 'remove', m.id, 'Remove') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
         : '')
     );
     document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
@@ -173,8 +216,16 @@
     renderRows('removed-table', null, removed, m =>
       '<td>' + esc(m.username) + '</td>' +
       '<td>' + fmtTime(m.last_seen) + '</td>' +
-      '<td>' + button('approve', 'restore', m.id, 'Restore') + '</td>'
+      '<td>' + button('approve', 'restore', m.id, 'Restore') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
     );
+  }
+
+  function renderDeleted({ count }) {
+    // Stays visible after the last one is let back in, so the confirmation can be read.
+    if (count) document.getElementById('deleted-section').hidden = false;
+    document.getElementById('deleted-hint').textContent = !count ? 'No names are blocked any more.' :
+      (count === 1 ? '1 deleted name is' : count + ' deleted names are') +
+      ' blocked from uploading. The server doesn\'t keep the names, so type one to let that person back in.';
   }
 
   // ── Operations ─────────────────────────────────────────────────────────────
@@ -455,9 +506,10 @@
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [members, requests, ships, blueprints, ops] = await Promise.all([
+      const [members, requests, deleted, ships, blueprints, ops] = await Promise.all([
         api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
         isAdmin ? api('/api/requests') : [],
+        isAdmin ? api('/api/deleted-members') : { count: 0 },
         api('/api/members/ships'),
         api('/api/blueprints'),
         api('/api/ops'),
@@ -466,6 +518,7 @@
 
       renderPending(requests);
       renderMembers(members);
+      renderDeleted(deleted);
       renderOps(ops);
 
       renderRows('ships-table', 'ships-empty', ships, s =>
