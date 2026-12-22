@@ -10,6 +10,7 @@
   const authStatus = document.getElementById('auth-status');
 
   let token = localStorage.getItem(TOKEN_KEY) || '';
+  let isAdmin = false;
   let fastTimer = null;
   let slowTimer = null;
 
@@ -153,12 +154,7 @@
 
   function handleAuthError(e) {
     if (e.status === 401) {
-      stopPolling();
-      localStorage.removeItem(TOKEN_KEY);
-      token = '';
-      dashboard.hidden = true;
-      authGate.hidden = false;
-      setStatus('Invalid auth token.', 'error');
+      signOut('That token isn\'t valid.', 'error');
       return true;
     }
     return false;
@@ -209,7 +205,7 @@
   async function refreshSlow() {
     try {
       const [allMembers, ships, blueprints, leaderboard] = await Promise.all([
-        api('/api/members?status=all&limit=500'),
+        api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
         api('/api/members/ships'),
         api('/api/blueprints'),
         api('/api/leaderboard/sessions?period=week&limit=10'),
@@ -264,13 +260,46 @@
 
   // ── Auth ───────────────────────────────────────────────────────────────────
 
+  function signOut(message, kind) {
+    stopPolling();
+    localStorage.removeItem(TOKEN_KEY);
+    token = '';
+    isAdmin = false;
+    tokenInput.value = '';
+    dashboard.hidden = true;
+    authGate.hidden = false;
+    setStatus(message || '', kind);
+  }
+
+  // Finds out what the token may do before loading anything that depends on it
+  async function connect() {
+    try {
+      isAdmin = (await api('/api/session')).isAdmin;
+    } catch (e) {
+      if (!handleAuthError(e)) setStatus('Could not reach the server. Try again in a moment.', 'error');
+      return;
+    }
+    localStorage.setItem(TOKEN_KEY, token);
+    document.getElementById('view-only').hidden = isAdmin;
+    document.getElementById('settings-tab').hidden = !isAdmin;
+    if (!isAdmin && document.getElementById('settings-tab').classList.contains('active')) {
+      document.querySelector('.tab[data-tab="overview"]').click();
+    }
+    startPolling();
+  }
+
   tokenSave.addEventListener('click', () => {
     const value = tokenInput.value.trim();
     if (!value) { setStatus('Enter a token.', 'error'); return; }
     token = value;
-    localStorage.setItem(TOKEN_KEY, token);
     setStatus('Connecting…', '');
-    startPolling();
+    connect();
+  });
+
+  document.getElementById('sign-out').addEventListener('click', () => signOut());
+  document.getElementById('admin-sign-in').addEventListener('click', () => {
+    signOut();
+    tokenInput.focus();
   });
 
   tokenInput.addEventListener('keydown', e => {
@@ -279,6 +308,6 @@
 
   if (token) {
     tokenInput.value = token;
-    startPolling();
+    connect();
   }
 })();

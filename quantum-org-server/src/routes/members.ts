@@ -2,17 +2,23 @@ import { Router } from 'express';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
 // GET /api/members
 //   ?status=approved (default) — only approved members (used by ledger proxy)
-//   ?status=pending             — only pending
-//   ?status=all                 — all members (used by admin dashboard)
+//   ?status=pending             — only pending (admin)
+//   ?status=all                 — all members (admin, used by the dashboard)
 router.get('/', async (req, res) => {
   const limit  = Math.min(Number(req.query.limit ?? 200), 500);
   const offset = Math.max(Number(req.query.offset ?? 0), 0);
   const status = String(req.query.status ?? 'approved');
+
+  if ((status === 'pending' || status === 'all') && !res.locals.isAdmin) {
+    res.status(403).json({ error: 'Only an admin can see members who aren\'t approved' });
+    return;
+  }
 
   const params: unknown[] = [];
   let statusFilter = '';
@@ -58,7 +64,7 @@ router.get('/ships', async (_req, res) => {
 });
 
 // PATCH /api/members/:id/status — approve, reject, or reset to pending
-router.patch('/:id/status', async (req, res) => {
+router.patch('/:id/status', requireAdmin, async (req, res) => {
   const { status } = req.body;
   if (!['approved', 'rejected', 'pending'].includes(status)) {
     res.status(400).json({ error: 'status must be approved, rejected, or pending' });
@@ -79,7 +85,10 @@ router.get('/:username', async (req, res) => {
       'SELECT id, username, status, first_seen, last_seen, metadata FROM members WHERE username = ?',
       [req.params.username],
     );
-    if (!member) { res.status(404).json({ error: 'Member not found' }); return; }
+    if (!member || (member.status !== 'approved' && !res.locals.isAdmin)) {
+      res.status(404).json({ error: 'Member not found' });
+      return;
+    }
 
     const [sessionCounts, recentActivity, ships] = await Promise.all([
       db.all(

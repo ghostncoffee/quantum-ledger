@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
+import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
@@ -16,7 +17,7 @@ router.get('/', async (_req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-router.patch('/', async (req, res) => {
+router.patch('/', requireAdmin, async (req, res) => {
   try {
     for (const key of ALLOWED_KEYS) {
       if (req.body[key] !== undefined) {

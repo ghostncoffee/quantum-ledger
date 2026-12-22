@@ -9,8 +9,8 @@
 <body>
   <div id="auth-gate">
     <h1>Clan Data Server</h1>
-    <p class="empty">Enter the server's auth token to view the dashboard.</p>
-    <input type="password" id="token-input" placeholder="Auth token" autocomplete="off" />
+    <p class="empty">Enter the admin token to manage the org, or the org's shared token to look around.</p>
+    <input type="password" id="token-input" placeholder="Admin or shared token" autocomplete="off" />
     <div><button id="token-save">Connect</button></div>
     <div id="auth-status"></div>
   </div>
@@ -18,8 +18,16 @@
   <div id="dashboard" hidden>
     <header>
       <h1 id="clan-title">Clan Data Server</h1>
-      <div id="server-info"></div>
+      <div class="header-side">
+        <div id="server-info"></div>
+        <button id="sign-out" class="btn-plain">Sign out</button>
+      </div>
     </header>
+
+    <div id="view-only" class="notice" hidden>
+      <span><strong>View only.</strong> You're signed in with the token every member has. Approving members and changing settings needs the admin token, which is <code>ADMIN_TOKEN</code> in the <code>.env</code> file in the server's data folder.</span>
+      <button id="admin-sign-in" class="btn-plain">Use admin token</button>
+    </div>
 
     <nav class="tab-bar">
       <button class="tab active" data-tab="overview">Overview</button>
@@ -30,7 +38,7 @@
       </button>
       <button class="tab" data-tab="ships">Ships</button>
       <button class="tab" data-tab="blueprints">Blueprints</button>
-      <button class="tab" data-tab="settings">Settings</button>
+      <button class="tab" data-tab="settings" id="settings-tab" hidden>Settings</button>
     </nav>
 
     <main>

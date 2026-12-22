@@ -12,12 +12,14 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'org-server-test-'));
   process.env.SERVER_ID = 'test';
   process.env.AUTH_TOKEN = 'test';
+  process.env.ADMIN_TOKEN = 'test-admin';
 
   const { db, initDb } = await import('../db');
   const { aggregate } = await import('../jobs/aggregateStats');
   await initDb();
 
   const app = express().use(express.json());
+  app.use((_req, res, next) => { res.locals.isAdmin = true; next(); });
   app.use('/upload', (await import('./upload')).default);
   app.use('/members', (await import('./members')).default);
   app.use('/stats', (await import('./stats')).default);

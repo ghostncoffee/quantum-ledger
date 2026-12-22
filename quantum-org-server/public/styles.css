@@ -177,3 +177,29 @@ tr:last-child td { border-bottom: none; }
 }
 .form-actions button:hover { opacity: 0.85; }
 .ok-text { color: var(--ok); font-size: 13px; }
+
+/* ── Sign-in state ───────────────────────────────────────────────────────── */
+.header-side { display: flex; align-items: center; gap: 16px; }
+.btn-plain {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-plain:hover { border-color: var(--accent); }
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+.notice strong { color: var(--text); }
