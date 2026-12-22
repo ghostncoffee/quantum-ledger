@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { db } from '../db';
-import { syncBlueprintDiscovery } from './clanSync';
+import { syncBlueprintDiscovery, syncBlueprintsBatch, type BlueprintDiscovery } from './clanSync';
+import { saveMissionAccepted, saveMissionEnded, saveMissionMarker } from './missions';
 
 interface WatcherState {
   guidMap: Map<string, { debugName: string; generator: string; contractDefinitionId: string | null }>;
@@ -14,9 +15,14 @@ const BLUEPRINT_CORRELATION_WINDOW_SEC = 5.0;
 const PATTERN_TIMESTAMP = /^<([0-9T:\-.Z]+)>/;
 const PATTERN_MARKER = /CreateMarker.*missionId \[([^\]]+)\].*generator name \[([^\]]+)\].*contract \[([^\]]+)\]/;
 const PATTERN_MARKER_DEF_ID = /contractDefinitionId\[([^\]]+)\]/;
-const PATTERN_ACCEPTED = /Added notification "Contract Accepted:.*?MissionId: \[([^\]]+)\]/;
+const PATTERN_ACCEPTED = /Added notification "Contract Accepted:\s*(.*?):? *" \[.*?MissionId: \[([^\]]+)\]/;
 const PATTERN_END_MISSION = /<EndMission>.*MissionId\[([^\]]+)\].*CompletionType\[(\w+)\].*Reason\[([^\]]+)\]/;
 const PATTERN_BLUEPRINT = /Added notification "Received Blueprint: ([^:]+):/;
+
+/** Drops the game's formatting tags, e.g. "Small Haul <EM4>[JS]*</EM4>". */
+function cleanTitle(raw: string): string | null {
+  return raw.replace(/<\/?EM\d*>/gi, '').replace(/\s+/g, ' ').trim() || null;
+}
 
 function parseLogTimestamp(line: string): number {
   const m = PATTERN_TIMESTAMP.exec(line);
@@ -49,10 +55,10 @@ function createWatcherState(): WatcherState {
   };
 }
 
-function recordMarker(state: WatcherState, guid: string, generator: string, contract: string, contractDefinitionId: string | null): void {
-  if (!state.guidMap.has(guid)) {
-    state.guidMap.set(guid, { debugName: contract, generator, contractDefinitionId });
-  }
+function recordMarker(state: WatcherState, guid: string, generator: string, contract: string, contractDefinitionId: string | null): boolean {
+  if (state.guidMap.has(guid)) return false;
+  state.guidMap.set(guid, { debugName: contract, generator, contractDefinitionId });
+  return true;
 }
 
 function recordAccepted(state: WatcherState, guid: string, ts: number): void {
@@ -88,26 +94,39 @@ function correlateBlueprint(state: WatcherState, ts: number): (typeof state.rece
   return best;
 }
 
-async function processLine(line: string, state: WatcherState, gameId: number): Promise<void> {
+/** Saves what a log line says. Returns the blueprint if the line added a new one. */
+async function processLine(line: string, state: WatcherState, gameId: number): Promise<BlueprintDiscovery | null> {
   const ts = parseLogTimestamp(line);
 
   const markerMatch = PATTERN_MARKER.exec(line);
   if (markerMatch) {
     const defIdMatch = PATTERN_MARKER_DEF_ID.exec(line);
-    recordMarker(state, markerMatch[1], markerMatch[2], markerMatch[3], defIdMatch ? defIdMatch[1] : null);
-    return;
+    const contractDefinitionId = defIdMatch ? defIdMatch[1] : null;
+    if (recordMarker(state, markerMatch[1], markerMatch[2], markerMatch[3], contractDefinitionId)) {
+      await saveMissionMarker(gameId, markerMatch[1], { debugName: markerMatch[3], generator: markerMatch[2], contractDefinitionId });
+    }
+    return null;
   }
 
   const acceptedMatch = PATTERN_ACCEPTED.exec(line);
   if (acceptedMatch) {
-    recordAccepted(state, acceptedMatch[1], ts);
-    return;
+    const guid = acceptedMatch[2];
+    recordAccepted(state, guid, ts);
+    const marker = state.guidMap.get(guid); // some missions never get one
+    await saveMissionAccepted(gameId, guid, ts, {
+      title: cleanTitle(acceptedMatch[1]),
+      debugName: marker?.debugName ?? null,
+      generator: marker?.generator ?? null,
+      contractDefinitionId: marker?.contractDefinitionId ?? null,
+    });
+    return null;
   }
 
   const endMatch = PATTERN_END_MISSION.exec(line);
   if (endMatch) {
     recordEnd(state, endMatch[1], endMatch[2], ts);
-    return;
+    await saveMissionEnded(gameId, endMatch[1], ts, endMatch[2]);
+    return null;
   }
 
   const blueprintMatch = PATTERN_BLUEPRINT.exec(line);
@@ -117,21 +136,47 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
     const missionGuid = corr?.guid ?? null;
     const missionDebugName = corr?.debugName ?? null;
     const missionTrigger = corr?.trigger ?? null;
+    const discoveredAt = new Date(ts * 1000).toISOString();
+    // The unique index treats NULLs as different, so it can't catch a repeated
+    // blueprint that has no mission. IS compares them as equal.
     const result = await db.run(
-      `INSERT OR IGNORE INTO blueprints (game_id, product_name, mission_guid, mission_debug_name, mission_trigger)
-       VALUES (?, ?, ?, ?, ?)`,
-      [gameId, productName, missionGuid, missionDebugName, missionTrigger]
+      `INSERT OR IGNORE INTO blueprints (game_id, product_name, mission_guid, mission_debug_name, mission_trigger, discovered_at)
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (
+         SELECT 1 FROM blueprints
+         WHERE game_id = ? AND product_name = ? AND mission_guid IS ? AND mission_trigger IS ?
+       )`,
+      [gameId, productName, missionGuid, missionDebugName, missionTrigger, discoveredAt,
+       gameId, productName, missionGuid, missionTrigger]
     );
-    if (result.rowsAffected > 0) {
-      void syncBlueprintDiscovery({
-        productName,
-        missionGuid,
-        missionDebugName,
-        missionTrigger,
-        discoveredAt: new Date().toISOString(),
-      });
-    }
+    if (result.rowsAffected > 0) return { productName, missionGuid, missionDebugName, missionTrigger, discoveredAt };
   }
+  return null;
+}
+
+async function processLineAndSync(line: string, state: WatcherState, gameId: number): Promise<void> {
+  const discovery = await processLine(line, state, gameId);
+  if (discovery) void syncBlueprintDiscovery(discovery);
+}
+
+/** Saves the missions and blueprints from one log file's lines, and counts the new ones. */
+export async function importLogLines(gameId: number, lines: string[]): Promise<{ missions: number; blueprints: number }> {
+  const countMissions = async () =>
+    Number((await db.get('SELECT COUNT(*) AS c FROM missions WHERE game_id = ?', [gameId]))?.c ?? 0);
+
+  const before = await countMissions();
+  const state = createWatcherState();
+  const discoveries: BlueprintDiscovery[] = [];
+  for (const line of lines) {
+    const discovery = await processLine(line, state, gameId);
+    if (discovery) discoveries.push(discovery);
+  }
+  if (discoveries.length > 0) {
+    void syncBlueprintsBatch(discoveries.map(d => ({
+      product_name: d.productName, mission_trigger: d.missionTrigger, discovered_at: d.discoveredAt,
+    })));
+  }
+  return { missions: (await countMissions()) - before, blueprints: discoveries.length };
 }
 
 export class LogMonitor {
@@ -215,7 +260,7 @@ export class LogMonitor {
       const lines = content.split('\n');
       for (const line of lines) {
         if (line) {
-          await processLine(line, this.state, this.gameId);
+          await processLineAndSync(line, this.state, this.gameId);
         }
       }
       this.lastPosition = Buffer.byteLength(content, 'utf-8');
@@ -265,7 +310,7 @@ export class LogMonitor {
 
       const { lines, consumedBytes } = splitCompleteLines(chunk);
       for (const line of lines) {
-        await processLine(line, this.state, this.gameId);
+        await processLineAndSync(line, this.state, this.gameId);
       }
       this.lastPosition += consumedBytes;
       // ponytail: utf-8 read at a byte offset; SC logs are ASCII so a multibyte char split won't happen

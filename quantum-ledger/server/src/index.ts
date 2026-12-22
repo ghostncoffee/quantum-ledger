@@ -15,6 +15,7 @@ import tradingRouter from './routes/trading';
 import salesRouter from './routes/sales';
 import craftingRouter from './routes/crafting';
 import contractsRouter from './routes/contracts';
+import missionsRouter from './routes/missions';
 import haulingRouter from './routes/hauling';
 import locationsRouter from './routes/locations';
 import expensesRouter from './routes/expenses';
@@ -31,6 +32,8 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   const listenPort = port ?? Number(process.env.PORT ?? 3001);
 
   app.use(cors({ origin: `http://localhost:${listenPort}` }));
+  // Log imports send every relevant line of a file, well over the 100 KB default.
+  app.use('/api/missions/import-log', express.json({ limit: '50mb' }));
   app.use(express.json());
 
   // Defence-in-depth: this server has no auth and binds to loopback only, but
@@ -63,6 +66,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   app.use('/api/sales', salesRouter);
   app.use('/api/crafting', craftingRouter);
   app.use('/api/contracts', contractsRouter);
+  app.use('/api/missions', missionsRouter);
   app.use('/api/hauling', haulingRouter);
   app.use('/api/locations', locationsRouter);
   app.use('/api/expenses', expensesRouter);

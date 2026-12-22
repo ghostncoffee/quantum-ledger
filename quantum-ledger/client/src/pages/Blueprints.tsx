@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blueprintsApi, gamesApi } from '@/lib/api';
 import { findStarCitizenGame, fmtDatetime } from '@/lib/utils';
-import { scanFiles, type ScanResult } from '@/lib/logImport';
+import { useLogImport } from '@/hooks/useLogImport';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
@@ -15,10 +15,6 @@ export function Blueprints() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<ScanResult | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importSuccess, setImportSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -52,51 +48,7 @@ export function Blueprints() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['blueprints'] }),
   });
 
-  const importMutation = useMutation({
-    mutationFn: (blueprints: unknown[]) => {
-      if (!starCitizenGameId) {
-        return Promise.reject(new Error('Star Citizen game record not found'));
-      }
-      return blueprintsApi.import(starCitizenGameId, blueprints);
-    },
-    onSuccess: () => {
-      setImportSuccess(true);
-      setTimeout(() => setImportSuccess(false), 3000);
-      qc.invalidateQueries({ queryKey: ['blueprints'] });
-    },
-    onError: err => {
-      setImportError(err instanceof Error ? err.message : String(err));
-    },
-  });
-
-  const handleFileSelect = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files) {
-      return;
-    }
-    setImportError(null);
-    setImportResult(null);
-    setImporting(true);
-
-    try {
-      const result = await scanFiles(Array.from(files));
-      if (!result.payload.blueprints.length) {
-        setImportError('No blueprints found in selected logs.');
-        setImportResult(result);
-        return;
-      }
-      setImportResult(result);
-      await importMutation.mutateAsync(result.payload.blueprints);
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setImporting(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    }
-  };
-
+  const { inputProps, importing, result: importResult, error: importError, clear } = useLogImport(starCitizenGameId);
   const handleImportClick = () => fileInputRef.current?.click();
 
   return (
@@ -109,19 +61,11 @@ export function Blueprints() {
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept=".log"
-            onChange={handleFileSelect}
-            className="hidden"
-            {...({ webkitdirectory: true, directory: true } as any)}
-          />
+          <input ref={fileInputRef} {...inputProps} />
           <Button onClick={handleImportClick} disabled={importing || !starCitizenGameId}>
             <FileSearch size={16} /> Import Game.log
           </Button>
-          <Button variant="secondary" onClick={() => setImportResult(null)} disabled={importing || !importResult}>
+          <Button variant="secondary" onClick={clear} disabled={importing || (!importResult && !importError)}>
             <FolderOpen size={16} /> Clear
           </Button>
         </div>
@@ -133,13 +77,14 @@ export function Blueprints() {
         <Card>
           <CardHeader>
             <CardTitle>Recent import</CardTitle>
-            {importSuccess && <span className="text-sm text-emerald-400">Imported.</span>}
+            <span className="text-sm text-emerald-400">Imported.</span>
           </CardHeader>
           <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard className="bg-[#0f1629]" label="Missions" value={String(importResult.missionsCount)} />
-            <StatCard className="bg-[#0f1629]" label="Blueprints" value={String(importResult.blueprintsCount)} />
-            <StatCard className="bg-[#0f1629]" label="Duplicate missions" value={String(importResult.duplicateMissions)} />
+            <StatCard className="bg-[#0f1629]" label="Log files read" value={String(importResult.files)} />
+            <StatCard className="bg-[#0f1629]" label="New blueprints" value={String(importResult.blueprints)} />
+            <StatCard className="bg-[#0f1629]" label="New missions" value={String(importResult.missions)} />
           </div>
+          <p className="mt-3 text-sm text-slate-400">Missions are listed on the Contracts page; anything already saved was skipped.</p>
         </Card>
       )}
 
