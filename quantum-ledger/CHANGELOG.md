@@ -25,6 +25,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - A **New Run** button in the sidebar, on every page. **All Runs** opens the runs list again
 - Runs can be renamed from their page
 - An **About** page below Settings, with the version, licence, credits and links
+- The app tells you when a new version is out, with a link to the download. It asks GitHub when it starts and once a day, and sends nothing about you. Turn it off in **Settings → New versions**
 - Forms say what is missing or isn't a number, and an action that fails shows why. Before, many did nothing
 
 ### Changed

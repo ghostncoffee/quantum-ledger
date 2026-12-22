@@ -1,5 +1,6 @@
 import { Card, CardTitle } from '@/components/ui/Card';
-import { GITHUB_URL } from '@/lib/utils';
+import { useUpdate } from '@/hooks/useUpdate';
+import { GITHUB_URL, releaseUrl } from '@/lib/utils';
 import logoSvg from '@/assets/logo.svg';
 
 function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -11,6 +12,7 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 }
 
 export function About() {
+  const update = useUpdate();
   return (
     <div className="space-y-4 max-w-2xl">
       <h1 className="text-2xl font-bold text-slate-100">About</h1>
@@ -21,6 +23,9 @@ export function About() {
           <div>
             <p className="text-lg font-semibold text-slate-100">Quantum Ledger</p>
             <p>Version {import.meta.env.VITE_APP_VERSION}</p>
+            {update?.version && (
+              <p><ExternalLink href={releaseUrl(update.version)}>Version {update.version} is available</ExternalLink></p>
+            )}
           </div>
         </div>
         <p>

@@ -212,6 +212,17 @@ export const settingsApi = {
   update: (settings: Record<string, unknown>) => put('/settings', settings),
 };
 
+// New versions of this app
+export interface UpdateStatus {
+  /** The newer version, or null when there is none or the check is turned off. */
+  version: string | null;
+  skipped: boolean;
+}
+export const updatesApi = {
+  status: (): Promise<UpdateStatus> => get('/updates'),
+  skip: (version: string) => post('/updates/skip', { version }),
+};
+
 // Clearing data after a game wipe
 export interface WipeChoice { blueprints: boolean; items: boolean; ships: boolean }
 export interface WipePreview {
