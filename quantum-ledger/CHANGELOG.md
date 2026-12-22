@@ -41,6 +41,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The desktop app and org server now share one version number
 
 ### Fixed
+- Runs with recorded sales can be deleted. The app first shows what changes: the run's sales and expenses leave your totals, and your inventory goes back to what it would be without the run
 - Crew sizes saved on Vehicles no longer go back to 1 each time the app starts. Sizes already lost can't be restored, so enter or import those ships again
 - Sums and numbers with commas work again in number fields
 - Entries added in Accounting count in the Accounting and Dashboard totals

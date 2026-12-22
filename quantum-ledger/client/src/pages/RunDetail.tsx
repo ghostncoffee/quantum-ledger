@@ -12,6 +12,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
+import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
@@ -20,7 +21,7 @@ import { errorMessage, showError } from '@/lib/errors';
 import { formProblem, isNumber } from '@/lib/formProblem';
 import { mergeOreNames } from '@/lib/ores';
 import { useTelemetry } from '@/hooks/useTelemetry';
-import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, AlertTriangle, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
 
 // ─── Mining form types — defined outside component so they never change identity ──
 type MineLineForm = { material: string; scu: string; quality: string; is_inert: boolean };
@@ -2571,39 +2572,6 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
   );
 }
 
-// ─── Delete Run confirmation modal ────────────────────────────────────────────
-function DeleteRunModal({ runId, runTitle, open, onClose }: { runId: number; runTitle: string; open: boolean; onClose: () => void }) {
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  const del = useMutation({
-    mutationFn: () => runsApi.remove(runId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['runs'] });
-      navigate('/runs');
-    },
-  });
-  return (
-    <Modal open={open} onClose={onClose} title="Delete Run">
-      <div className="space-y-4">
-        <div className="flex gap-3 items-start">
-          <AlertTriangle size={20} className="text-red-400 mt-0.5 shrink-0" />
-          <p className="text-sm text-slate-300">
-            Permanently delete <strong className="text-slate-100">"{runTitle}"</strong>?
-            All mining entries, refining jobs, trading entries, crafting jobs, contracts, expenses, and crew assignments will be removed.
-            This cannot be undone.
-          </p>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" onClick={() => del.mutate()} disabled={del.isPending}>
-            <Trash2 size={13} /> {del.isPending ? 'Deleting…' : 'Delete Run'}
-          </Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 // ─── Sub-panel: Salvage ───────────────────────────────────────────────────────
 function SalvagePanel({ runId, currency: _currency }: { runId: number; currency: string }) {
   const qc = useQueryClient();
@@ -2821,6 +2789,7 @@ export function RunDetail() {
   const runId = Number(id);
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('overview');
+  const navigate = useNavigate();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const telemetry = useTelemetry();
 
@@ -3050,7 +3019,7 @@ export function RunDetail() {
         {tab === 'crew' && <CrewPanel runId={runId} currency={currency} profit={r.profit} playerCrewMemberId={playerCrewMemberId} />}
       </div>
 
-      <DeleteRunModal runId={runId} runTitle={r.title || `Run #${r.id}`} open={deleteOpen} onClose={() => setDeleteOpen(false)} />
+      {deleteOpen && <DeleteRunModal run={r} onClose={() => setDeleteOpen(false)} onDeleted={() => navigate('/runs')} />}
     </div>
   );
 }

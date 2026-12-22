@@ -46,7 +46,6 @@ async function main(): Promise<void> {
     ['DELETE', `/crew/${crew.body.id}`, undefined, /on a run or contract/],
     ['DELETE', `/vehicles/${vehicle.body.id}`, undefined, /used on a run/],
     ['POST', '/vehicles/hangar', { gameId, ships: [{ name: 'Mole', type: 'mining' }] }, /Nothing was changed/],
-    ['DELETE', `/runs/${run.body.id}`, undefined, /sales/],
   ];
   for (const [method, url, body, reason] of refused) {
     const res = await send(method, url, body);

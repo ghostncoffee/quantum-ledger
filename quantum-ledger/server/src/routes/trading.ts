@@ -88,13 +88,13 @@ router.delete('/:id', async (req, res) => {
   try {
     // Best-effort: reverse the inventory stock-in when a trading entry is removed
     const te = await db.get(`
-      SELECT te.commodity, te.quantity_bought, r.game_id
+      SELECT te.commodity, te.quantity_bought, te.run_id, r.game_id
       FROM trading_entries te
       JOIN runs r ON te.run_id = r.id
       WHERE te.id = ?
     `, [req.params.id]);
     if (te) {
-      await inventoryOut(te.game_id, te.commodity, te.quantity_bought, null, `Deleted trading entry: ${te.commodity}`);
+      await inventoryOut(te.game_id, te.commodity, te.quantity_bought, te.run_id, `Deleted trading entry: ${te.commodity}`);
     }
     await db.run('DELETE FROM trading_entries WHERE id = ?', [req.params.id]);
     res.json({ ok: true });

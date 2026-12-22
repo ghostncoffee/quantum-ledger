@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { deleteRun, previewRunDeletion } from '../lib/deleteRun';
 import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
 
 const router = Router();
@@ -177,9 +178,18 @@ router.post('/:id/complete', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+/** What deleting the run would change, shown before it is deleted. */
+router.get('/:id/deletion', async (req, res) => {
+  try {
+    const preview = await previewRunDeletion(Number(req.params.id));
+    if (!preview) return res.status(404).json({ error: 'This run has already been deleted.' });
+    res.json(preview);
+  } catch (e: unknown) { routeError(res, e); }
+});
+
 router.delete('/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM runs WHERE id = ?', [req.params.id]);
+    await deleteRun(Number(req.params.id));
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
