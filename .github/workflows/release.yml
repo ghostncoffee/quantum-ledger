@@ -39,7 +39,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name) || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || '' }}
 
@@ -78,11 +78,11 @@ jobs:
         shell: bash
         working-directory: quantum-ledger
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.check.outputs.tag && format('refs/tags/{0}', needs.check.outputs.tag) || '' }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -145,7 +145,7 @@ jobs:
       - name: Start each portable app
         run: bash scripts/smoke-test.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.name }}
           path: ${{ matrix.files }}
@@ -159,11 +159,11 @@ jobs:
       run:
         working-directory: quantum-org-server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.check.outputs.tag && format('refs/tags/{0}', needs.check.outputs.tag) || '' }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
@@ -177,7 +177,7 @@ jobs:
         shell: bash
         run: bash smoke-test.sh pkg-dist/quantum-org-server.exe
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-org-server
           path: quantum-org-server/pkg-dist/quantum-org-server.exe
@@ -189,7 +189,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.check.outputs.tag && format('refs/tags/{0}', needs.check.outputs.tag) || '' }}
 
@@ -211,13 +211,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           merge-multiple: true
           path: dist/
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.check.outputs.tag }}
           name: Quantum Ledger ${{ needs.check.outputs.tag }}
