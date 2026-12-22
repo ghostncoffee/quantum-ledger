@@ -3,6 +3,9 @@ import { twMerge } from 'tailwind-merge';
 
 export const GITHUB_URL = 'https://github.com/ghostncoffee/Quantum-Ledger';
 
+/** The page of one version, with its downloads and a link to what's new. */
+export const releaseUrl = (version: string) => `${GITHUB_URL}/releases/tag/v${version}`;
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

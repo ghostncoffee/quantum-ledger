@@ -3,6 +3,7 @@ import { Sidebar } from './Sidebar';
 import { BalancePrompts } from './BalancePrompts';
 import { OrgWipePrompt } from './OrgWipePrompt';
 import { ErrorMessages } from './ErrorMessages';
+import { UpdateNotice } from './UpdateNotice';
 
 export function Layout() {
   return (
@@ -10,6 +11,7 @@ export function Layout() {
       <Sidebar />
       <main className="flex-1 overflow-y-auto">
         <div className="p-6 max-w-7xl mx-auto">
+          <UpdateNotice />
           <OrgWipePrompt />
           <BalancePrompts />
           <Outlet />

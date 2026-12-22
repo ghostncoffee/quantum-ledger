@@ -132,6 +132,11 @@ router.put('/', async (req, res) => {
       return res.json({ success: true });
     }
 
+    if ('updateCheckEnabled' in body) {
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['updateCheckEnabled', String(Boolean(body.updateCheckEnabled))]);
+      return res.json({ success: true });
+    }
+
     const { logPath } = body;
     if (logPath == null) {
       return res.status(400).json({ error: 'logPath is required' });

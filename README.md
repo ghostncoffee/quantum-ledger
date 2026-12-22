@@ -59,6 +59,8 @@ Your data is stored locally:
 
 Nothing is uploaded unless you turn on org sync. It then sends your handle, completed sessions, blueprints and ships to your own org's server.
 
+The app asks GitHub when it starts and once a day whether a new version is out, without sending anything about you. You can [turn that off](quantum-ledger/README.md#new-versions).
+
 ## Quick start
 
 ### 1. Start the app

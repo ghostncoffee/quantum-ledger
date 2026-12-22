@@ -1,6 +1,6 @@
 # Quantum Ledger
 
-> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details.
+> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details and checking for new versions.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
@@ -53,6 +53,12 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Windows**: `%APPDATA%\Quantum Ledger\data\`
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
+
+### New versions
+
+When a new version is out, the app shows a notice with a link to its download. It doesn't update itself: download the same kind of file as before, close the app and install or run the new one. Your data stays where it is.
+
+To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
 
 ### Unsigned builds
 

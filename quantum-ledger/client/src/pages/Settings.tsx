@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { GameLogSettings } from '@/components/GameLogSettings';
 import { OrgSyncSettings } from '@/components/OrgSyncSettings';
 import { TelemetrySettings } from '@/components/TelemetrySettings';
+import { UpdateSettings } from '@/components/UpdateSettings';
 import { WipeSettings } from '@/components/WipeSettings';
 import { settingsApi } from '@/lib/api';
 
@@ -18,6 +19,7 @@ export function Settings() {
       <TelemetrySettings settings={settings} />
       <OrgSyncSettings settings={settings} />
       <WipeSettings />
+      <UpdateSettings settings={settings} />
     </div>
   );
 }
