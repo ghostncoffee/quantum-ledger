@@ -6,6 +6,7 @@ import { initDb, db } from './db';
 import { startLogMonitor, stopLogMonitor } from './lib/logMonitor';
 import { applyTelemetrySettings, stopTelemetry } from './lib/telemetryMonitor';
 import { startHangarRetry, stopHangarRetry } from './lib/clanSync';
+import { ownHostOnly } from './lib/ownHostOnly';
 
 import gamesRouter from './routes/games';
 import crewRouter from './routes/crew';
@@ -33,6 +34,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   const app = express();
   const listenPort = port ?? Number(process.env.PORT ?? 3001);
 
+  app.use(ownHostOnly);
   app.use(cors({ origin: `http://localhost:${listenPort}` }));
   // Log imports send every relevant line of a file, well over the 100 KB default.
   app.use('/api/missions/import-log', express.json({ limit: '50mb' }));

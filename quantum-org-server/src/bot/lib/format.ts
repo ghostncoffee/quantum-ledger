@@ -1,3 +1,8 @@
+import { escapeMarkdown } from 'discord.js';
+
+/** For text from members' apps, so that it can't format a message or hide a link behind other words. */
+export const plain = (text: string): string => escapeMarkdown(text, { maskedLink: true });
+
 export function joinWithLimit(lines: string[], maxLength: number): string {
   let result = '';
   for (let i = 0; i < lines.length; i++) {

@@ -32,7 +32,6 @@ async function main(): Promise<void> {
   // script and styles over https://, which this server doesn't speak. Every URL it uses
   // is relative, so behind an HTTPS proxy everything still loads over HTTPS.
   app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
-  app.use(express.json({ limit: '10mb' }));
 
   app.use((req, _res, next) => {
     logger.info(`${req.method} ${req.path}`);
@@ -42,6 +41,9 @@ async function main(): Promise<void> {
   // Admin dashboard (static; the dashboard itself authenticates against the API with a bearer token)
   app.use(express.static(path.join(__dirname, '../public')));
 
+  // Reads the request only once its sender is known to have a token.
+  const signedIn = [requireAuth, express.json({ limit: '2mb' })];
+
   // Unauthenticated
   app.use('/api/health', healthLimiter, healthRouter);
 
@@ -49,20 +51,24 @@ async function main(): Promise<void> {
   app.get('/api/session',     apiLimiter,    requireAuth, (_req, res) => {
     res.json({ isAdmin: res.locals.isAdmin });
   });
-  app.use('/api/upload',      uploadLimiter, requireAuth, uploadRouter);
-  app.use('/api/members',     apiLimiter,    requireAuth, membersRouter);
-  app.use('/api/stats',       apiLimiter,    requireAuth, statsRouter);
-  app.use('/api/blueprints',  apiLimiter,    requireAuth, blueprintsRouter);
-  app.use('/api/leaderboard', apiLimiter,    requireAuth, leaderboardRouter);
-  app.use('/api/settings',   apiLimiter,    requireAuth, settingsRouter);
-  app.use('/api/discord',    apiLimiter,    requireAuth, requireAdmin, discordRouter);
-  app.use('/api/requests',   apiLimiter,    requireAuth, requireAdmin, requestsRouter);
-  app.use('/api/deleted-members', apiLimiter, requireAuth, requireAdmin, deletedMembersRouter);
-  app.use('/api/ops',        apiLimiter,    requireAuth, opsRouter);
-  app.use('/api/wipe',       apiLimiter,    requireAuth, requireAdmin, wipeRouter);
+  app.use('/api/upload',      uploadLimiter, signedIn, uploadRouter);
+  app.use('/api/members',     apiLimiter,    signedIn, membersRouter);
+  app.use('/api/stats',       apiLimiter,    signedIn, statsRouter);
+  app.use('/api/blueprints',  apiLimiter,    signedIn, blueprintsRouter);
+  app.use('/api/leaderboard', apiLimiter,    signedIn, leaderboardRouter);
+  app.use('/api/settings',   apiLimiter,    signedIn, settingsRouter);
+  app.use('/api/discord',    apiLimiter,    signedIn, requireAdmin, discordRouter);
+  app.use('/api/requests',   apiLimiter,    signedIn, requireAdmin, requestsRouter);
+  app.use('/api/deleted-members', apiLimiter, signedIn, requireAdmin, deletedMembersRouter);
+  app.use('/api/ops',        apiLimiter,    signedIn, opsRouter);
+  app.use('/api/wipe',       apiLimiter,    signedIn, requireAdmin, wipeRouter);
 
   // Global error handler — never leak internal details to the client
   app.use((err: any, _req: any, res: any, _next: any) => {
+    if (err.status === 400 || err.status === 413) { // from express.json
+      res.status(err.status).json({ error: err.status === 413 ? 'That is too much data at once' : 'Invalid payload' });
+      return;
+    }
     logger.error('[unhandled error]', err);
     res.status(500).json({ error: 'Internal server error' });
   });

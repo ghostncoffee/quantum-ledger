@@ -3,14 +3,18 @@ import { periodFilter, type Period } from './period';
 
 interface AmountBoard { unit: 'UEC' | 'SCU'; types: string[]; value: string }
 
-const PAYOUT = `COALESCE(json_extract(s.session_data, '$.agreed_payout'), 0)
-              + COALESCE(json_extract(s.session_data, '$.bonus_payout'), 0)`;
+/** Far above any real session, and small enough that one absurd upload can't break a board's sum. */
+export const MAX_AMOUNT = 1e12;
+const capped = (value: string) => `MAX(-${MAX_AMOUNT}, MIN(${MAX_AMOUNT}, CAST(COALESCE(${value}, 0) AS REAL)))`;
+
+const PAYOUT = `(${capped("json_extract(s.session_data, '$.agreed_payout')")}
+               + ${capped("json_extract(s.session_data, '$.bonus_payout')")})`;
 
 // Looks each line up by its full path, so a malformed line counts as nothing
 // instead of failing the whole board.
 const scuTotal = (list: string, field: string) =>
-  `(SELECT SUM(json_extract(s.session_data, line.fullkey || '.${field}'))
-      FROM json_each(s.session_data, '$.${list}') line)`;
+  capped(`(SELECT SUM(${capped(`json_extract(s.session_data, line.fullkey || '.${field}')`)})
+      FROM json_each(s.session_data, '$.${list}') line)`);
 
 // Boards that add up an amount from the uploaded sessions themselves. Mining,
 // salvage and refining have no price when they are logged, so they rank by SCU.

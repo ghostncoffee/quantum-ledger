@@ -53,6 +53,11 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - Blueprints are no longer missed after the game restarts and starts a new log
 - A log line that is still being written is no longer read before it is complete
 
+### Security
+- The app's local server only answers requests addressed to this computer itself
+- The app's window can only open the app's own pages. Links still open in your browser
+- Updated Electron and the other packages the app is built with
+
 ## [1.1.0] — 2026-06-11
 
 ### Added

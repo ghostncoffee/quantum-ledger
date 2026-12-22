@@ -175,6 +175,9 @@ CREATE TABLE IF NOT EXISTS server_settings (
 
 export async function initDb(): Promise<void> {
   await db.exec(CREATE_TABLES);
+  // It holds the Discord bot's token, so only the server's own user may read it.
+  // Does nothing on Windows, or where the folder's file system has no permissions.
+  try { fs.chmodSync(DB_PATH, 0o600); } catch { /* keeps working without */ }
   // Idempotent migration: add status column to members (default 'approved' so
   // existing rows stay visible after a server upgrade).
   await db.run("ALTER TABLE members ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'")

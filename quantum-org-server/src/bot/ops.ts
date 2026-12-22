@@ -1,9 +1,9 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, EmbedBuilder, MessageFlags, StringSelectMenuBuilder,
-  StringSelectMenuInteraction, escapeMarkdown,
+  StringSelectMenuInteraction,
 } from 'discord.js';
 import { fetchLinkedMember, joinOp, leaveOp, Operation, OrgServerError, setOpShip } from './lib/orgClient';
-import { truncate } from './lib/format';
+import { plain, truncate } from './lib/format';
 import { EMBED_COLOR } from './lib/labels';
 
 const NO_SHIP = 'none';
@@ -25,7 +25,7 @@ export function buildOp(op: Operation) {
 
   const counts = op.roles.map((role) => op.signups.filter((s) => s.role === role.name));
   op.roles.forEach((role, i) => {
-    const people = counts[i].map((s) => `<@${s.discordId}>${s.ship ? ` (${escapeMarkdown(s.ship)})` : ''}`);
+    const people = counts[i].map((s) => `<@${s.discordId}>${s.ship ? ` (${plain(s.ship)})` : ''}`);
     embed.addFields({
       name: `${role.name} — ${people.length}${role.slots ? ` / ${role.slots}` : ''}`,
       value: truncate(people.join('\n') || '—', 1024),
@@ -97,7 +97,7 @@ export async function handleShipPick(interaction: StringSelectMenuInteraction): 
   const ship = interaction.values[0] === NO_SHIP ? null : interaction.values[0];
   try {
     const op = await setOpShip(id, interaction.user.id, ship);
-    await interaction.editReply({ content: ship ? `You're bringing your ${escapeMarkdown(ship)}.` : 'You\'re not bringing a ship.', components: [] });
+    await interaction.editReply({ content: ship ? `You're bringing your ${plain(ship)}.` : 'You\'re not bringing a ship.', components: [] });
     const channel = op.channelId ? interaction.client.channels.cache.get(op.channelId) : null;
     if (op.messageId && channel?.isTextBased()) await channel.messages.edit(op.messageId, buildOp(op));
   } catch (err) {
