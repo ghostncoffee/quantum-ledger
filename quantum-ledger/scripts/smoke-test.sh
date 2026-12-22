@@ -60,6 +60,13 @@ case "$(uname -s)" in
     for zip in *.zip; do
       dir="$(mktemp -d)"
       ditto -xk "$zip" "$dir"
+      if [[ "$zip" == *-arm64.zip && "$(uname -m)" != arm64 ]]; then
+        # An Intel Mac can't start it. Apple Silicon refuses an app without a valid signature.
+        codesign --verify --deep --strict "$dir/Quantum Ledger.app" || fail "$zip has no valid signature"
+        lipo -archs "$dir/Quantum Ledger.app/Contents/MacOS/Quantum Ledger" | grep -qx arm64 || fail "$zip is not an Apple Silicon app"
+        echo "NOT STARTED (needs an Apple Silicon Mac), signature OK: $zip"
+        continue
+      fi
       start_and_check "$zip" "pkill -x 'Quantum Ledger'" \
         "$dir/Quantum Ledger.app/Contents/MacOS/Quantum Ledger"
       count=1

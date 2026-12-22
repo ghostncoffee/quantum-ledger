@@ -68,7 +68,9 @@ jobs:
               quantum-ledger/release/*.AppImage
               quantum-ledger/release/*.deb
           - name: macOS
-            os: macos-latest
+            # GitHub is often out of Apple Silicon Macs. This one builds both apps, but
+            # can only start the Intel one, so the other's signature is checked instead.
+            os: macos-26-intel
             files: |
               quantum-ledger/release/*.dmg
               quantum-ledger/release/*.zip
@@ -137,9 +139,9 @@ jobs:
           test -f "release/mac/$modules/darwin-x64/index.node"
           test -f "release/mac-arm64/$modules/darwin-arm64/index.node"
 
-      # The Intel app needs Rosetta to run on the Apple Silicon runner.
+      # On an Apple Silicon runner, the Intel app needs Rosetta to run.
       - name: Install Rosetta
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
 
       - name: Start each portable app
