@@ -11,9 +11,11 @@
     "list-ships": "tsx src/scripts/dev-cli.ts list-ships"
   },
   "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
     "@libsql/client": "^0.14.0",
     "cors": "^2.8.5",
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "protobufjs": "^7.6.6"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

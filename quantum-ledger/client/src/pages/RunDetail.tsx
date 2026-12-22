@@ -1,4 +1,5 @@
 ﻿import { MathInput } from '@/components/ui/MathInput';
+import { LocationInput } from '@/components/ui/LocationInput';
 import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import { StatCard } from '@/components/ui/StatCard';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
 import { mergeOreNames } from '@/lib/ores';
+import { useTelemetry } from '@/hooks/useTelemetry';
 import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, AlertTriangle, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
 
 // ─── Mining form types — defined outside component so they never change identity ──
@@ -197,11 +199,11 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
               <>
                 <span className="text-slate-600">·</span>
                 <span className="text-xs text-slate-400 shrink-0">{selectedCount} bag{selectedCount !== 1 ? 's' : ''} selected</span>
-                <input
+                <LocationInput
                   placeholder="Location for all (e.g. ARC-L1 Covalex)"
                   className="flex-1 min-w-[180px] text-sm"
                   value={batchLoc}
-                  onChange={e => setBatchLoc(e.target.value)}
+                  onChange={setBatchLoc}
                   onKeyDown={e => { if (e.key === 'Enter') handleBatchCommit(); }}
                 />
                 <Button
@@ -444,11 +446,11 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                         Check in this bag at a station to enable refining.
                       </p>
                       <div className="flex gap-2 flex-wrap">
-                        <input
+                        <LocationInput
                           placeholder="Location (e.g. ARC-L1 Covalex)"
                           className="flex-1 min-w-[180px]"
                           value={commitLoc[bag.id] || ''}
-                          onChange={e => setCommitLoc(f => ({ ...f, [bag.id]: e.target.value }))}
+                          onChange={v => setCommitLoc(f => ({ ...f, [bag.id]: v }))}
                           onKeyDown={e => {
                             if (e.key === 'Enter') {
                               commitBag.mutate({ id: bag.id, location: commitLoc[bag.id] || '' });
@@ -509,7 +511,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
               <div className="mt-3 pt-3 border-t border-slate-700/40 grid grid-cols-3 gap-2">
                 <input placeholder="Material" value={entryForm.rawMaterial} onChange={e => setEntryForm(f => ({ ...f, rawMaterial: e.target.value }))} />
                 <MathInput placeholder="Quantity (SCU)" value={entryForm.quantityRaw} onChange={e => setEntryForm(f => ({ ...f, quantityRaw: e.target.value }))} />
-                <input placeholder="Location" value={entryForm.location} onChange={e => setEntryForm(f => ({ ...f, location: e.target.value }))} />
+                <LocationInput placeholder="Location" value={entryForm.location} onChange={v => setEntryForm(f => ({ ...f, location: v }))} />
                 <Button size="sm" className="col-span-3 sm:col-span-1" onClick={() => {
                   if (!entryForm.rawMaterial || !entryForm.quantityRaw) return;
                   addEntry.mutate({ runId, rawMaterial: entryForm.rawMaterial, quantityRaw: Number(entryForm.quantityRaw), location: entryForm.location || undefined });
@@ -818,7 +820,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                         </div>
                         <div className="w-36">
                           <p className="text-xs text-slate-500 mb-1">Location (opt.)</p>
-                          <input value={qs.location} onChange={e => setQuickSale(f => ({ ...f, [rj.id]: { ...f[rj.id]!, location: e.target.value } }))} placeholder="Where sold" />
+                          <LocationInput value={qs.location} onChange={v => setQuickSale(f => ({ ...f, [rj.id]: { ...f[rj.id]!, location: v } }))} placeholder="Where sold" />
                         </div>
                         {qs.qty && qs.price && (
                           <span className="text-sm text-emerald-400 font-semibold pb-0.5">
@@ -856,7 +858,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
           <input placeholder="Commodity" value={saleForm.commodity} onChange={e => setSaleForm(f => ({ ...f, commodity: e.target.value }))} />
           <MathInput placeholder="Qty sold (SCU)" value={saleForm.quantitySold} onChange={e => setSaleForm(f => ({ ...f, quantitySold: e.target.value }))} />
           <MathInput placeholder="Price per unit" value={saleForm.pricePerUnit} onChange={e => setSaleForm(f => ({ ...f, pricePerUnit: e.target.value }))} />
-          <input placeholder="Location (optional)" value={saleForm.location} onChange={e => setSaleForm(f => ({ ...f, location: e.target.value }))} />
+          <LocationInput placeholder="Location (optional)" value={saleForm.location} onChange={v => setSaleForm(f => ({ ...f, location: v }))} />
           {saleForm.quantitySold && saleForm.pricePerUnit && (
             <div className="flex items-center text-emerald-400 text-sm font-semibold">
               = {fmtCurrency(Number(saleForm.quantitySold) * Number(saleForm.pricePerUnit), currency)}
@@ -973,7 +975,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
             )}
           </div>
           <MathInput placeholder="Price per box" value={buyForm.buyPricePerUnit} onChange={e => setBuyForm(f => ({ ...f, buyPricePerUnit: e.target.value }))} />
-          <input placeholder="Buy location" value={buyForm.buyLocation} onChange={e => setBuyForm(f => ({ ...f, buyLocation: e.target.value }))} />
+          <LocationInput placeholder="Buy location" value={buyForm.buyLocation} onChange={v => setBuyForm(f => ({ ...f, buyLocation: v }))} />
           <input placeholder="Planned sell location" value={buyForm.sellLocation} onChange={e => setBuyForm(f => ({ ...f, sellLocation: e.target.value }))} />
           {buyForm.boxQuantity && buyForm.buyPricePerUnit && (
             <div className="flex items-center text-red-400 text-sm font-semibold col-span-3">
@@ -1036,7 +1038,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                     <div className="flex gap-2">
                       <MathInput placeholder={`Qty (max ${remaining})`} className="w-28" value={sf.qty} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], qty: ev.target.value } }))} />
                       <MathInput placeholder="Price/unit" className="w-28" value={sf.price} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], price: ev.target.value } }))} />
-                      <input placeholder="Location" className="w-32" value={sf.location} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], location: ev.target.value } }))} />
+                      <LocationInput placeholder="Location" className="w-32" value={sf.location ?? ''} onChange={v => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], location: v } }))} />
                       <Button size="sm" onClick={() => {
                         if (!sf.qty || !sf.price) return;
                         recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, quantitySold: Number(sf.qty), pricePerUnit: Number(sf.price), location: sf.location || undefined });
@@ -2646,11 +2648,11 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
             {/* Check-in form */}
             {isCommitting && (
               <div className="flex gap-2 items-center mb-3 ml-5">
-                <input
+                <LocationInput
                   className="flex-1"
                   placeholder="Station / location (optional)"
                   value={commitLoc[h.id] || ''}
-                  onChange={e => setCommitLoc(f => ({ ...f, [h.id]: e.target.value }))}
+                  onChange={v => setCommitLoc(f => ({ ...f, [h.id]: v }))}
                 />
                 <Button size="sm" onClick={() => {
                   commitHaul.mutate({ id: h.id, loc: commitLoc[h.id] || '' });
@@ -2732,6 +2734,31 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
   );
 }
 
+// ─── In-game balance compared with what the run has logged ────────────────────
+function BalanceCheck({ start, latest, logged, active, currency }: {
+  start: number; latest: number; logged: number; active: boolean; currency: string;
+}) {
+  const actual = latest - start;
+  const gap = actual - logged;
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${fmtCurrency(n, currency)}`;
+  return (
+    <Card className="text-sm">
+      <CardHeader className="mb-2"><CardTitle>Balance check</CardTitle></CardHeader>
+      <div className="flex flex-wrap gap-x-8 gap-y-2">
+        <div><p className="text-xs text-slate-500">In game, start to {active ? 'now' : 'end'}</p><p className={profitColor(actual)}>{signed(actual)}</p></div>
+        <div><p className="text-xs text-slate-500">Logged on this run</p><p className={profitColor(logged)}>{signed(logged)}</p></div>
+        <div>
+          <p className="text-xs text-slate-500">Not logged</p>
+          <p className={Math.abs(gap) < 1 ? 'text-emerald-400' : 'text-amber-400'}>{Math.abs(gap) < 1 ? 'Nothing, it matches' : signed(gap)}</p>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">
+        Logged is revenue minus expenses and trade cargo bought. Crew payouts and money moved outside this run also show up as not logged.
+      </p>
+    </Card>
+  );
+}
+
 // ─── Main RunDetail page ──────────────────────────────────────────────────────
 const TABS = ['overview', 'mining', 'refining', 'salvage', 'trading', 'hauling', 'crafting', 'contracts', 'expenses', 'crew'] as const;
 type Tab = typeof TABS[number];
@@ -2742,6 +2769,7 @@ export function RunDetail() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('overview');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const telemetry = useTelemetry();
 
   const { data: run, isLoading } = useQuery({ queryKey: ['run', runId], queryFn: () => runsApi.get(runId) });
   const { data: allCrew = [] } = useQuery({ queryKey: ['crew'], queryFn: () => crewApi.list() });
@@ -2763,6 +2791,9 @@ export function RunDetail() {
 
   const r = run as any;
   const currency = r.currency || 'UEC';
+  // The live figure while playing, otherwise the last one the server has for this run
+  const latestBalance: number | null =
+    (r.status === 'active' && telemetry.inGame ? telemetry.balance : null) ?? r.latestBalance;
 
   // ── Player identity & My Earnings ──────────────────────────────────────────
   const playerCrewMember = (allCrew as any[]).find((m: any) => m.is_player === 1);
@@ -2838,6 +2869,13 @@ export function RunDetail() {
           sub={r.durationHours ? fmtDuration(r.durationHours) : undefined}
         />
       </div>
+
+      {r.start_balance != null && latestBalance != null && (
+        <BalanceCheck
+          start={r.start_balance} latest={latestBalance} logged={r.loggedChange}
+          active={r.status === 'active'} currency={currency}
+        />
+      )}
 
       {/* Tab nav */}
       <div className="flex gap-1 border-b border-[#1e2d4f] overflow-x-auto">

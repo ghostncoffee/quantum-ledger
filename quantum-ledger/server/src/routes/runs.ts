@@ -1,8 +1,16 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
 
 const router = Router();
+
+/** The in-game balance for a Star Citizen run that starts now. Backdated runs get none. */
+async function startBalance(gameId: number, startedAt?: string): Promise<number | null> {
+  if (startedAt && Math.abs(Date.now() - Date.parse(startedAt)) > 60_000) return null;
+  const game = await db.get('SELECT name FROM games WHERE id = ?', [gameId]);
+  return game?.name === 'Star Citizen' ? currentBalance() : null;
+}
 
 router.get('/', async (req, res) => {
   try {
@@ -82,13 +90,19 @@ router.get('/:id', async (req, res) => {
     const costs = (expenses as any[]).reduce((s: number, e: any) => s + e.amount, 0);
     const profit = revenue - costs;
 
+    // What the player's balance should have moved by, for comparison with the game's own figure.
+    // Cargo bought for trading isn't part of `costs`, but the money has left the account.
+    const cargo = await db.get('SELECT COALESCE(SUM(total_cost), 0) as t FROM trading_entries WHERE run_id = ?', [req.params.id]);
+    const loggedChange = profit - (cargo?.t ?? 0);
+    const latestBalance = run.status === 'active' ? balanceSince(run.started_at) : run.end_balance;
+
     let durationHours: number | null = null;
     if (run.started_at && run.ended_at) {
       const ms = new Date(run.ended_at).getTime() - new Date(run.started_at).getTime();
       durationHours = Math.round((ms / 3600000) * 100) / 100;
     }
 
-    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, profit, durationHours });
+    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, profit, durationHours, loggedChange, latestBalance });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -97,8 +111,8 @@ router.post('/', async (req, res) => {
   if (!gameId || !type) return res.status(400).json({ error: 'gameId and type required' });
   try {
     const result = await db.run(
-      'INSERT INTO runs (game_id, vehicle_id, type, title, location, started_at, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [gameId, vehicleId ?? null, type, title ?? null, location ?? null, startedAt ?? new Date().toISOString(), notes ?? null]
+      'INSERT INTO runs (game_id, vehicle_id, type, title, location, started_at, notes, start_balance) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [gameId, vehicleId ?? null, type, title ?? null, location ?? null, startedAt ?? new Date().toISOString(), notes ?? null, await startBalance(gameId, startedAt)]
     );
     const runId = result.lastInsertRowid;
 
@@ -124,9 +138,10 @@ router.put('/:id', async (req, res) => {
         location = COALESCE(?, location),
         started_at = COALESCE(?, started_at),
         ended_at = COALESCE(?, ended_at),
-        notes = COALESCE(?, notes)
+        notes = COALESCE(?, notes),
+        end_balance = CASE WHEN ? = 'active' THEN NULL ELSE end_balance END
       WHERE id = ?
-    `, [vehicleId ?? null, status ?? null, title ?? null, location ?? null, startedAt ?? null, endedAt ?? null, notes ?? null, req.params.id]);
+    `, [vehicleId ?? null, status ?? null, title ?? null, location ?? null, startedAt ?? null, endedAt ?? null, notes ?? null, status ?? null, req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
@@ -134,7 +149,14 @@ router.put('/:id', async (req, res) => {
 router.post('/:id/complete', async (req, res) => {
   try {
     const now = new Date().toISOString();
-    await db.run("UPDATE runs SET status = 'completed', ended_at = COALESCE(ended_at, ?) WHERE id = ?", [now, req.params.id]);
+    const run = await db.get('SELECT started_at, start_balance FROM runs WHERE id = ?', [req.params.id]);
+    // Without a start balance there is nothing to compare an end balance with.
+    const endBalance = run?.start_balance != null ? balanceSince(run.started_at) : null;
+    await db.run(
+      `UPDATE runs SET status = 'completed', ended_at = COALESCE(ended_at, ?), end_balance = COALESCE(end_balance, ?)
+       WHERE id = ?`,
+      [now, endBalance, req.params.id],
+    );
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

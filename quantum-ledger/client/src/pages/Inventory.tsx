@@ -1,4 +1,5 @@
 ﻿import { MathInput } from '@/components/ui/MathInput';
+import { LocationInput } from '@/components/ui/LocationInput';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi, gamesApi, miningApi } from '@/lib/api';
@@ -182,7 +183,7 @@ export function Inventory() {
           <input placeholder="Item name" value={newForm.item} onChange={e => setNewForm(f => ({ ...f, item: e.target.value }))} />
           <MathInput placeholder="Qty" value={newForm.quantity} onChange={e => setNewForm(f => ({ ...f, quantity: e.target.value }))} />
           <MathInput placeholder="Unit cost" value={newForm.unitCost} onChange={e => setNewForm(f => ({ ...f, unitCost: e.target.value }))} />
-          <input placeholder="Location" value={newForm.location} onChange={e => setNewForm(f => ({ ...f, location: e.target.value }))} />
+          <LocationInput placeholder="Location" value={newForm.location} onChange={v => setNewForm(f => ({ ...f, location: v }))} />
         </div>
         <Button className="mt-2" size="sm" onClick={() => {
           if (!newForm.item) return;

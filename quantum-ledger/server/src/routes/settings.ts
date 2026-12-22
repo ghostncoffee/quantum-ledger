@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
+import { applyTelemetrySettings } from '../lib/telemetryMonitor';
 import { testClanConnection, syncBlueprintsBatch, syncHangar } from '../lib/clanSync';
 
 const router = express.Router();
@@ -52,6 +53,8 @@ router.get('/', async (_req, res) => {
     // Never return the raw clan-sync auth token — only whether one is set.
     settings.clanAuthTokenSet = settings.clanAuthToken ? 'true' : 'false';
     delete settings.clanAuthToken;
+    settings.telemetryPassphraseSet = settings.telemetryPassphrase ? 'true' : 'false';
+    delete settings.telemetryPassphrase;
 
     res.json(settings);
   } catch (err) {
@@ -113,6 +116,27 @@ router.put('/', async (req, res) => {
         clanServerId: serverId,
         clanAuthTokenSet: Boolean(authToken),
       });
+    }
+
+    if ('telemetryEnabled' in body) {
+      const enabled = Boolean(body.telemetryEnabled);
+      // As with the clan token, blank means "keep the saved one".
+      let passphrase = String(body.telemetryPassphrase ?? '').trim();
+      if (!passphrase) {
+        const existing = await db.get('SELECT value FROM settings WHERE key = ?', ['telemetryPassphrase']);
+        passphrase = existing?.value ?? '';
+      }
+      if (enabled && !passphrase) {
+        return res.status(400).json({ error: "Paste the passphrase from the game's options first" });
+      }
+      // The game's own limits. Anything else can't be sent as a gRPC header.
+      if (!/^[\x20-\x7e]{0,128}$/.test(passphrase)) {
+        return res.status(400).json({ error: "That doesn't look like a game passphrase. Copy it from the game again" });
+      }
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['telemetryEnabled', String(enabled)]);
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['telemetryPassphrase', passphrase]);
+      await applyTelemetrySettings();
+      return res.json({ success: true });
     }
 
     const { logPath } = body;

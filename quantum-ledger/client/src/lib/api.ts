@@ -205,6 +205,15 @@ export const clanApi = {
   blueprints: () => get('/clan/blueprints'),
 };
 
+// Game telemetry
+export const telemetryApi = {
+  status: () => get('/telemetry/status'),
+  changes: () => get('/telemetry/changes'),
+  logExpense: (id: number, d: { category: string; itemName?: string }) => post(`/telemetry/changes/${id}/expense`, d),
+  dismiss: (id: number) => post(`/telemetry/changes/${id}/dismiss`),
+  dismissAll: () => post('/telemetry/changes/dismiss-all'),
+};
+
 // Blueprints
 export const blueprintsApi = {
   list: (params?: Record<string, unknown>) => get('/blueprints', params),

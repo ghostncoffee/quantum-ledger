@@ -320,6 +320,16 @@ CREATE TABLE IF NOT EXISTS blueprints (
   mission_trigger TEXT,
   discovered_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS balance_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+  amount INTEGER NOT NULL,
+  balance_after INTEGER NOT NULL,
+  location TEXT,
+  occurred_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+);
 `;
 
 export async function initDb() {
@@ -348,6 +358,11 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN scu_capacity REAL NOT NULL DEFAULT 0',
     'ALTER TABLE vehicles ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE vehicles ADD COLUMN nickname TEXT',
+    'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
+    'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
+    'ALTER TABLE mining_bags ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE salvage_hauls ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE refinery_sessions ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }
