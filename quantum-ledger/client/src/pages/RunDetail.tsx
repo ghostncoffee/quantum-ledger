@@ -6,6 +6,7 @@ import {
   runsApi, miningApi, tradingApi, salesApi, craftingApi,
   contractsApi, haulingApi, expensesApi, crewApi, inventoryApi, salvageApi,
 } from '@/lib/api';
+import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -2794,7 +2795,7 @@ export function RunDetail() {
           <Link to="/runs" className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-300 mb-2">
             <ChevronLeft size={14} /> All Runs
           </Link>
-          <h1 className="text-2xl font-bold text-slate-100">{r.title || `Run #${r.id}`}</h1>
+          <RunTitle key={r.id} runId={r.id} title={r.title} />
           <div className="flex items-center gap-2 mt-1">
             <Badge label={r.type} />
             <Badge label={r.status} />
