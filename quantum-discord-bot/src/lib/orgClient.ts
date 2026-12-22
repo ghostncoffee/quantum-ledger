@@ -28,9 +28,31 @@ export interface Leaderboard {
   entries: { rank: number; username: string; value: number }[];
 }
 
-async function get<T>(path: string): Promise<T> {
+export interface BotChannel {
+  id: string;
+  name: string;
+  canPost: boolean;
+}
+
+export interface WeeklySummary extends ClanStats {
+  blueprintCount: number;
+  leaders: { metric: string; unit: string; username: string; value: number }[];
+}
+
+export type AutomaticPost = { channelId: string; ids: number[] } & (
+  | { category: 'summary'; items: WeeklySummary[] }
+  | { category: 'blueprints'; items: { username: string; blueprints: string[] }[] }
+  | { category: 'approvals'; items: { username: string }[] }
+);
+
+const get = <T>(path: string) => request<T>(path, config.orgServerAuthToken);
+const postAsAdmin = <T>(path: string, body: object) => request<T>(path, config.orgServerAdminToken, body);
+
+async function request<T>(path: string, token: string | null, body?: object): Promise<T> {
   const res = await fetch(`${config.orgServerUrl}${path}`, {
-    headers: { Authorization: `Bearer ${config.orgServerAuthToken}` },
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body && JSON.stringify(body),
   });
 
   if (!res.ok) {
@@ -54,4 +76,12 @@ export function fetchFleet(): Promise<FleetShip[]> {
 
 export function fetchBlueprints(): Promise<BlueprintEntry[]> {
   return get<BlueprintEntry[]>('/api/blueprints');
+}
+
+export async function pollPosts(channels: BotChannel[]): Promise<AutomaticPost[]> {
+  return (await postAsAdmin<{ posts: AutomaticPost[] }>('/api/discord/poll', { channels })).posts;
+}
+
+export async function confirmPosted(ids: number[]): Promise<void> {
+  await postAsAdmin('/api/discord/posted', { ids });
 }

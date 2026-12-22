@@ -110,6 +110,13 @@ CREATE TABLE IF NOT EXISTS session_totals (
   PRIMARY KEY (member_id, session_type)
 );
 
+CREATE TABLE IF NOT EXISTS discord_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS clan_stats (
   id TEXT PRIMARY KEY,
   stat_type TEXT NOT NULL,

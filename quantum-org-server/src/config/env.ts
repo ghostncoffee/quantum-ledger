@@ -50,6 +50,5 @@ export const config = {
   authToken: ensurePersisted('AUTH_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
   // Approving members and changing settings needs this one instead of the shared token.
   adminToken: ensurePersisted('ADMIN_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
-  discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || null,
   dataRetentionDays: Number(process.env.DATA_RETENTION_DAYS ?? 90),
 };

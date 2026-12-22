@@ -1,16 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchClanStats, StatsPeriod } from '../lib/orgClient';
-import { EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS } from '../lib/labels';
-
-const TYPE_EMOJI: Record<string, string> = {
-  mining: '⛏️',
-  hauling: '🚚',
-  contract: '💥',
-  salvage: '♻️',
-  refining: '🔧',
-  trading: '📦',
-  crafting: '🛠️',
-};
+import { capitalize } from '../lib/format';
+import { EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS, TYPE_EMOJI } from '../lib/labels';
 
 export const data = new SlashCommandBuilder()
   .setName('stats')
@@ -47,8 +38,4 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     .setTimestamp();
 
   await interaction.editReply({ embeds: [embed] });
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }

@@ -18,3 +18,7 @@ export function formatAmount(value: number, unit: string): string {
   const amount = value.toLocaleString('en-US');
   return unit === 'count' ? `${amount} ${value === 1 ? 'session' : 'sessions'}` : `${amount} ${unit}`;
 }
+
+export function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}

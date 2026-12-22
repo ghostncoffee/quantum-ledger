@@ -13,3 +13,13 @@ export const PERIOD_CHOICES = (Object.keys(PERIOD_LABELS) as StatsPeriod[]).map(
   name: PERIOD_LABELS[value],
   value,
 }));
+
+export const TYPE_EMOJI: Record<string, string> = {
+  mining: '⛏️',
+  hauling: '🚚',
+  contract: '💥',
+  salvage: '♻️',
+  refining: '🔧',
+  trading: '📦',
+  crafting: '🛠️',
+};

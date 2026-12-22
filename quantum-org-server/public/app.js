@@ -129,8 +129,67 @@
     try {
       const settings = await api('/api/settings');
       document.getElementById('setting-clan-name').value = settings.clanName ?? '';
+      renderDiscord(await api('/api/discord'));
     } catch (e) { handleAuthError(e); }
   }
+
+  const BOT_OFFLINE_MS = 5 * 60_000; // the bot checks in every minute
+  const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
+    category: el.dataset.category,
+    toggle: el.querySelector('input'),
+    channel: el.querySelector('select'),
+  }));
+
+  function renderDiscord({ posts, channels, botSeenAt, nextSummaryAt }) {
+    const online = botSeenAt && Date.now() - new Date(botSeenAt) < BOT_OFFLINE_MS;
+    document.getElementById('bot-status').textContent = online
+      ? 'The Discord bot is connected. Each kind of post can go to its own channel.'
+      : botSeenAt
+        ? 'The Discord bot was last connected ' + fmtTime(botSeenAt) + '. Posts wait up to 7 days for it.'
+        : 'Set ORG_SERVER_ADMIN_TOKEN in the Discord bot\'s .env and restart it. Its channels then appear here within a minute.';
+    document.getElementById('summary-hint').textContent =
+      'Activity and top members of the last 7 days, every ' +
+      new Date(nextSummaryAt).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + ' your time.';
+
+    for (const { category, toggle, channel } of postRows) {
+      const { enabled, channelId } = posts[category];
+      toggle.checked = enabled;
+      channel.replaceChildren(new Option('Pick a channel', ''));
+      for (const c of channels) {
+        channel.add(new Option('#' + c.name + (c.canPost ? '' : ' (bot can\'t post here)'), c.id));
+      }
+      if (channelId && !channels.some(c => c.id === channelId)) {
+        channel.add(new Option('Channel no longer available', channelId));
+      }
+      channel.value = channelId ?? '';
+    }
+  }
+
+  document.getElementById('discord-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const saved = document.getElementById('discord-saved');
+    const show = (text, ok) => {
+      saved.textContent = text;
+      saved.className = ok ? 'ok-text' : 'err-text';
+    };
+    const unset = postRows.find(r => r.toggle.checked && !r.channel.value);
+    if (unset) {
+      show('Pick a channel for each post you switch on.', false);
+      unset.channel.focus();
+      return;
+    }
+    try {
+      await api('/api/discord', {
+        method: 'PATCH',
+        body: JSON.stringify(Object.fromEntries(postRows.map(r =>
+          [r.category, { enabled: r.toggle.checked, channelId: r.channel.value || null }]))),
+      });
+      show('Saved!', true);
+      setTimeout(() => show('', true), 2500);
+    } catch (e) {
+      if (!handleAuthError(e)) show('Could not save. Try again in a moment.', false);
+    }
+  });
 
   document.getElementById('settings-form').addEventListener('submit', async e => {
     e.preventDefault();

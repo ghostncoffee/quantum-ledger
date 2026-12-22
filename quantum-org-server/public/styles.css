@@ -217,3 +217,21 @@ select {
   font-size: 13px;
 }
 select:focus { outline: none; border-color: var(--accent); }
+
+/* ── Discord posts ───────────────────────────────────────────────────────── */
+.hint { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.err-text { color: var(--err); font-size: 13px; }
+.post-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.post-row select { width: 260px; max-width: 45%; }
+.post-toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+.post-toggle input { margin: 3px 0 0; accent-color: var(--accent); }
+.post-toggle strong { display: block; font-weight: 500; }
+.post-toggle small { color: var(--muted); font-size: 12px; }
+#discord-form .form-actions { margin-top: 16px; }

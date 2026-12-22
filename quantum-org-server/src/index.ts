@@ -3,7 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { config } from './config/env';
 import { initDb } from './db';
-import { requireAuth } from './middleware/auth';
+import { requireAdmin, requireAuth } from './middleware/auth';
 import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit';
 import { logger } from './lib/logger';
 import { startAggregationJob } from './jobs/aggregateStats';
@@ -16,6 +16,7 @@ import statsRouter       from './routes/stats';
 import blueprintsRouter  from './routes/blueprints';
 import leaderboardRouter from './routes/leaderboard';
 import settingsRouter    from './routes/settings';
+import discordRouter     from './routes/discord';
 
 async function main(): Promise<void> {
   await initDb();
@@ -49,6 +50,7 @@ async function main(): Promise<void> {
   app.use('/api/blueprints',  apiLimiter,    requireAuth, blueprintsRouter);
   app.use('/api/leaderboard', apiLimiter,    requireAuth, leaderboardRouter);
   app.use('/api/settings',   apiLimiter,    requireAuth, settingsRouter);
+  app.use('/api/discord',    apiLimiter,    requireAuth, requireAdmin, discordRouter);
 
   // Global error handler — never leak internal details to the client
   app.use((err: any, _req: any, res: any, _next: any) => {

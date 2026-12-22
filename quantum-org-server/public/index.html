@@ -137,6 +137,37 @@
             <span id="settings-saved" hidden class="ok-text">Saved!</span>
           </div>
         </form>
+
+        <div class="section-divider"></div>
+        <h2>Discord posts</h2>
+        <p class="hint" id="bot-status"></p>
+        <form id="discord-form">
+            <div class="post-row" data-category="summary">
+              <label class="post-toggle">
+                <input type="checkbox" />
+                <span><strong>Weekly summary</strong><small id="summary-hint">Activity and top members of the last 7 days.</small></span>
+              </label>
+              <select aria-label="Channel for weekly summary"></select>
+            </div>
+            <div class="post-row" data-category="blueprints">
+              <label class="post-toggle">
+                <input type="checkbox" />
+                <span><strong>Blueprint unlocks</strong><small>When an approved member unlocks a new blueprint.</small></span>
+              </label>
+              <select aria-label="Channel for blueprint unlocks"></select>
+            </div>
+            <div class="post-row" data-category="approvals">
+              <label class="post-toggle">
+                <input type="checkbox" />
+                <span><strong>Approval requests</strong><small>When someone new is waiting to be approved.</small></span>
+              </label>
+              <select aria-label="Channel for approval requests"></select>
+            </div>
+          <div class="form-actions">
+            <button type="submit">Save</button>
+            <span id="discord-saved"></span>
+          </div>
+        </form>
       </section>
     </main>
   </div>

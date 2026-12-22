@@ -10,7 +10,11 @@ const DEFAULTS: Record<string, string> = { clanName: 'Clan Server' };
 
 router.get('/', async (_req, res) => {
   try {
-    const rows = await db.all('SELECT key, value FROM server_settings');
+    // Other keys hold internal state that members shouldn't see.
+    const rows = await db.all(
+      `SELECT key, value FROM server_settings WHERE key IN (${ALLOWED_KEYS.map(() => '?').join(',')})`,
+      [...ALLOWED_KEYS],
+    );
     const map: Record<string, string> = { ...DEFAULTS };
     for (const r of rows as any[]) map[r.key] = r.value;
     res.json(map);

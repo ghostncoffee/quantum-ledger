@@ -1,6 +1,7 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { config } from './config';
 import { commands } from './commands';
+import { startAutomaticPosts } from './posts';
 import { logger } from './lib/logger';
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
@@ -8,6 +9,7 @@ const commandMap = new Map(commands.map((command) => [command.data.name, command
 
 client.once(Events.ClientReady, (readyClient) => {
   logger.info(`Logged in as ${readyClient.user.tag}`);
+  startAutomaticPosts(readyClient);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
