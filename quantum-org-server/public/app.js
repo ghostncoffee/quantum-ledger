@@ -87,6 +87,7 @@
         body: JSON.stringify({ status }),
       });
       refreshSlow();
+      refreshFast(); // approval also changes the member count, stats and activity
     } catch (e) { handleAuthError(e); }
   }
 

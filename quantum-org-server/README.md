@@ -9,7 +9,7 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 - **Activity feed** — real-time log of every uploaded session (mining, hauling, salvage, contract, refining)
 - **Blueprint index** — org-wide catalogue of who has discovered which blueprints
 - **Hangar overview** — aggregated fleet view showing every ship type across all approved members
-- **Leaderboards** — ranked by sessions, payout, or activity within a configurable time window
+- **Leaderboards** — ranked by sessions, activity, payout, or SCU mined, salvaged and refined within a configurable time window
 - **Org statistics** — active members, session counts, and earnings summaries by week/month/all-time
 - **Member approval system** — new members start as `pending`; an admin must approve them before their data appears in stats
 - **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings
@@ -98,7 +98,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 
 ### Member approval
 
-When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, leaderboards, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
+When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
 
 ### Polling cadence
 
@@ -151,8 +151,12 @@ All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`
 | `/api/blueprints` | — | Blueprint catalogue with per-blueprint member list |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
 | `/api/leaderboard/activity` | `period`, `limit` | Top members by activity events |
-| `/api/leaderboard/payout` | `period`, `limit` | Top members by payout value |
+| `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |
+| `/api/leaderboard/hauling`, `/contract` | `period`, `limit` | The same, for hauls or contracts only (UEC) |
+| `/api/leaderboard/mining`, `/salvage`, `/refining` | `period`, `limit` | Top members by SCU of ore checked in, salvage checked in, or refined output |
 | `/api/settings` | — | Current server settings (e.g. `orgName`) |
+
+Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
 
 ### Settings (`PATCH /api/settings`)
 

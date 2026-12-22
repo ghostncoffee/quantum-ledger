@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import express from 'express';
+
+async function main(): Promise<void> {
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
+  const { db, initDb } = await import('../db');
+  await initDb();
+
+  // Stand-in org server that records uploads, next to the real routes.
+  const uploads: any[] = [];
+  const app = express().use(express.json());
+  app.post('/api/upload/session', (req, res) => { uploads.push(req.body); res.json({}); });
+  app.use('/hauling', (await import('./hauling')).default);
+  app.use('/mining', (await import('./mining')).default);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const settings = { clanSyncEnabled: 'true', clanHandle: 'me', clanServerUrl: base, clanServerId: 'id', clanAuthToken: 'token' };
+  for (const [key, value] of Object.entries(settings)) {
+    await db.run('INSERT INTO settings (key, value) VALUES (?, ?)', [key, value]);
+  }
+  const send = async (method: string, url: string, body: object): Promise<any> => {
+    const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.ok(res.ok, `${method} ${url} returned ${res.status}`);
+    return res.json();
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 200)); // uploads are fire-and-forget
+
+  const game = await db.get("SELECT id FROM games WHERE name = 'Star Citizen'");
+  const { lastInsertRowid: runId } = await db.run("INSERT INTO runs (game_id, type) VALUES (?, 'hauling')", [game.id]);
+
+  // A haul is uploaded once, when its last leg is delivered. Later edits don't repeat it.
+  const { id: jobId } = await send('POST', '/hauling', { runId, agreedPayout: 1000, legs: [{ cargoType: 'A' }, { cargoType: 'B' }] });
+  const legs = await db.all('SELECT id FROM hauling_legs WHERE job_id = ? ORDER BY id', [jobId]);
+  await send('PUT', `/hauling/legs/${legs[0].id}`, { status: 'delivered' });
+  await settle();
+  assert.equal(uploads.length, 0);
+  await send('PUT', `/hauling/legs/${legs[1].id}`, { status: 'delivered' });
+  await send('PUT', `/hauling/legs/${legs[1].id}`, { dropoffLocation: 'Area18' });
+  await settle();
+  assert.equal(uploads.length, 1);
+  assert.equal(uploads[0].data.agreed_payout, 1000);
+
+  // Inert material isn't ore, so it isn't uploaded.
+  const { id: bagId } = await send('POST', '/mining/bags', { runId, label: 'Bag 1' });
+  await send('POST', `/mining/bags/${bagId}/lines`, { runId, material: 'Gold', scu: 5 });
+  await send('POST', `/mining/bags/${bagId}/lines`, { runId, material: 'Inert', scu: 20, isInert: true });
+  await send('POST', `/mining/bags/${bagId}/commit`, { location: 'ARC-L1' });
+  await settle();
+  assert.deepEqual(uploads[1].data.ore_lines, [{ material: 'Gold', scu: 5, quality: null }]);
+
+  console.log('session uploads: ok');
+}
+
+main().then(() => process.exit(0), err => { console.error(err); process.exit(1); });

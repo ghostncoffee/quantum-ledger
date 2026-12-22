@@ -1,33 +1,20 @@
 import { Router } from 'express';
 import { db } from '../db';
+import { parsePeriod, periodFilter } from '../lib/period';
 import { routeError } from '../lib/routeError';
 
 const router = Router();
 
-const PERIODS: Record<string, string | null> = {
-  today: '-1 day',
-  week: '-7 days',
-  month: '-30 days',
-  all_time: null,
-};
-
-function periodFilter(period: string): { condition: string; args: unknown[] } {
-  const offset = PERIODS[period];
-  if (offset === undefined) return periodFilter('week');
-  if (offset === null) return { condition: '', args: [] };
-  return { condition: `AND s.occurred_at >= datetime('now', ?)`, args: [offset] };
-}
-
 router.get('/clan', async (req, res) => {
-  const period = String(req.query.period ?? 'week');
-  const { condition, args } = periodFilter(period);
+  const period = parsePeriod(req.query.period);
+  const { clause, args } = periodFilter('s.occurred_at', period);
 
   try {
     const totals = await db.get(
       `SELECT COUNT(*) as session_count, COUNT(DISTINCT s.member_id) as active_members
          FROM uploaded_sessions s
          JOIN members m ON s.member_id = m.id
-        WHERE m.status = 'approved' ${condition}`,
+        WHERE m.status = 'approved' ${clause}`,
       args,
     );
 
@@ -35,16 +22,16 @@ router.get('/clan', async (req, res) => {
       `SELECT s.session_type, COUNT(*) as count
          FROM uploaded_sessions s
          JOIN members m ON s.member_id = m.id
-        WHERE m.status = 'approved' ${condition}
+        WHERE m.status = 'approved' ${clause}
         GROUP BY s.session_type
         ORDER BY count DESC`,
       args,
     );
 
-    const memberCount = await db.get('SELECT COUNT(*) as count FROM members');
+    const memberCount = await db.get("SELECT COUNT(*) as count FROM members WHERE status = 'approved'");
 
     res.json({
-      period: PERIODS[period] !== undefined ? period : 'week',
+      period,
       sessionCount: totals?.session_count ?? 0,
       activeMembers: totals?.active_members ?? 0,
       memberCount: memberCount?.count ?? 0,
@@ -56,7 +43,7 @@ router.get('/clan', async (req, res) => {
 router.get('/member/:username', async (req, res) => {
   try {
     const member = await db.get(
-      'SELECT id, username, first_seen, last_seen FROM members WHERE username = ?',
+      "SELECT id, username, first_seen, last_seen FROM members WHERE username = ? AND status = 'approved'",
       [req.params.username],
     );
     if (!member) { res.status(404).json({ error: 'Member not found' }); return; }
@@ -93,7 +80,8 @@ router.get('/activity/recent', async (req, res) => {
     const rows = await db.all(
       `SELECT a.activity_type, a.description, a.amount, a.occurred_at, m.username
          FROM activity_log a
-         LEFT JOIN members m ON m.id = a.member_id
+         JOIN members m ON m.id = a.member_id
+        WHERE m.status = 'approved'
         ORDER BY a.occurred_at DESC
         LIMIT ?`,
       [limit]
