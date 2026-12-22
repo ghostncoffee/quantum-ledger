@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { db } from '../db';
+import { allowNameStatement } from './deleteMember';
 import { queuePost } from './discordPosts';
 
 // What officers decide on: new names that uploaded something, and Discord users who
@@ -65,6 +66,7 @@ export async function decideRequest(kind: string, id: string, approve: boolean):
             ON CONFLICT (username) DO UPDATE SET status = 'approved', discord_id = excluded.discord_id`,
       args: [crypto.randomUUID(), request.username, id],
     },
+    allowNameStatement(request.username), // if they were deleted before, this lets them back in
     // Anyone else who asked for the same name has lost it.
     { sql: 'DELETE FROM link_requests WHERE discord_id = ? OR username = ?', args: [id, request.username] },
   ]);

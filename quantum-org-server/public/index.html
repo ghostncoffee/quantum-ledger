@@ -117,6 +117,29 @@
             <tbody></tbody>
           </table>
         </div>
+
+        <div id="deleted-section" hidden>
+          <div class="section-divider"></div>
+          <h2>Deleted Members</h2>
+          <p class="hint" id="deleted-hint"></p>
+          <form id="allow-form" class="inline-form">
+            <input type="text" id="allow-name" maxlength="64" placeholder="Their name" aria-label="Name of the deleted member" required />
+            <button type="submit" class="btn-plain">Let back in</button>
+          </form>
+          <p class="hint" id="allow-status" role="status"></p>
+        </div>
+
+        <dialog id="delete-dialog" aria-labelledby="delete-title">
+          <h2 id="delete-title"></h2>
+          <p>This can't be undone. It deletes everything this server stores about them: sessions, activity, all-time totals, ships, blueprints, operation sign-ups, Discord link and personal token.</p>
+          <p>Their app can't upload under this name again unless you let them back in.</p>
+          <p>Messages already posted in Discord stay there, and so do any backups you made. To keep the data but hide it, use Remove instead.</p>
+          <p class="err-text" id="delete-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="button" class="btn-reject" id="delete-confirm">Delete data</button>
+            <button type="button" class="btn-plain" id="delete-cancel" autofocus>Cancel</button>
+          </div>
+        </dialog>
       </section>
 
       <!-- Ships -->

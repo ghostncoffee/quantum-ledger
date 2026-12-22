@@ -45,7 +45,7 @@ To run the bot on another machine than the server, start the server's program th
 | `/me` | Your own week, ranks and ships. Only you see it. |
 | `/token` | Get your own token for the app, replacing the one you had. Only you see it. |
 | `/members pending` | Officers: approve or reject who is waiting. |
-| `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. |
+| `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. To erase someone's data for good, use the dashboard. |
 | `/help` | List all available commands and what they do. |
 
 ## Officers

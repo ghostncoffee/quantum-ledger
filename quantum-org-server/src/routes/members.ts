@@ -3,6 +3,7 @@ import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { hasToken, issueToken, revokeToken } from '../lib/memberTokens';
+import { deleteMember } from '../lib/deleteMember';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
@@ -88,6 +89,15 @@ router.patch('/:id/status', requireAdmin, async (req, res) => {
     await db.run('UPDATE members SET status = ? WHERE id = ?', [status, req.params.id]);
     if (status !== 'approved') await revokeToken(req.params.id);
     logger.info(`Member ${member.username} status → ${status}`);
+    res.json({ ok: true });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// DELETE /api/members/:id — deletes everything stored about them, for good
+router.delete('/:id', requireAdmin, async (req, res) => {
+  try {
+    if (!await deleteMember(req.params.id)) { res.status(404).json({ error: 'Member not found' }); return; }
+    logger.info("A member's data was deleted"); // without the name, because logs are kept
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

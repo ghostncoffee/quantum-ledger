@@ -5,6 +5,7 @@ import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { queuePost } from '../lib/discordPosts';
+import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
 
 const blueprintsSchema = z.object({
@@ -43,6 +44,10 @@ async function touchMember(username: string, res: Response): Promise<{ id: strin
     }
     await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
     return member;
+  }
+  if (await isDeletedName(username)) {
+    res.status(403).json({ error: "This member's data was deleted. An officer has to let them back in first." });
+    return null;
   }
   const id = crypto.randomUUID();
   await db.run("INSERT INTO members (id, username, status) VALUES (?, ?, 'pending')", [id, username]);

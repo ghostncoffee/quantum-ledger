@@ -19,6 +19,7 @@ import leaderboardRouter from './routes/leaderboard';
 import settingsRouter    from './routes/settings';
 import discordRouter     from './routes/discord';
 import requestsRouter    from './routes/requests';
+import deletedMembersRouter from './routes/deletedMembers';
 import opsRouter         from './routes/ops';
 
 async function main(): Promise<void> {
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
   app.use('/api/settings',   apiLimiter,    requireAuth, settingsRouter);
   app.use('/api/discord',    apiLimiter,    requireAuth, requireAdmin, discordRouter);
   app.use('/api/requests',   apiLimiter,    requireAuth, requireAdmin, requestsRouter);
+  app.use('/api/deleted-members', apiLimiter, requireAuth, requireAdmin, deletedMembersRouter);
   app.use('/api/ops',        apiLimiter,    requireAuth, opsRouter);
 
   // Global error handler — never leak internal details to the client
