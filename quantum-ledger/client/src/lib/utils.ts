@@ -6,12 +6,12 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function fmt(n: number | null | undefined, decimals = 0): string {
-  if (n == null) return '—';
+  if (n == null || Number.isNaN(n)) return '—';
   return n.toLocaleString('en-US', { maximumFractionDigits: decimals });
 }
 
 export function fmtCurrency(n: number | null | undefined, currency = 'UEC'): string {
-  if (n == null) return '—';
+  if (n == null || Number.isNaN(n)) return '—';
   return `${fmt(n)} ${currency}`;
 }
 

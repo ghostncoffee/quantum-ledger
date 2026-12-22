@@ -35,6 +35,9 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus {
   border-color: #3b82f6;
 }
+input[aria-invalid='true'], select[aria-invalid='true'] {
+  border-color: #f87171;
+}
 input::placeholder, textarea::placeholder {
   color: #64748b;
 }

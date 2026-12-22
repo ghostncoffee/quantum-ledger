@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { Plus, Trash2, FileSearch } from 'lucide-react';
+import { errorMessage } from '@/lib/errors';
 import { fmtLabel, VEHICLE_TYPES, findStarCitizenGame, getShipMetaByCode } from '@/lib/utils';
 
 function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onClose: () => void; defaultGameId?: number }) {
@@ -152,7 +153,7 @@ export function Vehicles() {
       qc.invalidateQueries({ queryKey: ['vehicles'] });
       setImportSuccess(true);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : String(err));
+      setImportError(err instanceof SyntaxError ? 'That file is not a hangar export.' : errorMessage(err));
     } finally {
       setImporting(false);
       if (fileInputRef.current) {

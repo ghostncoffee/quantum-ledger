@@ -10,6 +10,7 @@ All notable changes to Quantum Ledger will be documented here.
 - Runs record your balance at the start and end, and show how much of the change isn't logged
 - Prompts to log money spent in the game during an active run
 - Accounting → Add Entry can start from a recent in-game balance change
+- Forms say what is missing or isn't a number, and an action that fails shows why. Before, many did nothing
 
 ### Changed
 - The sidebar, app icon and browser tab now all use the Quantum Ledger name and logo
@@ -18,6 +19,9 @@ All notable changes to Quantum Ledger will be documented here.
 - Settings: optional features show their fields only when turned on, and "Clan sync" is now called "Org sync". Saved settings carry over
 
 ### Fixed
+- Sums typed into number fields work again. `6*57000` was saved as 6, and a number typed with commas, such as `1,000`, was dropped. Check amounts you entered that way
+- A run refused because of an empty crew row no longer leaves an empty run in All Runs
+- A form keeps what you typed when saving fails
 - Saving one part of Settings no longer discards unsaved changes in another
 - Entries added in Accounting now count in the Accounting and Dashboard totals. If you added an entry for something a run already records, it now counts twice, so delete one of them
 

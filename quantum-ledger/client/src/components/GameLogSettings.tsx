@@ -12,6 +12,7 @@ export function GameLogSettings({ settings }: { settings: any }) {
   useEffect(() => setLogPath(savedPath), [savedPath]);
 
   const save = useMutation({
+    meta: { showsOwnError: true },
     mutationFn: () => settingsApi.update({ logPath }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }),
   });

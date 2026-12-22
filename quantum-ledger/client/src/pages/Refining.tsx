@@ -7,6 +7,8 @@ import { MathInput } from '@/components/ui/MathInput';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
 import { Button } from '@/components/ui/Button';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { formProblem, isNumber } from '@/lib/formProblem';
 import { Badge } from '@/components/ui/Badge';
 import { fmtCurrency } from '@/lib/utils';
 import {
@@ -153,8 +155,24 @@ export function Refining() {
   const removeLine = (key: string) =>
     setJobForm(f => ({ ...f, lines: f.lines.filter(l => l.key !== key) }));
 
+  const lineProblem = (line: LineForm, i: number) => {
+    const problem = formProblem({
+      text: { material: line.material },
+      amount: { 'input SCU': line.inputScu },
+      optional: { 'expected SCU': line.expectedScu },
+    });
+    return problem && `Material ${i + 1}: ${problem}`;
+  };
+  const jobProblem =
+    formProblem({
+      text: { station: jobForm.station },
+      optional: { duration: jobForm.durationHrs, 'total refining cost': jobForm.totalCost },
+    })
+    ?? (jobForm.lines.length === 0 ? 'Add at least one material.' : null)
+    ?? jobForm.lines.map(lineProblem).find(problem => problem !== null)
+    ?? null;
+
   const submitJob = () => {
-    if (!jobForm.lines.length) return;
     const durationMins = jobForm.durationHrs ? Math.round(Number(jobForm.durationHrs) * 60) : undefined;
     // Derive game_id from the station's bags, the first committed bag, or an
     // inventory-sourced line (salvage refining has no bag to trace through)
@@ -180,9 +198,9 @@ export function Refining() {
         fromInventory:     l.fromInventory || undefined,
         inputMaterial:     l.fromInventory ? l.material : undefined,
       })),
+    }, {
+      onSuccess: () => { setJobForm(EMPTY_JOB); setBuilderOpen(false); },
     });
-    setJobForm(EMPTY_JOB);
-    setBuilderOpen(false);
   };
 
   // ── Session interaction state ────────────────────────────────────────────────
@@ -285,9 +303,9 @@ export function Refining() {
               <div>
                 <p className="text-xs text-slate-500 mb-1">Duration (hrs)</p>
                 <MathInput
-                  value={isEditing.duration_minutes != null ? String(isEditing.duration_minutes / 60) : ''}
+                  value={isEditing.duration_hours}
                   placeholder="hrs"
-                  onChange={e => setEditingSess(f => ({ ...f, [s.id]: { ...f[s.id], duration_minutes: e.target.value ? Math.round(Number(e.target.value) * 60) : null } }))}
+                  onChange={e => setEditingSess(f => ({ ...f, [s.id]: { ...f[s.id], duration_hours: e.target.value } }))}
                 />
               </div>
               <div>
@@ -295,22 +313,24 @@ export function Refining() {
                 <MathInput
                   value={isEditing.total_cost != null ? String(isEditing.total_cost) : ''}
                   placeholder="0"
-                  onChange={e => setEditingSess(f => ({ ...f, [s.id]: { ...f[s.id], total_cost: Number(e.target.value) || 0 } }))}
+                  onChange={e => setEditingSess(f => ({ ...f, [s.id]: { ...f[s.id], total_cost: e.target.value } }))}
                 />
               </div>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" onClick={() => {
+              <SubmitButton size="sm" disabled={updateSession.isPending} problem={formProblem({
+                optional: { duration: isEditing.duration_hours, 'total cost': isEditing.total_cost },
+              })} onSubmit={() => {
                 const ed = isEditing;
+                const durationMinutes = ed.duration_hours ? Math.round(Number(ed.duration_hours) * 60) : undefined;
                 updateSession.mutate({ id: s.id, d: {
                   station:         ed.station  || undefined,
                   method:          ed.method   || undefined,
-                  totalCost:       ed.total_cost ?? 0,
-                  durationMinutes: ed.duration_minutes ?? undefined,
-                  startedAt:       ed.duration_minutes ? (s.started_at ?? new Date().toISOString()) : undefined,
-                }});
-                setEditingSess(f => { const n = { ...f }; delete n[s.id]; return n; });
-              }}><CheckCircle size={12} /> Save</Button>
+                  totalCost:       Number(ed.total_cost) || 0,
+                  durationMinutes,
+                  startedAt:       durationMinutes ? (s.started_at ?? new Date().toISOString()) : undefined,
+                }}, { onSuccess: () => setEditingSess(f => { const n = { ...f }; delete n[s.id]; return n; }) });
+              }}><CheckCircle size={12} /> Save</SubmitButton>
               <Button size="sm" variant="secondary"
                 onClick={() => setEditingSess(f => { const n = { ...f }; delete n[s.id]; return n; })}>
                 Cancel
@@ -338,7 +358,7 @@ export function Refining() {
               )}
               {!isDone && (
                 <>
-                  <Button size="sm" variant="secondary" onClick={() => setEditingSess(f => ({ ...f, [s.id]: { ...s } }))}>
+                  <Button size="sm" variant="secondary" onClick={() => setEditingSess(f => ({ ...f, [s.id]: { ...s, duration_hours: s.duration_minutes != null ? String(s.duration_minutes / 60) : '' } }))}>
                     <Pencil size={11} />
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => {
@@ -460,14 +480,17 @@ export function Refining() {
                                   onChange={e => setEditingLn(f => ({ ...f, [line.id]: { ...f[line.id]!, output_quantity: e.target.value } }))} />
                               </div>
                               <div className="flex gap-1.5 pb-0.5">
-                                <Button size="sm" onClick={() => {
+                                <SubmitButton size="sm" disabled={updateLine.isPending} problem={formProblem({
+                                  text: { 'output material': el.output_material },
+                                  amount: { 'input SCU': el.input_quantity },
+                                  optional: { 'output SCU': el.output_quantity },
+                                })} onSubmit={() => {
                                   updateLine.mutate({ sid: s.id, lid: line.id, d: {
                                     outputMaterial: el.output_material || undefined,
                                     inputQuantity:  el.input_quantity  !== '' ? Number(el.input_quantity)  : undefined,
                                     outputQuantity: el.output_quantity !== '' ? Number(el.output_quantity) : undefined,
-                                  }});
-                                  setEditingLn(f => ({ ...f, [line.id]: null }));
-                                }}><CheckCircle size={12} /> Save</Button>
+                                  }}, { onSuccess: () => setEditingLn(f => ({ ...f, [line.id]: null })) });
+                                }}><CheckCircle size={12} /> Save</SubmitButton>
                                 <Button size="sm" variant="secondary" onClick={() => setEditingLn(f => ({ ...f, [line.id]: null }))}>✕</Button>
                               </div>
                             </div>
@@ -500,11 +523,13 @@ export function Refining() {
                                 </span>
                               )}
                               <div className="flex gap-1.5 pb-0.5">
-                                <Button size="sm" onClick={() => {
-                                  if (!qs.commodity || !qs.qty || !qs.price) return;
-                                  addSale.mutate({ refiningJobId: line.id, commodity: qs.commodity, quantitySold: Number(qs.qty), pricePerUnit: Number(qs.price), location: qs.location || undefined });
-                                  setQuickSaleLn(f => ({ ...f, [line.id]: null }));
-                                }}><CheckCircle size={12} /> Save</Button>
+                                <SubmitButton size="sm" disabled={addSale.isPending} problem={formProblem({
+                                  text: { commodity: qs.commodity },
+                                  amount: { quantity: qs.qty },
+                                  number: { price: qs.price },
+                                })} onSubmit={() => {
+                                  addSale.mutate({ refiningJobId: line.id, commodity: qs.commodity, quantitySold: Number(qs.qty), pricePerUnit: Number(qs.price), location: qs.location || undefined }, { onSuccess: () => setQuickSaleLn(f => ({ ...f, [line.id]: null })) });
+                                }}><CheckCircle size={12} /> Save</SubmitButton>
                                 <Button size="sm" variant="secondary" onClick={() => setQuickSaleLn(f => ({ ...f, [line.id]: null }))}>✕</Button>
                               </div>
                             </div>
@@ -520,7 +545,9 @@ export function Refining() {
             {/* Mark all done */}
             {isCompleting && (
               <div className="mt-2 flex justify-end">
-                <Button size="sm" onClick={() => {
+                <SubmitButton size="sm" disabled={updateLine.isPending} problem={
+                  Object.values(actualOut[s.id] || {}).every(v => !v || isNumber(v)) ? null : 'Actual output must be a number.'
+                } onSubmit={() => {
                   const outputs = actualOut[s.id] || {};
                   Promise.all(lines.map((line: any) => {
                     const val = outputs[line.id];
@@ -532,10 +559,10 @@ export function Refining() {
                     updateSession.mutate({ id: s.id, d: { status: 'done' } });
                     setCompleting(f => { const n = { ...f }; delete n[s.id]; return n; });
                     setActualOut(f => { const n = { ...f }; delete n[s.id]; return n; });
-                  });
+                  }).catch(() => {}); // the failed line has already shown its error
                 }}>
                   <CheckCircle size={12} /> Save & Mark Done
-                </Button>
+                </SubmitButton>
               </div>
             )}
           </div>
@@ -664,9 +691,9 @@ export function Refining() {
             </div>
           </div>
 
-          <Button className="w-full" onClick={submitJob} disabled={jobForm.lines.length === 0}>
+          <SubmitButton onSubmit={submitJob} problem={jobProblem} disabled={createSession.isPending}>
             <FlaskConical size={13} /> Submit Refinery Job ({jobForm.lines.length} material{jobForm.lines.length !== 1 ? 's' : ''})
-          </Button>
+          </SubmitButton>
         </Card>
       )}
 

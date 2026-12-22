@@ -31,8 +31,17 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['runs'] }); qc.invalidateQueries({ queryKey: ['runs-recent'] }); onClose(); },
   });
 
+  const [refused, setRefused] = useState(false);
+  const crewProblem = selectedCrew.every(c => Number(c.crewMemberId))
+    ? null
+    : (crew as any[]).length === 0
+      ? 'You have no crew members yet. Add them on the Crew page first, or remove the empty crew row.'
+      : 'Choose who is in the crew, or remove the empty crew row.';
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    setRefused(crewProblem !== null);
+    if (crewProblem) return;
     mut.mutate({
       gameId: scGameId,
       vehicleId: form.vehicleId ? Number(form.vehicleId) : undefined,
@@ -110,7 +119,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
           {selectedCrew.map((c, i) => (
             <div key={i} className="grid grid-cols-5 gap-2 mb-2 items-center">
               <div className="col-span-2">
-                <select value={c.crewMemberId} onChange={e => updateCrew(i, 'crewMemberId', e.target.value)}>
+                <select aria-label="Crew member" aria-invalid={refused && !Number(c.crewMemberId) ? true : undefined} value={c.crewMemberId} onChange={e => updateCrew(i, 'crewMemberId', e.target.value)}>
                   <option value={0}>Select crew</option>
                   {(crew as any[]).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
@@ -126,6 +135,7 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
               </div>
             </div>
           ))}
+          {refused && crewProblem && <p role="alert" className="text-sm text-red-400">{crewProblem}</p>}
         </div>
 
         <div className="flex justify-end gap-2 pt-2">

@@ -92,9 +92,12 @@ export function Salvaging() {
               onChange={v => setCommitLoc(f => ({ ...f, [h.id]: v }))}
             />
             <Button size="sm" onClick={() => {
-              commitHaul.mutate({ id: h.id, loc: commitLoc[h.id] || '' });
-              setCommitting(f => { const n = { ...f }; delete n[h.id]; return n; });
-              setCommitLoc(f => { const n = { ...f }; delete n[h.id]; return n; });
+              commitHaul.mutate({ id: h.id, loc: commitLoc[h.id] || '' }, {
+                onSuccess: () => {
+                  setCommitting(f => { const n = { ...f }; delete n[h.id]; return n; });
+                  setCommitLoc(f => { const n = { ...f }; delete n[h.id]; return n; });
+                },
+              });
             }}>
               <CheckCircle size={12} /> Confirm
             </Button>

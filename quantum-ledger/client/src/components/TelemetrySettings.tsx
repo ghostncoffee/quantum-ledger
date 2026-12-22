@@ -24,6 +24,7 @@ export function TelemetrySettings({ settings }: { settings: any }) {
   useEffect(() => setEnabled(savedEnabled), [savedEnabled]);
 
   const save = useMutation({
+    meta: { showsOwnError: true },
     mutationFn: () => settingsApi.update({ telemetryEnabled: enabled, telemetryPassphrase: passphrase }),
     onSuccess: () => {
       setPassphrase('');

@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { BalancePrompts } from './BalancePrompts';
+import { ErrorMessages } from './ErrorMessages';
 
 export function Layout() {
   return (
@@ -12,6 +13,7 @@ export function Layout() {
           <Outlet />
         </div>
       </main>
+      <ErrorMessages />
     </div>
   );
 }

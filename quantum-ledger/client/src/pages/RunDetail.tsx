@@ -9,11 +9,14 @@ import {
 } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
+import { errorMessage, showError } from '@/lib/errors';
+import { formProblem, isNumber } from '@/lib/formProblem';
 import { mergeOreNames } from '@/lib/ores';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, AlertTriangle, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
@@ -82,7 +85,9 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
   const saveEditBag = (bagId: number) => {
     const e = editingBag[bagId];
     if (!e) return;
-    if (e.label.trim()) {
+    if (!e.label.trim()) {
+      showError('A bag needs a label, so the old one was kept.');
+    } else {
       updateBag.mutate({ id: bagId, label: e.label.trim(), capacityScu: e.capacity ? Number(e.capacity) : null });
     }
     cancelEditBag(bagId);
@@ -90,14 +95,17 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
 
   const handleBatchCommit = async () => {
     const ids = Object.entries(selectedBags).filter(([, v]) => v).map(([id]) => Number(id));
-    if (!ids.length || !batchLoc.trim()) return;
+    if (!ids.length) return;
+    if (!batchLoc.trim()) return showError('Enter a location for the selected bags.');
     setBatchCommitting(true);
     try {
       await Promise.all(ids.map(id => miningApi.commitBag(id, { location: batchLoc.trim() })));
-      inv();
       setSelectedBags({});
       setBatchLoc('');
+    } catch (err) {
+      showError(errorMessage(err));
     } finally {
+      inv(); // some bags may have been checked in before one failed
       setBatchCommitting(false);
     }
   };
@@ -133,8 +141,10 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
           isInert: !!line.is_inert,
         });
       }
-      qc.invalidateQueries({ queryKey: ['mining', runId] });
+    } catch (err) {
+      showError(errorMessage(err));
     } finally {
+      inv(); // the copy may have been made before one of its ore lines failed
       setDuplicating(null);
     }
   };
@@ -157,16 +167,17 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
             value={newBag.capacity}
             onChange={e => setNewBag(f => ({ ...f, capacity: e.target.value }))}
           />
-          <Button
+          <SubmitButton
             size="sm"
-            onClick={() => {
-              if (!newBag.label) return;
-              addBag.mutate({ runId, label: newBag.label, capacityScu: newBag.capacity ? Number(newBag.capacity) : undefined });
-              setNewBag({ label: '', capacity: '' });
+            disabled={addBag.isPending} problem={formProblem({
+              text: { label: newBag.label },
+              optional: { capacity: newBag.capacity },
+            })} onSubmit={() => {
+              addBag.mutate({ runId, label: newBag.label, capacityScu: newBag.capacity ? Number(newBag.capacity) : undefined }, { onSuccess: () => setNewBag({ label: '', capacity: '' }) });
             }}
           >
             <Plus size={13} /> Add Bag
-          </Button>
+          </SubmitButton>
         </div>
       </Card>
 
@@ -210,7 +221,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                   size="sm"
                   variant="secondary"
                   onClick={handleBatchCommit}
-                  disabled={batchCommitting || !batchLoc.trim()}
+                  disabled={batchCommitting}
                 >
                   <CheckCircle size={12} /> Check In {selectedCount}
                 </Button>
@@ -404,10 +415,13 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                     />
                     Inert
                   </label>
-                  <Button
+                  <SubmitButton
                     size="sm"
-                    onClick={() => {
-                      if (!lf.material || !lf.scu) return;
+                    disabled={addOreLine.isPending} problem={formProblem({
+                      text: { material: lf.material },
+                      amount: { SCU: lf.scu },
+                      optional: { quality: lf.quality },
+                    })} onSubmit={() => {
                       addOreLine.mutate({
                         bagId: bag.id,
                         runId,
@@ -415,12 +429,11 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                         scu: Number(lf.scu),
                         quality: lf.quality ? Number(lf.quality) : undefined,
                         isInert: lf.is_inert,
-                      });
-                      setLF(bag.id, DEFAULT_LINE);
+                      }, { onSuccess: () => setLF(bag.id, DEFAULT_LINE) });
                     }}
                   >
                     <Plus size={12} /> Add
-                  </Button>
+                  </SubmitButton>
                 </div>
 
                 {/* ── Check-in / Refinery gate ── */}
@@ -453,8 +466,9 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                           onChange={v => setCommitLoc(f => ({ ...f, [bag.id]: v }))}
                           onKeyDown={e => {
                             if (e.key === 'Enter') {
-                              commitBag.mutate({ id: bag.id, location: commitLoc[bag.id] || '' });
-                              setCommitLoc(f => ({ ...f, [bag.id]: '' }));
+                              commitBag.mutate({ id: bag.id, location: commitLoc[bag.id] || '' }, {
+                                onSuccess: () => setCommitLoc(f => ({ ...f, [bag.id]: '' })),
+                              });
                             }
                           }}
                         />
@@ -462,8 +476,9 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                           size="sm"
                           variant="secondary"
                           onClick={() => {
-                            commitBag.mutate({ id: bag.id, location: commitLoc[bag.id] || '' });
-                            setCommitLoc(f => ({ ...f, [bag.id]: '' }));
+                            commitBag.mutate({ id: bag.id, location: commitLoc[bag.id] || '' }, {
+                              onSuccess: () => setCommitLoc(f => ({ ...f, [bag.id]: '' })),
+                            });
                           }}
                         >
                           <CheckCircle size={12} /> Check In
@@ -512,11 +527,12 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                 <input placeholder="Material" value={entryForm.rawMaterial} onChange={e => setEntryForm(f => ({ ...f, rawMaterial: e.target.value }))} />
                 <MathInput placeholder="Quantity (SCU)" value={entryForm.quantityRaw} onChange={e => setEntryForm(f => ({ ...f, quantityRaw: e.target.value }))} />
                 <LocationInput placeholder="Location" value={entryForm.location} onChange={v => setEntryForm(f => ({ ...f, location: v }))} />
-                <Button size="sm" className="col-span-3 sm:col-span-1" onClick={() => {
-                  if (!entryForm.rawMaterial || !entryForm.quantityRaw) return;
-                  addEntry.mutate({ runId, rawMaterial: entryForm.rawMaterial, quantityRaw: Number(entryForm.quantityRaw), location: entryForm.location || undefined });
-                  setEntryForm({ rawMaterial: '', quantityRaw: '', location: '' });
-                }}><Plus size={13} /> Add Legacy Entry</Button>
+                <SubmitButton size="sm" className="col-span-3 sm:col-span-1" disabled={addEntry.isPending} problem={formProblem({
+                  text: { material: entryForm.rawMaterial },
+                  amount: { quantity: entryForm.quantityRaw },
+                })} onSubmit={() => {
+                  addEntry.mutate({ runId, rawMaterial: entryForm.rawMaterial, quantityRaw: Number(entryForm.quantityRaw), location: entryForm.location || undefined }, { onSuccess: () => setEntryForm({ rawMaterial: '', quantityRaw: '', location: '' }) });
+                }}><Plus size={13} /> Add Legacy Entry</SubmitButton>
               </div>
             </Card>
           )}
@@ -657,11 +673,14 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                           value={lf.costToRefine}
                           onChange={e => setLF(location, { costToRefine: e.target.value })}
                         />
-                        <Button
+                        <SubmitButton
                           size="sm"
-                          onClick={() => {
+                          disabled={addRefining.isPending} problem={formProblem({
+                            text: { 'output material': lf.outputMaterial },
+                            amount: { 'input SCU': lf.inputScu || totalOreScu || '' },
+                            optional: { 'expected output SCU': lf.outputScu, 'refining cost': lf.costToRefine },
+                          })} onSubmit={() => {
                             const inputQty = lf.inputScu ? Number(lf.inputScu) : totalOreScu;
-                            if (!lf.outputMaterial || !inputQty) return;
                             addRefining.mutate({
                               bagId: locBags[0].id, // first bag as anchor
                               inputQuantity: inputQty,
@@ -670,13 +689,16 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                               refineryName: location,
                               refineryMethod: lf.refineryMethod || undefined,
                               costToRefine: Number(lf.costToRefine) || 0,
+                            }, {
+                              onSuccess: () => {
+                                setLocOpen(f => ({ ...f, [location]: false }));
+                                setLocForm(f => ({ ...f, [location]: DEFAULT_LOC_FORM }));
+                              },
                             });
-                            setLocOpen(f => ({ ...f, [location]: false }));
-                            setLocForm(f => ({ ...f, [location]: DEFAULT_LOC_FORM }));
                           }}
                         >
                           <Plus size={13} /> Queue Job
-                        </Button>
+                        </SubmitButton>
                       </div>
                     </div>
                   )}
@@ -730,7 +752,11 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" onClick={() => {
+                        <SubmitButton size="sm" disabled={editRefining.isPending} problem={formProblem({
+                          text: { 'output material': editing.output_material },
+                          amount: { 'input SCU': editing.input_quantity },
+                          optional: { 'output SCU': editing.output_quantity, 'refining cost': editing.cost_to_refine },
+                        })} onSubmit={() => {
                           editRefining.mutate({ id: rj.id, d: {
                             outputMaterial: editing.output_material,
                             refineryName: editing.refinery_name || undefined,
@@ -738,9 +764,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                             inputQuantity: Number(editing.input_quantity),
                             outputQuantity: editing.output_quantity !== '' && editing.output_quantity != null ? Number(editing.output_quantity) : undefined,
                             costToRefine: Number(editing.cost_to_refine) || 0,
-                          }});
-                          setEditingJob(f => { const n = { ...f }; delete n[rj.id]; return n; });
-                        }}><CheckCircle size={12} /> Save</Button>
+                          }}, { onSuccess: () => setEditingJob(f => { const n = { ...f }; delete n[rj.id]; return n; }) });
+                        }}><CheckCircle size={12} /> Save</SubmitButton>
                         <Button size="sm" variant="secondary" onClick={() => setEditingJob(f => { const n = { ...f }; delete n[rj.id]; return n; })}>Cancel</Button>
                       </div>
                     </div>
@@ -782,12 +807,13 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                               value={finishForm[rj.id]?.eff || ''}
                               onChange={e => setFinishForm(f => ({ ...f, [rj.id]: { ...f[rj.id], eff: e.target.value } }))}
                             />
-                            <Button size="sm" variant="secondary" onClick={() => {
+                            <SubmitButton size="sm" variant="secondary" disabled={editRefining.isPending} problem={formProblem({
+                              amount: { 'output SCU': finishForm[rj.id]?.qty },
+                              optional: { yield: finishForm[rj.id]?.eff },
+                            })} onSubmit={() => {
                               const f = finishForm[rj.id];
-                              if (!f?.qty) return;
-                              editRefining.mutate({ id: rj.id, d: { outputQuantity: Number(f.qty), efficiency: Number(f.eff) || 0, status: 'done', completedAt: new Date().toISOString() } });
-                              setFinishForm(f2 => { const n = { ...f2 }; delete n[rj.id]; return n; });
-                            }}><CheckCircle size={12} /> Done</Button>
+                              editRefining.mutate({ id: rj.id, d: { outputQuantity: Number(f.qty), efficiency: Number(f.eff) || 0, status: 'done', completedAt: new Date().toISOString() } }, { onSuccess: () => setFinishForm(f2 => { const n = { ...f2 }; delete n[rj.id]; return n; }) });
+                            }}><CheckCircle size={12} /> Done</SubmitButton>
                           </>
                         )}
                         {needsSale && (
@@ -828,11 +854,13 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                           </span>
                         )}
                         <div className="flex gap-1.5 pb-0.5">
-                          <Button size="sm" onClick={() => {
-                            if (!qs.commodity || !qs.qty || !qs.price) return;
-                            addSale.mutate({ runId, refiningJobId: rj.id, commodity: qs.commodity, quantitySold: Number(qs.qty), pricePerUnit: Number(qs.price), location: qs.location || undefined });
-                            setQuickSale(f => ({ ...f, [rj.id]: null }));
-                          }}><CheckCircle size={12} /> Save</Button>
+                          <SubmitButton size="sm" disabled={addSale.isPending} problem={formProblem({
+                            text: { commodity: qs.commodity },
+                            amount: { quantity: qs.qty },
+                            number: { price: qs.price },
+                          })} onSubmit={() => {
+                            addSale.mutate({ runId, refiningJobId: rj.id, commodity: qs.commodity, quantitySold: Number(qs.qty), pricePerUnit: Number(qs.price), location: qs.location || undefined }, { onSuccess: () => setQuickSale(f => ({ ...f, [rj.id]: null })) });
+                          }}><CheckCircle size={12} /> Save</SubmitButton>
                           <Button size="sm" variant="secondary" onClick={() => setQuickSale(f => ({ ...f, [rj.id]: null }))}>Cancel</Button>
                         </div>
                       </div>
@@ -865,11 +893,13 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
             </div>
           )}
         </div>
-        <Button className="mt-2" size="sm" onClick={() => {
-          if (!saleForm.commodity || !saleForm.quantitySold || !saleForm.pricePerUnit) return;
-          addSale.mutate({ runId, refiningJobId: saleForm.refiningJobId ? Number(saleForm.refiningJobId) : undefined, commodity: saleForm.commodity, quantitySold: Number(saleForm.quantitySold), pricePerUnit: Number(saleForm.pricePerUnit), location: saleForm.location || undefined });
-          setSaleForm({ refiningJobId: '', commodity: '', quantitySold: '', pricePerUnit: '', location: '' });
-        }}><DollarSign size={13} /> Record Sale</Button>
+        <SubmitButton className="mt-2" size="sm" disabled={addSale.isPending} problem={formProblem({
+          text: { commodity: saleForm.commodity },
+          amount: { quantity: saleForm.quantitySold },
+          number: { price: saleForm.pricePerUnit },
+        })} onSubmit={() => {
+          addSale.mutate({ runId, refiningJobId: saleForm.refiningJobId ? Number(saleForm.refiningJobId) : undefined, commodity: saleForm.commodity, quantitySold: Number(saleForm.quantitySold), pricePerUnit: Number(saleForm.pricePerUnit), location: saleForm.location || undefined }, { onSuccess: () => setSaleForm({ refiningJobId: '', commodity: '', quantitySold: '', pricePerUnit: '', location: '' }) });
+        }}><DollarSign size={13} /> Record Sale</SubmitButton>
       </Card>
 
       {/* ── Sales log ── */}
@@ -892,10 +922,13 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                         <Td><input className="w-full" value={es.location || ''} onChange={e => setEditingSale(f => ({ ...f, [s.id]: { ...f[s.id], location: e.target.value } }))} placeholder="Optional" /></Td>
                         <Td>
                           <div className="flex gap-1">
-                            <Button size="sm" onClick={() => {
-                              editSale.mutate({ id: s.id, d: { commodity: es.commodity, quantitySold: Number(es.quantity_sold), pricePerUnit: Number(es.price_per_unit), location: es.location || undefined } });
-                              setEditingSale(f => { const n = { ...f }; delete n[s.id]; return n; });
-                            }}><CheckCircle size={12} /></Button>
+                            <SubmitButton size="sm" disabled={editSale.isPending} problem={formProblem({
+                              text: { commodity: es.commodity },
+                              amount: { quantity: es.quantity_sold },
+                              number: { price: es.price_per_unit },
+                            })} onSubmit={() => {
+                              editSale.mutate({ id: s.id, d: { commodity: es.commodity, quantitySold: Number(es.quantity_sold), pricePerUnit: Number(es.price_per_unit), location: es.location || undefined } }, { onSuccess: () => setEditingSale(f => { const n = { ...f }; delete n[s.id]; return n; }) });
+                            }}><CheckCircle size={12} /></SubmitButton>
                             <Button size="sm" variant="secondary" onClick={() => setEditingSale(f => { const n = { ...f }; delete n[s.id]; return n; })}>✕</Button>
                           </div>
                         </Td>
@@ -983,11 +1016,11 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
             </div>
           )}
         </div>
-        <Button className="mt-2" size="sm" onClick={() => {
-          const totalQty = buyForm.boxQuantity && buyForm.scuPerBox
-            ? Number(buyForm.boxQuantity) * Number(buyForm.scuPerBox)
-            : 0;
-          if (!buyForm.commodity || !totalQty || !buyForm.buyPricePerUnit) return;
+        <SubmitButton className="mt-2" size="sm" disabled={addEntry.isPending} problem={formProblem({
+          text: { commodity: buyForm.commodity },
+          amount: { boxes: buyForm.boxQuantity, 'SCU each': buyForm.scuPerBox },
+          number: { 'price per box': buyForm.buyPricePerUnit },
+        })} onSubmit={() => {
           addEntry.mutate({
             runId,
             commodity:       buyForm.commodity,
@@ -996,9 +1029,8 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
             buyPricePerUnit: Number(buyForm.buyPricePerUnit),
             buyLocation:     buyForm.buyLocation  || undefined,
             sellLocation:    buyForm.sellLocation || undefined,
-          });
-          setBuyForm({ commodity: '', boxQuantity: '', scuPerBox: '', buyPricePerUnit: '', buyLocation: '', sellLocation: '' });
-        }}><Plus size={13} /> Record Purchase</Button>
+          }, { onSuccess: () => setBuyForm({ commodity: '', boxQuantity: '', scuPerBox: '', buyPricePerUnit: '', buyLocation: '', sellLocation: '' }) });
+        }}><Plus size={13} /> Record Purchase</SubmitButton>
       </Card>
 
       {(entries as any[]).length > 0 && (
@@ -1039,11 +1071,12 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                       <MathInput placeholder={`Qty (max ${remaining})`} className="w-28" value={sf.qty} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], qty: ev.target.value } }))} />
                       <MathInput placeholder="Price/unit" className="w-28" value={sf.price} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], price: ev.target.value } }))} />
                       <LocationInput placeholder="Location" className="w-32" value={sf.location ?? ''} onChange={v => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], location: v } }))} />
-                      <Button size="sm" onClick={() => {
-                        if (!sf.qty || !sf.price) return;
-                        recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, quantitySold: Number(sf.qty), pricePerUnit: Number(sf.price), location: sf.location || undefined });
-                        setSellForm(f => ({ ...f, [e.id]: { qty: '', price: '', location: '' } }));
-                      }}><DollarSign size={12} /> Sell</Button>
+                      <SubmitButton size="sm" disabled={recordSale.isPending} problem={formProblem({
+                        amount: { quantity: sf.qty },
+                        number: { price: sf.price },
+                      })} onSubmit={() => {
+                        recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, quantitySold: Number(sf.qty), pricePerUnit: Number(sf.price), location: sf.location || undefined }, { onSuccess: () => setSellForm(f => ({ ...f, [e.id]: { qty: '', price: '', location: '' } })) });
+                      }}><DollarSign size={12} /> Sell</SubmitButton>
                     </div>
                   </div>
                 )}
@@ -1100,7 +1133,6 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
     setForm(f => ({ ...f, legs: f.legs.filter(l => l.key !== key) }));
 
   const submitForm = () => {
-    if (!form.agreedPayout) return;
     const legs = form.legs.filter(l => l.cargoType || l.pickupLocation || l.dropoffLocation || l.scuAmount);
     add.mutate({
       runId,
@@ -1116,8 +1148,9 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
         pickupLocation:  l.pickupLocation  || undefined,
         dropoffLocation: l.dropoffLocation || undefined,
       })),
+    }, {
+      onSuccess: () => setForm({ agreedPayout: '', bonusPayout: '', notes: '', defaultPickup: '', defaultDropoff: '', legs: [newLeg()] }),
     });
-    setForm({ agreedPayout: '', bonusPayout: '', notes: '', defaultPickup: '', defaultDropoff: '', legs: [newLeg()] });
   };
 
   return (
@@ -1220,9 +1253,16 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
           </div>
         </div>
 
-        <Button size="sm" onClick={submitForm} disabled={!form.agreedPayout}>
+        <SubmitButton size="sm" onSubmit={submitForm} disabled={add.isPending} problem={formProblem({
+          number: { 'agreed payout': form.agreedPayout },
+          optional: {
+            bonus: form.bonusPayout,
+            'leg quantity': form.legs.find(l => l.quantity && !isNumber(l.quantity))?.quantity,
+            'leg SCU': form.legs.find(l => l.scuAmount && !isNumber(l.scuAmount))?.scuAmount,
+          },
+        })}>
           <Plus size={13} /> Add Contract
-        </Button>
+        </SubmitButton>
       </Card>
 
       {/* ── Job cards (shared renderer) ── */}
@@ -1266,14 +1306,16 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={() => {
+                    <SubmitButton size="sm" disabled={updateJob.isPending} problem={formProblem({
+                      number: { 'agreed payout': ej.agreed_payout },
+                      optional: { bonus: ej.bonus_payout },
+                    })} onSubmit={() => {
                       updateJob.mutate({ id: j.id, d: {
                         agreedPayout: Number(ej.agreed_payout),
                         bonusPayout:  Number(ej.bonus_payout) || 0,
                         notes:        ej.notes || undefined,
-                      }});
-                      setEditingJob(f => { const n = { ...f }; delete n[j.id]; return n; });
-                    }}><CheckCircle size={12} /> Save</Button>
+                      }}, { onSuccess: () => setEditingJob(f => { const n = { ...f }; delete n[j.id]; return n; }) });
+                    }}><CheckCircle size={12} /> Save</SubmitButton>
                     <Button size="sm" variant="secondary"
                       onClick={() => setEditingJob(f => { const n = { ...f }; delete n[j.id]; return n; })}>
                       Cancel
@@ -1367,16 +1409,17 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
                                       onChange={e => setEditingLeg(f => ({ ...f, [leg.id]: { ...f[leg.id], dropoff_location: e.target.value } }))} />
                                   </div>
                                   <div className="flex gap-1 shrink-0">
-                                    <Button size="sm" onClick={() => {
+                                    <SubmitButton size="sm" disabled={updLeg.isPending} problem={formProblem({
+                                      optional: { quantity: el.quantity, SCU: el.scu_amount },
+                                    })} onSubmit={() => {
                                       updLeg.mutate({ id: leg.id, d: {
                                         cargoType:       el.cargo_type       || undefined,
                                         quantity:        el.quantity !== '' && el.quantity != null ? Number(el.quantity) : undefined,
                                         scuAmount:       el.scu_amount !== '' && el.scu_amount != null ? Number(el.scu_amount) : undefined,
                                         pickupLocation:  el.pickup_location  || undefined,
                                         dropoffLocation: el.dropoff_location || undefined,
-                                      }});
-                                      setEditingLeg(f => { const n = { ...f }; delete n[leg.id]; return n; });
-                                    }}><CheckCircle size={11} /></Button>
+                                      }}, { onSuccess: () => setEditingLeg(f => { const n = { ...f }; delete n[leg.id]; return n; }) });
+                                    }}><CheckCircle size={11} /></SubmitButton>
                                     <Button size="sm" variant="secondary"
                                       onClick={() => setEditingLeg(f => { const n = { ...f }; delete n[leg.id]; return n; })}>
                                       <X size={11} />
@@ -1459,16 +1502,17 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
                                               onChange={e => setEditingLeg(f => ({ ...f, [leg.id]: { ...f[leg.id], dropoff_location: e.target.value } }))} />
                                           </div>
                                           <div className="flex gap-1 shrink-0">
-                                            <Button size="sm" onClick={() => {
+                                            <SubmitButton size="sm" disabled={updLeg.isPending} problem={formProblem({
+                                              optional: { quantity: el.quantity, SCU: el.scu_amount },
+                                            })} onSubmit={() => {
                                               updLeg.mutate({ id: leg.id, d: {
                                                 cargoType:       el.cargo_type       || undefined,
                                                 quantity:        el.quantity !== '' && el.quantity != null ? Number(el.quantity) : undefined,
                                                 scuAmount:       el.scu_amount !== '' && el.scu_amount != null ? Number(el.scu_amount) : undefined,
                                                 pickupLocation:  el.pickup_location  || undefined,
                                                 dropoffLocation: el.dropoff_location || undefined,
-                                              }});
-                                              setEditingLeg(f => { const n = { ...f }; delete n[leg.id]; return n; });
-                                            }}><CheckCircle size={11} /></Button>
+                                              }}, { onSuccess: () => setEditingLeg(f => { const n = { ...f }; delete n[leg.id]; return n; }) });
+                                            }}><CheckCircle size={11} /></SubmitButton>
                                             <Button size="sm" variant="secondary"
                                               onClick={() => setEditingLeg(f => { const n = { ...f }; delete n[leg.id]; return n; })}>
                                               <X size={11} />
@@ -1551,16 +1595,17 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
                               onChange={e => setAddingLeg(f => ({ ...f, [j.id]: { ...f[j.id], dropoffLocation: e.target.value } }))} />
                           </div>
                           <div className="flex gap-1 shrink-0">
-                            <Button size="sm" onClick={() => {
+                            <SubmitButton size="sm" disabled={addLeg.isPending} problem={formProblem({
+                              optional: { quantity: addingL.quantity, SCU: addingL.scuAmount },
+                            })} onSubmit={() => {
                               addLeg.mutate({ jobId: j.id, d: {
                                 cargoType:       addingL.cargoType       || undefined,
                                 quantity:        addingL.quantity        ? Number(addingL.quantity) : undefined,
                                 scuAmount:       addingL.scuAmount       ? Number(addingL.scuAmount) : undefined,
                                 pickupLocation:  addingL.pickupLocation  || undefined,
                                 dropoffLocation: addingL.dropoffLocation || undefined,
-                              }});
-                              setAddingLeg(f => { const n = { ...f }; delete n[j.id]; return n; });
-                            }}><CheckCircle size={11} /> Add</Button>
+                              }}, { onSuccess: () => setAddingLeg(f => { const n = { ...f }; delete n[j.id]; return n; }) });
+                            }}><CheckCircle size={11} /> Add</SubmitButton>
                             <Button size="sm" variant="secondary"
                               onClick={() => setAddingLeg(f => { const n = { ...f }; delete n[j.id]; return n; })}>
                               <X size={11} />
@@ -1696,11 +1741,13 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
           <MathInput placeholder="Output quantity *" value={jobForm.outputQuantity} onChange={e => setJobForm(f => ({ ...f, outputQuantity: e.target.value }))} />
           <MathInput placeholder="Est. sell value" value={jobForm.estimatedValue} onChange={e => setJobForm(f => ({ ...f, estimatedValue: e.target.value }))} />
         </div>
-        <Button className="mt-2" size="sm" onClick={() => {
-          if (!jobForm.outputItem || !jobForm.outputQuantity) return;
-          addJob.mutate({ runId, outputItem: jobForm.outputItem, outputQuantity: Number(jobForm.outputQuantity), estimatedValue: jobForm.estimatedValue ? Number(jobForm.estimatedValue) : undefined });
-          setJobForm({ outputItem: '', outputQuantity: '', estimatedValue: '' });
-        }}><Plus size={13} /> Create Job</Button>
+        <SubmitButton className="mt-2" size="sm" disabled={addJob.isPending} problem={formProblem({
+          text: { 'output item': jobForm.outputItem },
+          amount: { 'output quantity': jobForm.outputQuantity },
+          optional: { 'estimated sell value': jobForm.estimatedValue },
+        })} onSubmit={() => {
+          addJob.mutate({ runId, outputItem: jobForm.outputItem, outputQuantity: Number(jobForm.outputQuantity), estimatedValue: jobForm.estimatedValue ? Number(jobForm.estimatedValue) : undefined }, { onSuccess: () => setJobForm({ outputItem: '', outputQuantity: '', estimatedValue: '' }) });
+        }}><Plus size={13} /> Create Job</SubmitButton>
       </Card>
 
       {(jobs as any[]).length === 0 && (
@@ -1813,11 +1860,13 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                           <p className="text-xs text-slate-400 mb-0.5">Cost/unit</p>
                           <MathInput placeholder={currency} value={inf.costPerUnit} onChange={e => setInputForms(f => ({ ...f, [job.id]: { ...(f[job.id] ?? DEFAULT_INPUT), costPerUnit: e.target.value } }))} />
                         </div>
-                        <Button size="sm" onClick={() => {
-                          if (!inf.material || !inf.quantityRequired) return;
-                          addInput.mutate({ jobId: job.id, d: { material: inf.material, quantityRequired: Number(inf.quantityRequired), costPerUnit: inf.costPerUnit ? Number(inf.costPerUnit) : undefined } });
-                          setInputForms(f => ({ ...f, [job.id]: DEFAULT_INPUT }));
-                        }}><Plus size={12} /> Add</Button>
+                        <SubmitButton size="sm" disabled={addInput.isPending} problem={formProblem({
+                          text: { material: inf.material },
+                          amount: { quantity: inf.quantityRequired },
+                          optional: { 'cost per unit': inf.costPerUnit },
+                        })} onSubmit={() => {
+                          addInput.mutate({ jobId: job.id, d: { material: inf.material, quantityRequired: Number(inf.quantityRequired), costPerUnit: inf.costPerUnit ? Number(inf.costPerUnit) : undefined } }, { onSuccess: () => setInputForms(f => ({ ...f, [job.id]: DEFAULT_INPUT })) });
+                        }}><Plus size={12} /> Add</SubmitButton>
                       </div>
                     </div>
                   </>
@@ -1903,11 +1952,12 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
           <input placeholder="Notes" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
         </div>
         <div className="flex items-center gap-4 mt-2">
-          <Button size="sm" onClick={() => {
-            if (!form.unitPrice) return;
-            add.mutate({ runId, category: form.category, itemName: form.itemName || undefined, amount: lineTotal, notes: form.notes || undefined });
-            setForm({ category: 'fuel', itemName: '', quantity: '', unitPrice: '', notes: '' });
-          }}><Plus size={13} /> Add</Button>
+          <SubmitButton size="sm" disabled={add.isPending} problem={formProblem({
+            number: { 'unit price': form.unitPrice },
+            optional: { quantity: form.quantity },
+          })} onSubmit={() => {
+            add.mutate({ runId, category: form.category, itemName: form.itemName || undefined, amount: lineTotal, notes: form.notes || undefined }, { onSuccess: () => setForm({ category: 'fuel', itemName: '', quantity: '', unitPrice: '', notes: '' }) });
+          }}><Plus size={13} /> Add</SubmitButton>
           {showTotal && (
             <span className="text-sm text-slate-400">
               {Number(form.quantity).toLocaleString()} × {fmtCurrency(unitPrice, currency)}
@@ -1938,10 +1988,11 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
                       <Td><input type="date" className="text-xs w-32" value={ee.date || ''} onChange={ev => setEditingExpense(f => ({ ...f, [e.id]: { ...f[e.id], date: ev.target.value } }))} /></Td>
                       <Td>
                         <div className="flex gap-1">
-                          <Button size="sm" onClick={() => {
-                            editExp.mutate({ id: e.id, d: { category: ee.category, itemName: ee.item_name || undefined, amount: Number(ee.amount), notes: ee.notes || undefined, date: ee.date || undefined } });
-                            setEditingExpense(f => { const n = { ...f }; delete n[e.id]; return n; });
-                          }}><CheckCircle size={12} /></Button>
+                          <SubmitButton size="sm" disabled={editExp.isPending} problem={formProblem({
+                            number: { amount: ee.amount },
+                          })} onSubmit={() => {
+                            editExp.mutate({ id: e.id, d: { category: ee.category, itemName: ee.item_name || undefined, amount: Number(ee.amount), notes: ee.notes || undefined, date: ee.date || undefined } }, { onSuccess: () => setEditingExpense(f => { const n = { ...f }; delete n[e.id]; return n; }) });
+                          }}><CheckCircle size={12} /></SubmitButton>
                           <Button size="sm" variant="secondary" onClick={() => setEditingExpense(f => { const n = { ...f }; delete n[e.id]; return n; })}>✕</Button>
                         </div>
                       </Td>
@@ -2018,11 +2069,11 @@ function CrewPanel({ runId, currency, profit, playerCrewMemberId }: {
           </select>
           <MathInput placeholder={form.payoutType === 'percentage' ? '25 (%)' : '50000'} value={form.payoutValue} onChange={e => setForm(f => ({ ...f, payoutValue: e.target.value }))} />
         </div>
-        <Button className="mt-2" size="sm" onClick={() => {
-          if (!form.crewMemberId) return;
-          add.mutate({ crewMemberId: Number(form.crewMemberId), role: form.role || undefined, payoutType: form.payoutType, payoutValue: Number(form.payoutValue) || 0 });
-          setForm({ crewMemberId: '', role: '', payoutType: 'percentage', payoutValue: '' });
-        }}><Plus size={13} /> Add</Button>
+        <SubmitButton className="mt-2" size="sm" disabled={add.isPending} problem={form.crewMemberId ? formProblem({
+          optional: { payout: form.payoutValue },
+        }) : 'Choose a crew member.'} onSubmit={() => {
+          add.mutate({ crewMemberId: Number(form.crewMemberId), role: form.role || undefined, payoutType: form.payoutType, payoutValue: Number(form.payoutValue) || 0 }, { onSuccess: () => setForm({ crewMemberId: '', role: '', payoutType: 'percentage', payoutValue: '' }) });
+        }}><Plus size={13} /> Add</SubmitButton>
       </Card>
 
       <p className="text-xs text-slate-500">Run profit: <span className={profitColor(profit)}>{fmtCurrency(profit, currency)}</span></p>
@@ -2228,15 +2279,15 @@ function ContractCrewSection({
           value={addForm.payoutValue}
           onChange={e => setAddForm(f => ({ ...f, payoutValue: e.target.value }))}
         />
-        <Button size="sm" variant="secondary" onClick={() => {
-          if (!addForm.crewMemberId) return;
+        <SubmitButton size="sm" variant="secondary" problem={!runCrew.length
+          ? "Nobody is on this run yet. Add them on the run's Crew tab first."
+          : addForm.crewMemberId ? null : 'Choose a crew member.'} disabled={addCrew.isPending} onSubmit={() => {
           addCrew.mutate({
             crewMemberId: Number(addForm.crewMemberId),
             payoutType: addForm.payoutType,
             payoutValue: Number(addForm.payoutValue) || 0,
-          });
-          setAddForm({ crewMemberId: '', payoutType: 'percentage', payoutValue: '' });
-        }}><Plus size={11} /> Add</Button>
+          }, { onSuccess: () => setAddForm({ crewMemberId: '', payoutType: 'percentage', payoutValue: '' }) });
+        }}><Plus size={11} /> Add</SubmitButton>
       </div>
     </div>
   );
@@ -2364,8 +2415,10 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
             </div>
           )}
         </div>
-        <Button className="mt-2" size="sm" onClick={() => {
-          if (!form.agreedPayout) return;
+        <SubmitButton className="mt-2" size="sm" disabled={add.isPending} problem={formProblem({
+          number: { 'agreed payout': form.agreedPayout, ...(form.isShared && { 'number of players': form.sharedPlayerCount }) },
+          optional: { bonus: form.bonusPayout, ...(isHauling && { SCU: form.scuAmount }) },
+        })} onSubmit={() => {
           add.mutate({
             runId, type: form.type,
             clientName: form.clientName || undefined,
@@ -2380,9 +2433,8 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
               pickupLocation: form.pickupLocation || undefined,
               deliveryLocation: form.deliveryLocation || undefined,
             }),
-          });
-          setForm({ type: 'combat', clientName: '', description: '', agreedPayout: '', bonusPayout: '', cargoType: '', scuAmount: '', pickupLocation: '', deliveryLocation: '', isShared: false, sharedPlayerCount: '' });
-        }}><Plus size={13} /> Add</Button>
+          }, { onSuccess: () => setForm({ type: 'combat', clientName: '', description: '', agreedPayout: '', bonusPayout: '', cargoType: '', scuAmount: '', pickupLocation: '', deliveryLocation: '', isShared: false, sharedPlayerCount: '' }) });
+        }}><Plus size={13} /> Add</SubmitButton>
       </Card>
 
       {/* Active contract cards */}
@@ -2578,6 +2630,8 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
   const [collapsed,   setCollapsed]   = useState<Record<number, boolean>>({});
 
   const nextLabel = () => `Haul ${(hauls as any[]).length + 1}`;
+  const submitHaul = () =>
+    addHaul.mutate({ runId, label: newLabel.trim() || nextLabel() }, { onSuccess: () => setNewLabel('') });
 
   return (
     <div className="space-y-4">
@@ -2591,16 +2645,10 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
             value={newLabel}
             onChange={e => setNewLabel(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && newLabel.trim()) {
-                addHaul.mutate({ runId, label: newLabel.trim() });
-                setNewLabel('');
-              }
+              if (e.key === 'Enter') submitHaul();
             }}
           />
-          <Button size="sm" onClick={() => {
-            addHaul.mutate({ runId, label: newLabel.trim() || nextLabel() });
-            setNewLabel('');
-          }}><Plus size={13} /> Add Haul</Button>
+          <Button size="sm" onClick={submitHaul}><Plus size={13} /> Add Haul</Button>
         </div>
       </Card>
 
@@ -2655,9 +2703,12 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                   onChange={v => setCommitLoc(f => ({ ...f, [h.id]: v }))}
                 />
                 <Button size="sm" onClick={() => {
-                  commitHaul.mutate({ id: h.id, loc: commitLoc[h.id] || '' });
-                  setCommitting(f => { const n = { ...f }; delete n[h.id]; return n; });
-                  setCommitLoc(f => { const n = { ...f }; delete n[h.id]; return n; });
+                  commitHaul.mutate({ id: h.id, loc: commitLoc[h.id] || '' }, {
+                    onSuccess: () => {
+                      setCommitting(f => { const n = { ...f }; delete n[h.id]; return n; });
+                      setCommitLoc(f => { const n = { ...f }; delete n[h.id]; return n; });
+                    },
+                  });
                 }}><CheckCircle size={12} /> Confirm — add to inventory</Button>
               </div>
             )}
@@ -2709,11 +2760,12 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                       value={lf.scu}
                       onChange={e => setLineForm(f => ({ ...f, [h.id]: { ...lf, scu: e.target.value } }))}
                     />
-                    <Button size="sm" onClick={() => {
-                      if (!lf.material || !lf.scu) return;
-                      addLine.mutate({ haulId: h.id, d: { runId, material: lf.material, quantityScu: Number(lf.scu) } });
-                      setLineForm(f => ({ ...f, [h.id]: { material: '', scu: '' } }));
-                    }}><Plus size={13} /> Add</Button>
+                    <SubmitButton size="sm" disabled={addLine.isPending} problem={formProblem({
+                      text: { material: lf.material },
+                      amount: { SCU: lf.scu },
+                    })} onSubmit={() => {
+                      addLine.mutate({ haulId: h.id, d: { runId, material: lf.material, quantityScu: Number(lf.scu) } }, { onSuccess: () => setLineForm(f => ({ ...f, [h.id]: { material: '', scu: '' } })) });
+                    }}><Plus size={13} /> Add</SubmitButton>
                   </div>
                 )}
               </div>
