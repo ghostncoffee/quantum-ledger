@@ -7,7 +7,9 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Trash2, Zap, FileSearch, FolderOpen, CheckCircle, AlertTriangle } from 'lucide-react';
+import { StatCard } from '@/components/ui/StatCard';
+import { Notice } from '@/components/ui/Notice';
+import { Trash2, FileSearch, FolderOpen } from 'lucide-react';
 
 export function Blueprints() {
   const qc = useQueryClient();
@@ -98,8 +100,8 @@ export function Blueprints() {
   const handleImportClick = () => fileInputRef.current?.click();
 
   return (
-    <div className="space-y-6 max-w-6xl">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-100">Blueprints</h1>
           <p className="text-sm text-slate-500 mt-0.5">
@@ -125,88 +127,43 @@ export function Blueprints() {
         </div>
       </div>
 
-      {importError && (
-        <Card>
-          <div className="flex items-start gap-3 p-4 text-sm text-rose-200">
-            <AlertTriangle size={20} />
-            <div>
-              <p className="font-semibold text-rose-100">Import error</p>
-              <p>{importError}</p>
-            </div>
-          </div>
-        </Card>
-      )}
+      {importError && <Notice kind="error">Import failed: {importError}</Notice>}
 
       {importResult && (
         <Card>
           <CardHeader>
             <CardTitle>Recent import</CardTitle>
+            {importSuccess && <span className="text-sm text-emerald-400">Imported.</span>}
           </CardHeader>
-          <div className="space-y-4 p-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-700 bg-slate-950 p-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Missions</p>
-                <p className="mt-2 text-3xl font-semibold text-slate-100">{importResult.missionsCount}</p>
-              </div>
-              <div className="rounded-lg border border-slate-700 bg-slate-950 p-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Blueprints</p>
-                <p className="mt-2 text-3xl font-semibold text-slate-100">{importResult.blueprintsCount}</p>
-              </div>
-              <div className="rounded-lg border border-slate-700 bg-slate-950 p-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Duplicate GUIDs</p>
-                <p className="mt-2 text-3xl font-semibold text-slate-100">{importResult.duplicateMissions}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <CheckCircle size={18} className="text-emerald-400" />
-              <span>{importSuccess ? 'Imported successfully.' : 'Ready to import.'}</span>
-            </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatCard className="bg-[#0f1629]" label="Missions" value={String(importResult.missionsCount)} />
+            <StatCard className="bg-[#0f1629]" label="Blueprints" value={String(importResult.blueprintsCount)} />
+            <StatCard className="bg-[#0f1629]" label="Duplicate missions" value={String(importResult.duplicateMissions)} />
           </div>
         </Card>
       )}
 
       {summary && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Card>
-            <div className="p-4">
-              <div className="flex items-center gap-2">
-                <Zap size={16} className="text-yellow-500" />
-                <p className="text-sm text-slate-400">Total discovered</p>
-              </div>
-              <p className="mt-2 text-3xl font-semibold text-slate-100">{(summary as any).total}</p>
-            </div>
-          </Card>
-          <Card>
-            <div className="p-4">
-              <p className="text-sm text-slate-400">Recently discovered</p>
-              <div className="mt-2 space-y-1">
-                {((summary as any).recent as any[]).slice(0, 3).map((bp: any) => (
-                  <div key={bp.id} className="text-xs text-slate-400">
-                    {bp.product_name}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Total discovered" value={String((summary as any).total)} />
+          {((summary as any).recent as any[]).length > 0 && (
+            <StatCard
+              className="lg:col-span-3"
+              label="Latest"
+              value={(summary as any).recent[0].product_name}
+              sub={((summary as any).recent as any[]).slice(1, 3).map(bp => bp.product_name).join(' · ')}
+            />
+          )}
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Search blueprints</CardTitle>
-        </CardHeader>
-        <div className="space-y-3 p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <input
-              type="text"
-              placeholder="Search by product name..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 placeholder-slate-600"
-            />
-            </div>
-        </div>
-      </Card>
+      <input
+        type="text"
+        aria-label="Search blueprints"
+        placeholder="Search by product name…"
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+      />
 
       <Card className="p-0">
         <Table>

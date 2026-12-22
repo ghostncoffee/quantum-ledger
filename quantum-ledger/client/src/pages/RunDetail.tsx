@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
+import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
 import { mergeOreNames } from '@/lib/ores';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, AlertTriangle, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
@@ -326,7 +326,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
               <>
                 {/* Fill bar */}
                 {bag.capacity_scu ? (
-                  <div className="h-1.5 bg-slate-800 rounded-full mb-3 overflow-hidden">
+                  <div className="h-1.5 bg-[#0f1629] rounded-full mb-3 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         fillPct > 90 ? 'bg-red-500' : fillPct > 60 ? 'bg-amber-500' : 'bg-blue-500'
@@ -353,7 +353,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                           <Td className={line.is_inert ? 'text-slate-500' : 'text-slate-200'}>
                             <span className="font-medium">{line.material}</span>
                             {!!line.is_inert && (
-                              <span className="ml-1.5 text-xs bg-slate-700 text-slate-400 px-1.5 py-0.5 rounded">inert</span>
+                              <span className="ml-1.5 text-xs bg-[#1a2444] text-slate-400 px-1.5 py-0.5 rounded">inert</span>
                             )}
                           </Td>
                           <Td>{line.scu}</Td>
@@ -424,7 +424,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                 </div>
 
                 {/* ── Check-in / Refinery gate ── */}
-                <div className="mt-3 pt-3 border-t border-slate-700/40">
+                <div className="mt-3 pt-3 border-t border-[#1e2d4f]">
                   {bag.committed ? (
                     /* Committed — show location badge + pointer to Refining tab */
                     <div className="flex items-center gap-2 flex-wrap">
@@ -508,7 +508,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                   ))}
                 </tbody>
               </Table>
-              <div className="mt-3 pt-3 border-t border-slate-700/40 grid grid-cols-3 gap-2">
+              <div className="mt-3 pt-3 border-t border-[#1e2d4f] grid grid-cols-3 gap-2">
                 <input placeholder="Material" value={entryForm.rawMaterial} onChange={e => setEntryForm(f => ({ ...f, rawMaterial: e.target.value }))} />
                 <MathInput placeholder="Quantity (SCU)" value={entryForm.quantityRaw} onChange={e => setEntryForm(f => ({ ...f, quantityRaw: e.target.value }))} />
                 <LocationInput placeholder="Location" value={entryForm.location} onChange={v => setEntryForm(f => ({ ...f, location: v }))} />
@@ -601,7 +601,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
       {Object.keys(bagsByLocation).length > 0 && (
         <Card>
           <CardHeader><CardTitle>Queue Refining Job</CardTitle></CardHeader>
-          <div className="divide-y divide-slate-700/40">
+          <div className="divide-y divide-[#1e2d4f]">
             {Object.entries(bagsByLocation).map(([location, locBags]) => {
               const allLines = locBags.flatMap((b: any) => (b.lines || []).filter((l: any) => !l.is_inert));
               const totalOreScu = allLines.reduce((s: number, l: any) => s + (Number(l.scu) || 0), 0);
@@ -628,7 +628,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                       {/* Show bags at this station */}
                       <div className="flex flex-wrap gap-1.5 mb-1">
                         {locBags.map((b: any) => (
-                          <span key={b.id} className="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-400">{b.label}</span>
+                          <span key={b.id} className="text-xs bg-[#0f1629] px-2 py-0.5 rounded text-slate-400">{b.label}</span>
                         ))}
                       </div>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -691,7 +691,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
       {(refiningJobs as any[]).length > 0 && (
         <Card>
           <CardHeader><CardTitle>Refining Jobs</CardTitle></CardHeader>
-          <div className="space-y-0 divide-y divide-slate-700/30">
+          <div className="space-y-0 divide-y divide-[#1e2d4f]">
             {(refiningJobs as any[]).map((rj: any) => {
               const isSold = (rj.sale_revenue ?? 0) > 0;
               const needsSale = rj.status === 'done' && !isSold;
@@ -803,7 +803,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                   )}
 
                   {qs && (
-                    <div className="mx-3 mt-2 p-3 bg-slate-800/50 rounded-lg border border-slate-700/40">
+                    <div className="mx-3 mt-2 p-3 bg-[#0f1629] rounded-lg border border-[#1e2d4f]">
                       <p className="text-xs text-slate-400 mb-2">Record the sale for this refined ore</p>
                       <div className="flex gap-2 flex-wrap items-end">
                         <div className="flex-1 min-w-[130px]">
@@ -1338,7 +1338,7 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
 
                       {/* Active legs */}
                       {hasLegs && (
-                        <div className="space-y-0.5 border-t border-slate-700/30 pt-2 mb-2">
+                        <div className="space-y-0.5 border-t border-[#1e2d4f] pt-2 mb-2">
                           {activeLegs.map((leg: any) => {
                             const el       = editingLeg[leg.id];
                             const nextStep = NEXT[leg.status];
@@ -1386,7 +1386,7 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
                               );
                             }
                             return (
-                              <div key={leg.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-800/30 transition-colors">
+                              <div key={leg.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#1a2444] transition-colors">
                                 <div className={`w-2 h-2 rounded-full shrink-0 ${leg.status === 'in_transit' ? 'bg-amber-400 animate-pulse' : 'bg-slate-600'}`} />
                                 <div className="flex-1 min-w-0 text-xs flex items-center gap-1.5 flex-wrap">
                                   {leg.cargo_type && <span className="font-medium text-slate-200">{leg.cargo_type}</span>}
@@ -1528,7 +1528,7 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
 
                       {/* Add leg inline */}
                       {addingL ? (
-                        <div className={`flex items-center gap-1.5 flex-wrap pt-2 ${hasLegs ? 'border-t border-slate-700/30' : ''}`}>
+                        <div className={`flex items-center gap-1.5 flex-wrap pt-2 ${hasLegs ? 'border-t border-[#1e2d4f]' : ''}`}>
                           <div className="flex-1 min-w-[120px]">
                             <input placeholder="Cargo type" value={addingL.cargoType}
                               onChange={e => setAddingLeg(f => ({ ...f, [j.id]: { ...f[j.id], cargoType: e.target.value } }))} />
@@ -1568,7 +1568,7 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
                           </div>
                         </div>
                       ) : (
-                        <div className={`mt-1 ${hasLegs ? 'border-t border-slate-700/30 pt-2' : ''}`}>
+                        <div className={`mt-1 ${hasLegs ? 'border-t border-[#1e2d4f] pt-2' : ''}`}>
                           <Button size="sm" variant="secondary"
                             onClick={() => setAddingLeg(f => ({
                               ...f,
@@ -1710,7 +1710,7 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
       {/* ── In-progress jobs ── */}
       {inProgress.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">In Progress</h2>
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">In Progress</h2>
           {inProgress.map((job: any) => {
             const inf = inputForms[job.id] ?? DEFAULT_INPUT;
             const totalInputCost = (job.inputs || []).reduce((s: number, i: any) => s + (i.total_cost ?? 0), 0);
@@ -1777,12 +1777,12 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                     )}
 
                     {/* Add input — inventory picker or free-text */}
-                    <div className="mt-2 pt-2 border-t border-slate-700/40 space-y-1.5">
+                    <div className="mt-2 pt-2 border-t border-[#1e2d4f] space-y-1.5">
                       <p className="text-xs text-slate-500 font-medium">Add input material</p>
                       <div className="flex gap-2 flex-wrap items-end">
                         {(inventory as any[]).length > 0 && (
                           <div className="min-w-[180px] flex-1">
-                            <p className="text-xs text-slate-600 mb-0.5">From inventory</p>
+                            <p className="text-xs text-slate-400 mb-0.5">From inventory</p>
                             <select
                               className="text-xs w-full"
                               value={inf.invItemId}
@@ -1798,7 +1798,7 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                           </div>
                         )}
                         <div className="min-w-[120px] flex-1">
-                          <p className="text-xs text-slate-600 mb-0.5">Material</p>
+                          <p className="text-xs text-slate-400 mb-0.5">Material</p>
                           <input
                             placeholder="Name"
                             value={inf.material}
@@ -1806,11 +1806,11 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                           />
                         </div>
                         <div className="w-20">
-                          <p className="text-xs text-slate-600 mb-0.5">Qty</p>
+                          <p className="text-xs text-slate-400 mb-0.5">Qty</p>
                           <MathInput placeholder="Qty" value={inf.quantityRequired} onChange={e => setInputForms(f => ({ ...f, [job.id]: { ...(f[job.id] ?? DEFAULT_INPUT), quantityRequired: e.target.value } }))} />
                         </div>
                         <div className="w-24">
-                          <p className="text-xs text-slate-600 mb-0.5">Cost/unit</p>
+                          <p className="text-xs text-slate-400 mb-0.5">Cost/unit</p>
                           <MathInput placeholder={currency} value={inf.costPerUnit} onChange={e => setInputForms(f => ({ ...f, [job.id]: { ...(f[job.id] ?? DEFAULT_INPUT), costPerUnit: e.target.value } }))} />
                         </div>
                         <Button size="sm" onClick={() => {
@@ -1831,7 +1831,7 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
       {/* ── Completed jobs ── */}
       {completed.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Completed ({completed.length})</h2>
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">Completed ({completed.length})</h2>
           <Card className="p-0">
             <Table>
               <thead><tr><Th>Item</Th><Th>Qty</Th><Th>Input cost</Th><Th>Est. value</Th><Th>Margin</Th><Th /></tr></thead>
@@ -1895,7 +1895,7 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
         </CardHeader>
         <div className="grid grid-cols-5 gap-2">
           <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-            {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+            {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{fmtLabel(c)}</option>)}
           </select>
           <input placeholder="Item name (e.g. Rieger C3)" value={form.itemName} onChange={e => setForm(f => ({ ...f, itemName: e.target.value }))} />
           <MathInput placeholder="Qty (optional)" value={form.quantity} onChange={e => setForm(f => ({ ...f, quantity: e.target.value }))} />
@@ -1930,7 +1930,7 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
                     <>
                       <Td>
                         <select className="text-xs" value={ee.category} onChange={ev => setEditingExpense(f => ({ ...f, [e.id]: { ...f[e.id], category: ev.target.value } }))}>
-                          {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                          {EXPENSE_CATEGORIES.map(c => <option key={c} value={c}>{fmtLabel(c)}</option>)}
                         </select>
                       </Td>
                       <Td><input className="w-full" value={ee.item_name || ''} placeholder="Item name" onChange={ev => setEditingExpense(f => ({ ...f, [e.id]: { ...f[e.id], item_name: ev.target.value } }))} /></Td>
@@ -2314,7 +2314,7 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
         </datalist>
         <div className="grid grid-cols-3 gap-2">
           <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
-            {CONTRACT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            {CONTRACT_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
           </select>
           <input
             list="contract-clients"

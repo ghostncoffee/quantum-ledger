@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, shell, dialog } = require('electron');
+const { app, BrowserWindow, nativeTheme, shell, dialog } = require('electron');
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
@@ -118,6 +118,9 @@ app.whenReady().then(async () => {
     }
   }
 
+  // Match the title bar and menu to the app, which only has a dark theme
+  nativeTheme.themeSource = 'dark';
+
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -125,6 +128,9 @@ app.whenReady().then(async () => {
     minHeight: 600,
     backgroundColor: '#0a0e1a',
     title: 'Quantum Ledger',
+    icon: isPackaged
+      ? path.join(process.resourcesPath, 'icon.png')
+      : path.join(__dirname, 'build-assets', 'icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

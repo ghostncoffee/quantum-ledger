@@ -233,7 +233,7 @@ export function Inventory() {
       {(committedBags as any[]).length > 0 && (
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Raw Ore at Stations</h2>
+            <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">Raw Ore at Stations</h2>
             <span className="text-xs text-slate-600">checked-in mining bags awaiting refinery</span>
           </div>
           <div className="space-y-3">
@@ -257,7 +257,7 @@ export function Inventory() {
                     const inertLines: any[] = (bag.lines || []).filter((l: any) => l.is_inert);
                     const totalScu = lines.reduce((s: number, l: any) => s + (Number(l.scu) || 0), 0);
                     return (
-                      <div key={bag.id} className="bg-slate-800/40 rounded-lg px-3 py-2">
+                      <div key={bag.id} className="bg-[#0f1629] rounded-lg px-3 py-2">
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-sm font-medium text-slate-200">{bag.label}</span>
                           <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -276,7 +276,7 @@ export function Inventory() {
                               return (
                                 <span
                                   key={line.id}
-                                  className="inline-flex items-center gap-1 text-xs bg-slate-700/60 px-2 py-1 rounded"
+                                  className="inline-flex items-center gap-1 text-xs bg-[#1a2444] px-2 py-1 rounded"
                                 >
                                   <span className="text-slate-200">{line.material}</span>
                                   <span className="text-slate-400">{line.scu} SCU</span>
@@ -285,7 +285,7 @@ export function Inventory() {
                               );
                             })}
                             {inertLines.length > 0 && (
-                              <span className="inline-flex items-center gap-1 text-xs bg-slate-800 px-2 py-1 rounded text-slate-500">
+                              <span className="inline-flex items-center gap-1 text-xs bg-[#0f1629] px-2 py-1 rounded text-slate-500">
                                 +{inertLines.length} inert material{inertLines.length !== 1 ? 's' : ''}
                               </span>
                             )}

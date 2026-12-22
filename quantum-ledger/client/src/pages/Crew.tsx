@@ -6,8 +6,8 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { Plus, Trash2, Users, Star, ServerIcon } from 'lucide-react';
-import { findStarCitizenGame } from '@/lib/utils';
+import { Plus, Trash2, Star, ServerIcon } from 'lucide-react';
+import { fmtDate, findStarCitizenGame } from '@/lib/utils';
 
 function NewCrewModal({ open, onClose, defaultGameId }: { open: boolean; onClose: () => void; defaultGameId?: number }) {
   const qc = useQueryClient();
@@ -100,7 +100,7 @@ export function Crew() {
           <h1 className="text-2xl font-bold text-slate-100">Crew</h1>
           <p className="text-sm text-slate-500 mt-0.5">{(crew as any[]).length} member(s) registered</p>
         </div>
-        <Button onClick={() => setNewOpen(true)}><Plus size={15} /> <Users size={15} /> Add Member</Button>
+        <Button onClick={() => setNewOpen(true)}><Plus size={15} /> Add Member</Button>
       </div>
 
       <Card className="p-0">
@@ -159,7 +159,7 @@ export function Crew() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ServerIcon size={15} className="text-slate-400" />
-              Available from clan server
+              Available from org server
             </CardTitle>
           </CardHeader>
           <Table>
@@ -174,7 +174,7 @@ export function Crew() {
               {unregisteredClanMembers.map((m: any) => (
                 <Tr key={m.username}>
                   <Td className="font-medium text-slate-300">{m.username}</Td>
-                  <Td className="text-slate-500 text-xs">{m.last_seen ? new Date(m.last_seen).toLocaleDateString() : '—'}</Td>
+                  <Td className="text-slate-500 text-xs">{fmtDate(m.last_seen)}</Td>
                   <Td>
                     <Button
                       size="sm"

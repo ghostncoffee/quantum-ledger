@@ -29,6 +29,17 @@ export function fmtDatetime(dt: string | null | undefined): string {
   return new Date(dt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+export function fmtDate(dt: string | null | undefined): string {
+  if (!dt) return '—';
+  return new Date(dt).toLocaleDateString('en-GB');
+}
+
+/** Turns a stored value such as "crew_payout" into "Crew payout". */
+export function fmtLabel(value: string): string {
+  const words = value.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function profitColor(n: number): string {
   if (n > 0) return 'text-emerald-400';
   if (n < 0) return 'text-red-400';

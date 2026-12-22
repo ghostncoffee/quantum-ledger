@@ -79,9 +79,9 @@ jobs:
 
             ### Your data
             Stored locally, never uploaded:
-            - **Windows**: `%APPDATA%\quantum-ledger\data\`
-            - **Linux**: `~/.config/quantum-ledger/data/`
-            - **macOS**: `~/Library/Application Support/quantum-ledger/data/`
+            - **Windows**: `%APPDATA%\Quantum Ledger\data\`
+            - **Linux**: `~/.config/Quantum Ledger/data/`
+            - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 
             ### Security note
             These builds are not code-signed. Windows SmartScreen will warn on first run - click "More info -> Run anyway". See the VirusTotal results in the README.

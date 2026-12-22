@@ -3,11 +3,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { vehiclesApi, gamesApi } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { Plus, Trash2, FileSearch, AlertTriangle, CheckCircle } from 'lucide-react';
-import { VEHICLE_TYPES, findStarCitizenGame, getShipMetaByCode } from '@/lib/utils';
+import { Plus, Trash2, FileSearch } from 'lucide-react';
+import { fmtLabel, VEHICLE_TYPES, findStarCitizenGame, getShipMetaByCode } from '@/lib/utils';
 
 function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onClose: () => void; defaultGameId?: number }) {
   const qc = useQueryClient();
@@ -40,7 +41,7 @@ function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onCl
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Type *</label>
             <select value={form.type} onChange={e => set('type', e.target.value)}>
-              {VEHICLE_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              {VEHICLE_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
             </select>
           </div>
         </div>
@@ -164,9 +165,9 @@ export function Vehicles() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Vehicles & Ships</h1>
+          <h1 className="text-2xl font-bold text-slate-100">Vehicles</h1>
           <p className="text-sm text-slate-500 mt-0.5">{(vehicles as any[]).length} registered</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -186,27 +187,8 @@ export function Vehicles() {
         </div>
       </div>
 
-      {(importError || importSuccess) && (
-        <Card>
-          <div className="flex flex-col gap-3 p-4 text-sm">
-            {importError && (
-              <div className="flex items-start gap-3 text-rose-200">
-                <AlertTriangle size={18} />
-                <div>
-                  <p className="font-semibold text-rose-100">Import failed</p>
-                  <p>{importError}</p>
-                </div>
-              </div>
-            )}
-            {importSuccess && (
-              <div className="flex items-center gap-2 text-emerald-300">
-                <CheckCircle size={18} />
-                <span>Hangar data imported successfully.</span>
-              </div>
-            )}
-          </div>
-        </Card>
-      )}
+      {importError && <Notice kind="error">Import failed: {importError}</Notice>}
+      {importSuccess && <Notice kind="success">Hangar data imported.</Notice>}
 
       <Card className="p-0">
         <Table>

@@ -2,7 +2,8 @@ import { cn } from '@/lib/utils';
 
 export function Table({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('overflow-x-auto rounded-lg border border-[#1e2d4f]', className)}>
+    // A table that fills a card (<Card className="p-0">) uses the card's border instead of its own.
+    <div className={cn('overflow-x-auto rounded-lg border border-[#1e2d4f] [.p-0>&]:rounded-xl [.p-0>&]:border-0', className)}>
       <table className="w-full text-sm">{children}</table>
     </div>
   );

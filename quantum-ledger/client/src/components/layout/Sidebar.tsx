@@ -67,7 +67,7 @@ export function Sidebar() {
       <div className="flex items-center gap-2.5 px-4 py-4 border-b border-[#1e2d4f]">
         <img src={logoSvg} alt="Quantum Ledger" className="h-8 w-8 rounded-lg shrink-0" />
         <div className="min-w-0">
-          <span className="font-bold text-slate-100 text-sm leading-tight block">SC Ledger</span>
+          <span className="font-bold text-slate-100 text-sm leading-tight block">Quantum Ledger</span>
           <span className="text-[10px] text-slate-600 leading-tight block">Star Citizen</span>
         </div>
       </div>

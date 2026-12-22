@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { salvageApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
+import { StatCard } from '@/components/ui/StatCard';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { LocationInput } from '@/components/ui/LocationInput';
@@ -46,13 +47,13 @@ export function Salvaging() {
     const isCommitting = committing[h.id];
 
     return (
-      <div key={h.id} className="py-3 border-b border-slate-700/30 last:border-0">
+      <div key={h.id} className="py-3 border-b border-[#1e2d4f] last:border-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-slate-200 text-sm">{h.label}</span>
               <span className="text-xs text-orange-400">{scu.toFixed(2)} SCU</span>
-              {h.committed && (
+              {!!h.committed && (
                 <Badge label="checked in" />
               )}
               {h.committed_location && (
@@ -126,19 +127,17 @@ export function Salvaging() {
 
       {/* Stats */}
       {hauls.length > 0 && (
-        <div className="flex gap-3 flex-wrap">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {inTransit.length > 0 && (
-            <div className="rounded-xl border border-[#1e2d4f] bg-[#141c35] px-4 py-3">
-              <p className="text-xs text-slate-500">In transit</p>
-              <p className="text-xl font-bold text-amber-400">{inTransit.length} haul{inTransit.length !== 1 ? 's' : ''}</p>
-              <p className="text-xs text-orange-400">{totalInTransitScu.toFixed(2)} SCU</p>
-            </div>
+            <StatCard
+              label="In transit"
+              value={`${inTransit.length} haul${inTransit.length !== 1 ? 's' : ''}`}
+              sub={`${totalInTransitScu.toFixed(2)} SCU`}
+              trend="warn"
+            />
           )}
           {checkedInHs.length > 0 && (
-            <div className="rounded-xl border border-[#1e2d4f] bg-[#141c35] px-4 py-3">
-              <p className="text-xs text-slate-500">Checked in</p>
-              <p className="text-xl font-bold text-emerald-400">{checkedInHs.length} haul{checkedInHs.length !== 1 ? 's' : ''}</p>
-            </div>
+            <StatCard label="Checked in" value={`${checkedInHs.length} haul${checkedInHs.length !== 1 ? 's' : ''}`} trend="up" />
           )}
         </div>
       )}

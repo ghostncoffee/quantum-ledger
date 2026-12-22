@@ -112,10 +112,10 @@ export function Crafting() {
   const completed  = (jobs as any[]).filter((j: any) => j.status === 'complete');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Crafting Workshop</h1>
+          <h1 className="text-2xl font-bold text-slate-100">Crafting</h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Track manufacturing jobs independently of any run
           </p>
@@ -176,7 +176,7 @@ export function Crafting() {
 
       {inProgress.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">In Progress</h2>
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">In Progress</h2>
           {inProgress.map((job: any) => {
             const currency = getCurrency(job);
             const totalInputCost = job.total_input_cost ?? 0;
@@ -318,7 +318,7 @@ export function Crafting() {
       {/* ── Completed jobs ── */}
       {completed.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">
+          <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wide">
             Completed ({completed.length})
           </h2>
           <Card className="p-0">

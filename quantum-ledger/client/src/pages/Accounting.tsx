@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { cn, fmtCurrency, fmtDatetime, profitColor, findStarCitizenGame } from '@/lib/utils';
+import { cn, fmtCurrency, fmtLabel, fmtDatetime, profitColor, findStarCitizenGame } from '@/lib/utils';
 import { useBalanceChanges, type BalanceChange } from '@/hooks/useTelemetry';
 import { Plus, Trash2, BookOpen } from 'lucide-react';
 
@@ -103,7 +103,7 @@ function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClos
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Type *</label>
             <select value={form.type} onChange={e => { set('type', e.target.value); set('category', 'other'); }}>
-              {LEDGER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              {LEDGER_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
             </select>
           </div>
         </div>
@@ -111,7 +111,7 @@ function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClos
           <div>
             <label className="text-xs text-slate-400 mb-1 block">Category *</label>
             <select value={form.category} onChange={e => set('category', e.target.value)}>
-              {cats.map(c => <option key={c} value={c}>{c}</option>)}
+              {cats.map(c => <option key={c} value={c}>{fmtLabel(c)}</option>)}
             </select>
           </div>
           <div>
@@ -127,7 +127,7 @@ function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClos
           <label className="text-xs text-slate-400 mb-1 block">Date</label>
           <input type="date" value={form.date} onChange={e => set('date', e.target.value)} />
         </div>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
+        {error && <p className="text-sm text-red-400">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
           <Button type="submit" disabled={add.isPending}><BookOpen size={14} /> Record</Button>
@@ -224,7 +224,7 @@ export function Accounting() {
                 <Tr key={e.id}>
                   <Td className="text-xs text-slate-500">{e.date}</Td>
                   <Td><Badge label={e.type} /></Td>
-                  <Td className="text-slate-400 text-xs">{e.category}</Td>
+                  <Td className="text-slate-400 text-xs">{fmtLabel(e.category)}</Td>
                   <Td className="text-slate-200">{e.description}</Td>
                   <Td className={e.type === 'income' ? 'text-emerald-400 font-semibold' : 'text-red-400 font-semibold'}>
                     {e.type === 'income' ? '+' : '-'}{fmtCurrency(e.amount, e.currency)}

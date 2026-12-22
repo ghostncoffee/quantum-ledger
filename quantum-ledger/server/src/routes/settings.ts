@@ -85,7 +85,7 @@ router.put('/', async (req, res) => {
 
       if (enabled) {
         if (!handle || !serverUrl || !serverId || !authToken) {
-          return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to enable clan sync' });
+          return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to turn on org sync' });
         }
         const test = await testClanConnection(serverUrl, serverId, authToken);
         if (!test.ok) {
