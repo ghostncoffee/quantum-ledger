@@ -7,9 +7,18 @@ All notable changes to Quantum Org Server will be documented here.
 ### Added
 - `payout` leaderboard, which the README listed but the server rejected
 - Leaderboard responses include the `unit` of their values
+- **Admin token:** approving members and changing settings needs the new `ADMIN_TOKEN`, generated on first start and saved in the data folder's `.env`. The shared token still syncs apps and opens the dashboard, view only
+- **Discord posts:** weekly summaries, blueprint unlocks and approval requests, each with its own switch and channel under **Settings**. Needs the updated [Quantum Discord Bot](../quantum-discord-bot/)
+- The dashboard shows every leaderboard, for any period
+- The dashboard's **Ships** tab shows who owns each ship
+- The dashboard has a **Sign out** button
 
 ### Changed
 - The `mining`, `salvage` and `refining` leaderboards rank by SCU. They always showed 0 before, because sessions have no price when they are logged. Sessions already on the server count too
+- "All time" keeps counting sessions after they are deleted at the end of the retention period. Sessions deleted before this update can't be recovered
+
+### Removed
+- `DISCORD_WEBHOOK_URL`, which never did anything. Discord posts replace it
 
 ### Fixed
 - Members who aren't approved no longer appear in recent activity or the org member count (also used by the Discord bot)

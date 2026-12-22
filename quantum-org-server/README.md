@@ -8,11 +8,12 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 
 - **Activity feed** — real-time log of every uploaded session (mining, hauling, salvage, contract, refining)
 - **Blueprint index** — org-wide catalogue of who has discovered which blueprints
-- **Hangar overview** — aggregated fleet view showing every ship type across all approved members
+- **Hangar overview** — aggregated fleet view showing every ship type across all approved members, and who owns it
 - **Leaderboards** — ranked by sessions, activity, payout, or SCU mined, salvaged and refined within a configurable time window
 - **Org statistics** — active members, session counts, and earnings summaries by week/month/all-time
 - **Member approval system** — new members start as `pending`; an admin must approve them before their data appears in stats
-- **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings
+- **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings. Managing needs a separate admin token
+- **Discord posts** — weekly summaries, blueprint unlocks and approval requests through the [Quantum Discord Bot](../quantum-discord-bot/), each with its own on/off switch and channel
 - **Org name** — configurable display name shown in the dashboard header and browser title
 
 ---
@@ -39,9 +40,9 @@ docker compose up -d
 
 The server is now running on port `3100`. Visit `http://<your-server>:3100/` to open the admin dashboard.
 
-The Server ID and Auth Token are generated on first start and saved in `./data/.env` (you may need `sudo` to read it). Share them with org members.
+The Server ID, Auth Token and Admin Token are generated on first start and saved in `./data/.env` (you may need `sudo` to read it). Share the Server ID and Auth Token with org members. Keep the Admin Token for officers.
 
-**Data persistence:** the SQLite database and the generated Server ID and Auth Token are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
+**Data persistence:** the SQLite database and the generated Server ID and tokens are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
 **Updating to the latest image:**
 
@@ -50,6 +51,8 @@ docker compose pull && docker compose up -d
 ```
 
 > **Updating from 1.2.0 or earlier:** those versions kept the generated Auth Token inside the container, so replacing it loses the token. Before you update, run `docker compose exec quantum-org-server cat .env` and copy the last `SERVER_ID` and `AUTH_TOKEN` lines into your own `.env`. Skip this if you already set both there.
+>
+> The update also adds a separate Admin Token, which approving members and changing settings now needs. Find `ADMIN_TOKEN` in `./data/.env` after the first start. Members don't need to change anything.
 
 > For production, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS. Never expose port 3100 directly to the internet without TLS.
 
@@ -63,7 +66,7 @@ Download `quantum-org-server.exe` from the [latest release](https://github.com/g
 quantum-org-server.exe
 .env            ← optional, for your own settings
 data/
-  .env          ← auto-generated on first run (SERVER_ID / AUTH_TOKEN)
+  .env          ← auto-generated on first run (SERVER_ID / AUTH_TOKEN / ADMIN_TOKEN)
   quantum-org-server.db
 ```
 
@@ -76,7 +79,7 @@ npm install
 npm run dev
 ```
 
-On first run the server auto-generates `SERVER_ID` (a UUID) and `AUTH_TOKEN` (a 32-byte hex string) and saves them to `.env` in the data folder. Values you set yourself in the main `.env` are used instead. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
+On first run the server auto-generates `SERVER_ID` (a UUID), `AUTH_TOKEN` and `ADMIN_TOKEN` (32-byte hex strings) and saves them to `.env` in the data folder. Values you set yourself in the main `.env` are used instead. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
 
 To compile and run in production mode:
 
@@ -89,22 +92,34 @@ npm start
 
 ## Admin dashboard
 
-Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open the dashboard. Paste the `AUTH_TOKEN` printed on startup; it is then stored in `localStorage` so you only need to enter it once.
+Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open the dashboard. Sign in with the `ADMIN_TOKEN` from the data folder's `.env`; it is then stored in `localStorage` until you sign out. The shared `AUTH_TOKEN` also opens the dashboard, but view only: it can't approve members, see who is waiting, or change settings.
 
 ### Tabs
 
 | Tab | Contents |
 |---|---|
-| **Overview** | Org stats (last 7 days) + top-sessions leaderboard |
+| **Overview** | Org stats (last 7 days) + a leaderboard for sessions, payout, hauling, contracts, mining, salvage or refining |
 | **Activity** | Incoming activity feed (last 50 entries) |
 | **Members** | Pending approvals section (if any) + approved member list |
-| **Ships** | Aggregated org hangar — one row per unique ship model with occurrence count |
+| **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
-| **Settings** | Org name configuration |
+| **Settings** | Org name and Discord posts (admin only) |
 
 ### Member approval
 
 When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
+
+### Discord posts
+
+With the [Quantum Discord Bot](../quantum-discord-bot/) connected, the **Settings** tab can switch on three kinds of automatic post. Each has its own switch and its own channel:
+
+| Post | When |
+|---|---|
+| **Weekly summary** | Mondays at 09:00 UTC, about the last 7 days. The first one comes on the Monday after you switch it on |
+| **Blueprint unlocks** | When an approved member unlocks a blueprint. What an app sends when it first connects isn't posted |
+| **Approval requests** | When someone new is waiting to be approved |
+
+To list its channels here, the bot needs `ORG_SERVER_ADMIN_TOKEN` in its own `.env`. It checks for posts once a minute. If it is offline, posts wait for up to 7 days.
 
 ### Polling cadence
 
@@ -125,8 +140,8 @@ Copy `.env.example` to `.env` and edit as needed. Most values are auto-generated
 SERVER_PORT=3100          # Port to listen on (default 3100)
 DATA_DIR=./data           # Directory for the SQLite database
 SERVER_ID=                # Auto-generated UUID — identifies this server instance
-AUTH_TOKEN=               # Auto-generated hex token — required for all API calls
-DISCORD_WEBHOOK_URL=      # Optional: post activity summaries to a Discord channel
+AUTH_TOKEN=               # Auto-generated hex token — shared with members, syncs apps and reads org data
+ADMIN_TOKEN=              # Auto-generated hex token — for officers, approves members and changes settings
 DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days)
 ```
 
@@ -134,7 +149,7 @@ DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days)
 
 ## API overview
 
-All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`.
+All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`. Routes marked *admin* need `ADMIN_TOKEN` instead, which works everywhere.
 
 ### Upload endpoints (`POST`)
 
@@ -149,8 +164,9 @@ All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`
 | Route | Query params | Description |
 |---|---|---|
 | `/api/health` | — | Server liveness + uptime + member count |
-| `/api/members` | `status=approved\|pending\|all`, `limit`, `offset` | Member list with session and ship counts |
-| `/api/members/ships` | — | Aggregated fleet — one row per ship model with count |
+| `/api/session` | — | Whether the token is an admin's |
+| `/api/members` | `status=approved\|pending\|all`, `limit`, `offset` | Member list with session and ship counts (`pending` and `all` are *admin*) |
+| `/api/members/ships` | — | Aggregated fleet — one row per ship model with its count and owners |
 | `/api/members/:username` | — | Individual member detail |
 | `/api/stats/clan` | `period=today\|week\|month\|all_time` | Org-wide activity summary |
 | `/api/stats/activity/recent` | `limit` | Recent activity log entries |
@@ -160,17 +176,26 @@ All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`
 | `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |
 | `/api/leaderboard/hauling`, `/contract` | `period`, `limit` | The same, for hauls or contracts only (UEC) |
 | `/api/leaderboard/mining`, `/salvage`, `/refining` | `period`, `limit` | Top members by SCU of ore checked in, salvage checked in, or refined output |
-| `/api/settings` | — | Current server settings (e.g. `orgName`) |
+| `/api/settings` | — | The org name, as `clanName` |
+| `/api/discord` | — | *Admin.* Discord post settings and the bot's channels |
 
 Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
 
-### Settings (`PATCH /api/settings`)
+### Settings (`PATCH /api/settings`, *admin*)
 
 ```json
 { "clanName": "My Org" }
 ```
 
-### Member status (`PATCH /api/members/:id/status`)
+### Discord posts (`PATCH /api/discord`, *admin*)
+
+```json
+{ "approvals": { "enabled": true, "channelId": "123456789012345678" } }
+```
+
+The categories are `summary`, `blueprints` and `approvals`. The bot uses `POST /api/discord/poll` to collect posts and `POST /api/discord/posted` to confirm them.
+
+### Member status (`PATCH /api/members/:id/status`, *admin*)
 
 ```json
 { "status": "approved" }
@@ -182,9 +207,10 @@ Valid values: `approved`, `rejected`, `pending`.
 
 ## Security model
 
-- `AUTH_TOKEN` is generated using `crypto.randomBytes(32)` — 256 bits of entropy.
-- All API routes except `GET /api/health` require the token as a Bearer header.
-- The token never reaches the browser — the desktop app proxies org API calls through its local Express backend, injecting the token server-side.
+- `AUTH_TOKEN` and `ADMIN_TOKEN` are generated using `crypto.randomBytes(32)` — 256 bits of entropy each.
+- All API routes except `GET /api/health` require one of them as a Bearer header.
+- Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name. Approving members and changing settings needs `ADMIN_TOKEN`.
+- In the desktop app the token never reaches the browser — the app proxies org API calls through its local Express backend, injecting the token server-side.
 - For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
 - Never commit `.env` or the `data/` directory — both are in `.gitignore`.
 
@@ -197,7 +223,7 @@ Two `node-cron` jobs run automatically in the background:
 | Job | Schedule | What it does |
 |---|---|---|
 | `aggregateStats` | Every 15 min | Processes unprocessed sessions and updates org stats |
-| `cleanupOldData` | Daily at 02:00 | Deletes sessions and activity log entries older than `DATA_RETENTION_DAYS` |
+| `cleanupOldData` | Daily at 02:00 | Deletes sessions older than `DATA_RETENTION_DAYS`, after adding them to the all-time totals, and activity log entries older than 30 days |
 
 ---
 

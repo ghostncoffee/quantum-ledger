@@ -4,7 +4,7 @@ This repository contains three independent projects:
 
 - **[`quantum-ledger/`](quantum-ledger/)** — the local-first desktop app for tracking your Star Citizen economy. Mining runs, hauling contracts, trading, refining, salvage, blueprints, crew payouts, vehicle fleets, and more. All data stays on your machine, with optional sync to a self-hosted org server. See [its README](quantum-ledger/README.md) for full features and download links, or [its CHANGELOG](quantum-ledger/CHANGELOG.md) for release notes.
 - **[`quantum-org-server/`](quantum-org-server/)** — an optional, self-hosted server that org leaders can run so the desktop app can sync member activity in real time. Provides a web admin dashboard, blueprint and hangar tracking, leaderboards, and a member approval system. Available as a Docker image (Linux/VPS) or a standalone Windows `.exe`. See [its README](quantum-org-server/README.md) for setup instructions, or [its CHANGELOG](quantum-org-server/CHANGELOG.md) for release notes.
-- **[`quantum-discord-bot/`](quantum-discord-bot/)** — an optional Discord bot that posts org activity stats from a Quantum Org Server as rich embeds (e.g. `/stats`). Each org self-hosts its own copy alongside its org server. See [its README](quantum-discord-bot/README.md) for setup instructions.
+- **[`quantum-discord-bot/`](quantum-discord-bot/)** — an optional Discord bot that shows org stats, leaderboards, ships and blueprints from a Quantum Org Server, and can post weekly summaries, blueprint unlocks and approval requests by itself. Each org self-hosts its own copy alongside its org server. See [its README](quantum-discord-bot/README.md) for setup instructions.
 
 Each project has its own `package.json`, dependencies, and build/run scripts — they are developed and deployed independently.
 
@@ -28,7 +28,7 @@ cd quantum-org-server
 npm install
 npm run dev
 # On first run, SERVER_ID and AUTH_TOKEN are generated and saved to data/.env (the token is also printed once)
-# Open http://localhost:3100/ and enter the AUTH_TOKEN to access the admin dashboard
+# Open http://localhost:3100/ and sign in with ADMIN_TOKEN, which is generated and saved the same way
 ```
 
 ### Org server (Docker / VPS)
