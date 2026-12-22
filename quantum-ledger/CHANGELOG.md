@@ -11,7 +11,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - **Check entries you added in Accounting.** They now count in your totals. If you added one for something a run already records, it counts twice, so delete one of them
 
 ### Added
-- macOS downloads for Intel and Apple Silicon
+- macOS downloads for Intel and Apple Silicon, each as a disk image and a portable zip
 - Game telemetry (optional, off by default): read your balance and location from the running game
   - Location fields on runs, check-ins, purchases and sales start with your current in-game location
   - Runs record your balance at the start and end, and show how much of the change isn't logged

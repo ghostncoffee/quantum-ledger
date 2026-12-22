@@ -232,7 +232,7 @@ jobs:
             |---|---|
             | `*-Setup-x64.exe` | Desktop app — Windows installer |
             | `*-Portable-x64.exe` | Desktop app — Windows portable, no install needed |
-            | `*-x86_64.AppImage` | Desktop app — Linux, `chmod +x` then run |
+            | `*-Portable-x86_64.AppImage` | Desktop app — Linux portable, `chmod +x` then run |
             | `*-amd64.deb` | Desktop app — Ubuntu / Debian, `sudo dpkg -i *.deb` |
             | `quantum-org-server.exe` | Org server — Windows, self-contained |
 

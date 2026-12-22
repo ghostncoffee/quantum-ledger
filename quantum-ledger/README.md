@@ -37,11 +37,17 @@ Head to [**Releases**](https://github.com/ghostncoffee/Quantum-Ledger/releases) 
 | File | Platform | Notes |
 |---|---|---|
 | `*-Setup-x64.exe` | Windows 10/11 | Installer — adds Start Menu + Desktop shortcut |
-| `*-Portable-x64.exe` | Windows 10/11 | No install needed, run from anywhere |
-| `*-x86_64.AppImage` | Linux x64 | Universal — `chmod +x` then run |
+| `*-Portable-x64.exe` | Windows 10/11 | Portable — run from anywhere |
 | `*-amd64.deb` | Ubuntu / Debian | `sudo dpkg -i *.deb` |
-| `*-x64.dmg` | macOS Intel | Drag to Applications |
+| `*-Portable-x86_64.AppImage` | Linux x64 | Portable — `chmod +x` then run |
 | `*-arm64.dmg` | macOS Apple Silicon | Drag to Applications |
+| `*-Portable-arm64.zip` | macOS Apple Silicon | Portable — unzip and run |
+| `*-x64.dmg` | macOS Intel | Drag to Applications |
+| `*-Portable-x64.zip` | macOS Intel | Portable — unzip and run |
+
+The portable versions need no installation, but they keep your data in the same place as the installed ones, listed below.
+
+On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable version there, run `sudo apt install libfuse2t64` once and start the app with `--no-sandbox`, because Ubuntu blocks the sandbox that portable apps like this one use.
 
 > Your data is stored locally. Nothing is uploaded unless you turn on [org sync](#org-sync-optional):
 > - **Windows**: `%APPDATA%\Quantum Ledger\data\`

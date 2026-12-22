@@ -90,6 +90,9 @@
       ],
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
+    "appImage": {
+      "artifactName": "${productName}-${version}-Portable-${arch}.${ext}"
+    },
     "deb": {
       "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libdrm2", "libgbm1", "libxcb-dri3-0"]
     },
@@ -100,9 +103,10 @@
         { "target": "dmg",  "arch": ["x64", "arm64"] },
         { "target": "zip",  "arch": ["x64", "arm64"] }
       ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-Portable-${arch}.${ext}"
     },
     "dmg": {
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
       "title": "${productName} ${version}"
     },
     "npmRebuild": false,

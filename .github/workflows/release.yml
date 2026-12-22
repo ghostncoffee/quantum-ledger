@@ -90,7 +90,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y rpm fakeroot dpkg
+          sudo apt-get install -y rpm fakeroot dpkg xvfb
 
       - name: Install root deps
         run: npm install --ignore-scripts
@@ -136,6 +136,14 @@ jobs:
           modules="Quantum Ledger.app/Contents/Resources/app.asar.unpacked/node_modules/@libsql"
           test -f "release/mac/$modules/darwin-x64/index.node"
           test -f "release/mac-arm64/$modules/darwin-arm64/index.node"
+
+      # The Intel app needs Rosetta to run on the Apple Silicon runner.
+      - name: Install Rosetta
+        if: runner.os == 'macOS'
+        run: arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+
+      - name: Start each portable app
+        run: bash scripts/smoke-test.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -199,11 +207,13 @@ jobs:
             | File | Platform |
             |---|---|
             | `*-Setup-x64.exe` | Windows 10/11 - installer with Start Menu + Desktop shortcut |
-            | `*-Portable-x64.exe` | Windows 10/11 - no install needed |
-            | `*-x86_64.AppImage` | Linux x64 - `chmod +x` then run |
+            | `*-Portable-x64.exe` | Windows 10/11 - portable, run it from anywhere |
             | `*-amd64.deb` | Ubuntu / Debian - `sudo dpkg -i *.deb` |
-            | `*-x64.dmg` or `*-x64.zip` | macOS Intel |
-            | `*-arm64.dmg` or `*-arm64.zip` | macOS Apple Silicon |
+            | `*-Portable-x86_64.AppImage` | Linux x64 - portable, `chmod +x` then run |
+            | `*-arm64.dmg` | macOS Apple Silicon - drag to Applications |
+            | `*-Portable-arm64.zip` | macOS Apple Silicon - portable, unzip and run |
+            | `*-x64.dmg` | macOS Intel - drag to Applications |
+            | `*-Portable-x64.zip` | macOS Intel - portable, unzip and run |
             | `quantum-org-server.exe` | Org server for Windows. On Linux, use the Docker image `ghcr.io/ghostncoffee/quantum-org-server` |
 
             ### Your data
@@ -219,10 +229,10 @@ jobs:
           files: |
             dist/*-Setup-x64.exe
             dist/*-Portable-x64.exe
-            dist/*.AppImage
+            dist/*-Portable-x86_64.AppImage
             dist/*.deb
             dist/*-x64.dmg
             dist/*-arm64.dmg
-            dist/*-x64.zip
-            dist/*-arm64.zip
+            dist/*-Portable-x64.zip
+            dist/*-Portable-arm64.zip
             dist/quantum-org-server.exe
