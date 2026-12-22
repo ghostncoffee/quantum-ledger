@@ -8,9 +8,11 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 
 ### Before you update
 - **Check amounts you entered as sums or with commas.** `6*57000` was saved as 6, and `1,000` was dropped. The app can't correct these for you
+- **Mark ships you bought in game before you import your hangar again.** The import replaces ships marked Pledge or Not set
 - **Check entries you added in Accounting.** They now count in your totals. If you added one for something a run already records, it counts twice, so delete one of them
 
 ### Added
+- Each ship on Vehicles shows whether it is a **Pledge** or was bought **In-game**. Ships you already saved start as Not set. The origin is never sent to the org server
 - macOS downloads for Intel and Apple Silicon, each as a disk image and a portable zip
 - Game telemetry (optional, off by default): read your balance and location from the running game
   - Location fields on runs, check-ins, purchases and sales start with your current in-game location
@@ -23,6 +25,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - Forms say what is missing or isn't a number, and an action that fails shows why. Before, many did nothing
 
 ### Changed
+- Vehicles says that hangar import takes a HangarXPLOR `.json` file. Importing now keeps ships marked In-game instead of replacing every ship
 - The sidebar, app icon and browser tab now all use the Quantum Ledger name and logo
 - The window's title bar and menu, date pickers and dropdowns follow the app's dark theme
 - Pages share the same cards, stat tiles, messages, labels and date format
@@ -33,6 +36,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - The desktop app and org server now share one version number
 
 ### Fixed
+- Crew sizes saved on Vehicles no longer go back to 1 each time the app starts. Sizes already lost can't be restored, so enter or import those ships again
 - Sums and numbers with commas work again in number fields
 - Entries added in Accounting count in the Accounting and Dashboard totals
 - A run refused because of an empty crew row no longer leaves an empty run in All Runs

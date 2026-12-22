@@ -352,6 +352,9 @@ CREATE TABLE IF NOT EXISTS balance_changes (
 export async function initDb() {
   await db.exec(CREATE_TABLES);
 
+  const vehicleCols = (await db.all('PRAGMA table_info(vehicles)')).map((c: any) => c.name);
+  const hadOnlyCrewCount = vehicleCols.includes('crew_count') && !vehicleCols.includes('crew_min');
+
   // Schema migrations — safe to run multiple times (silently ignored if column already exists)
   const migrations = [
     'ALTER TABLE contracts ADD COLUMN cargo_type TEXT',
@@ -375,6 +378,7 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN scu_capacity REAL NOT NULL DEFAULT 0',
     'ALTER TABLE vehicles ADD COLUMN crew_count INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE vehicles ADD COLUMN nickname TEXT',
+    'ALTER TABLE vehicles ADD COLUMN origin TEXT', // 'pledge', 'in_game', or NULL while unknown
     'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
     'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
     'ALTER TABLE mining_bags ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
@@ -385,10 +389,9 @@ export async function initDb() {
     try { await db.run(sql); } catch { /* column already exists */ }
   }
 
-  try {
+  // Only when the crew range was just added: on any later start this would overwrite it.
+  if (hadOnlyCrewCount) {
     await db.run('UPDATE vehicles SET crew_min = crew_count, crew_max = crew_count WHERE crew_count IS NOT NULL');
-  } catch {
-    // no-op if column missing or update fails
   }
 
   // Migrate refining_jobs: make mining_entry_id nullable and add bag_id column

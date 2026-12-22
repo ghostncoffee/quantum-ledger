@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { runsApi, gamesApi, vehiclesApi, crewApi } from '@/lib/api';
+import { SHIP_ORIGINS, type ShipOrigin } from '@/lib/hangar';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -94,7 +95,7 @@ export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => v
             <label className="text-xs text-slate-400 mb-1 block">Vehicle</label>
             <select value={form.vehicleId} onChange={e => set('vehicleId', e.target.value)}>
               <option value="">No vehicle</option>
-              {(vehicles as any[]).map((v: any) => <option key={v.id} value={v.id}>{v.name} ({v.type})</option>)}
+              {(vehicles as any[]).map((v: any) => <option key={v.id} value={v.id}>{v.name} ({[v.type, SHIP_ORIGINS[v.origin as ShipOrigin]?.toLowerCase()].filter(Boolean).join(', ')})</option>)}
             </select>
           </div>
         </div>
