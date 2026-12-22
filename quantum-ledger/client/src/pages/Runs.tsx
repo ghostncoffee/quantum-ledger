@@ -1,7 +1,7 @@
 ﻿import { MathInput } from '@/components/ui/MathInput';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { runsApi, gamesApi, vehiclesApi, crewApi } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -11,8 +11,9 @@ import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
 import { Plus, Play, CheckCircle, Trash2 } from 'lucide-react';
 
-function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: gamesApi.list });
   const { data: vehicles = [] } = useQuery({ queryKey: ['vehicles'], queryFn: () => vehiclesApi.list() });
   const { data: crew = [] } = useQuery({ queryKey: ['crew'], queryFn: () => crewApi.list() });
@@ -27,7 +28,13 @@ function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const mut = useMutation({
     mutationFn: (data: unknown) => runsApi.create(data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['runs'] }); qc.invalidateQueries({ queryKey: ['runs-recent'] }); onClose(); },
+    onSuccess: ({ id }: { id: number }) => {
+      for (const key of ['runs', 'runs-recent', 'runs-active', 'runs-report']) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+      onClose();
+      navigate(`/runs/${id}`);
+    },
   });
 
   const submit = (e: React.FormEvent) => {
