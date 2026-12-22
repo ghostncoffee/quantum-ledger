@@ -109,6 +109,8 @@ Output lands in `release/`. The pipeline:
 The app watches Star Citizen's `Game.log` and saves the blueprints you receive and the missions you accept. Missions are listed on the **Contracts** page.
 
 - It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
+- Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
+- A log that doesn't say which version wrote it is skipped too, and the app tells you.
 - To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
 - Logged missions have no payout and aren't linked to a run, so they don't count towards your totals.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
@@ -172,6 +174,7 @@ What it does:
 What it doesn't do:
 
 - The API gives only the total balance, so the app can't tell what you bought. Changes made while the app or the connection is off show up in the run's balance check, but not as a prompt.
+- It doesn't use the balance or location from a test version such as PTU. It learns which version is running from the [game log](#game-log), so this needs the app to find your Game.log.
 - It never sends actions to the game.
 
 **Your data:** the app connects only to the game on this computer. Run balances, balance changes and locations are saved in the local database and are never uploaded. Org sync never sends check-in or refinery locations, whether the game filled them in or you typed them. It does send the pickup and drop-off places you type on hauls. The passphrase is saved in the same database, unencrypted. Balances and changes are deleted with their run. For changes outside a run, only the newest 50 are kept. For questions or privacy concerns, [open an issue](https://github.com/ghostncoffee/Quantum-Ledger/issues).

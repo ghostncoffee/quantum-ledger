@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { contractsApi, gamesApi } from '@/lib/api';
 import { LoggedMissions } from '@/components/LoggedMissions';
+import { TestVersionNotice } from '@/components/TestVersionNotice';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
 import { Button } from '@/components/ui/Button';
@@ -97,6 +98,7 @@ export function Contracts() {
         </Table>
       </Card>
 
+      <TestVersionNotice />
       <LoggedMissions status={statusFilter} />
     </div>
   );

@@ -4,13 +4,14 @@ import { cn, fmtCurrency } from '@/lib/utils';
 
 /** Sidebar summary of the game connection. Hidden while telemetry is off. */
 export function TelemetryIndicator() {
-  const { state, inGame, balance, location } = useTelemetry();
+  const { state, inGame, balance, location, testVersion } = useTelemetry();
   if (state === 'off') return null;
 
   const problem = state === 'bad_passphrase' || state === 'error';
   const label = state === 'bad_passphrase' ? 'Passphrase refused'
     : state === 'error' ? 'Update needed'
     : state === 'waiting' ? 'Waiting for the game'
+    : testVersion ? `${testVersion}, not tracked`
     : inGame ? 'In game' : 'Game connected';
 
   return (

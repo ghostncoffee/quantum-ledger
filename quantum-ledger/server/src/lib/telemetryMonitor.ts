@@ -2,6 +2,7 @@ import * as grpc from '@grpc/grpc-js';
 import { db } from '../db';
 import { BalanceTracker, type BalanceChange } from './balanceTracker';
 import { decodeFrame, STREAM_PATH } from './telemetrySchema';
+import { testVersion } from './logMonitor';
 
 // The game's telemetry service. Fixed to this computer: the connection isn't encrypted.
 const GAME_ADDRESS = '127.0.0.1:2942';
@@ -21,6 +22,8 @@ export interface TelemetryStatus {
   inGame: boolean;
   balance: number | null;
   location: string | null;
+  /** Set while the game is a test version such as PTU, whose money and places don't count. */
+  testVersion: string | null;
 }
 
 export class TelemetryMonitor {
@@ -42,6 +45,8 @@ export class TelemetryMonitor {
     private readonly passphrase: string,
     private readonly onChange: (change: BalanceChange, location: string | null) => void,
     private readonly address = GAME_ADDRESS,
+    // Telemetry doesn't say which version is running, but the game's log does.
+    private readonly getTestVersion: () => string | null = testVersion,
   ) {}
 
   start(): void {
@@ -69,6 +74,7 @@ export class TelemetryMonitor {
       inGame: this.inGame,
       balance: this.tracker.latest?.value ?? null,
       location: this.location,
+      testVersion: this.getTestVersion(),
     };
   }
 
@@ -116,7 +122,7 @@ export class TelemetryMonitor {
     this.lastAdvance = now;
 
     // Arena Commander modes (EA_*) are not the persistent universe, so ignore them.
-    if (!frame.inGame || !frame.player || frame.gameMode.startsWith('EA_')) {
+    if (!frame.inGame || !frame.player || frame.gameMode.startsWith('EA_') || this.getTestVersion()) {
       this.goQuiet();
       return;
     }
@@ -204,7 +210,7 @@ export function stopTelemetry(): void {
 }
 
 export function telemetryStatus(): TelemetryStatus {
-  return monitor?.status() ?? { state: 'off', inGame: false, balance: null, location: null };
+  return monitor?.status() ?? { state: 'off', inGame: false, balance: null, location: null, testVersion: null };
 }
 
 /** The balance to stamp on a run that starts now, or null when the game isn't being played. */

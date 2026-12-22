@@ -53,6 +53,7 @@ export function LoggedMissions({ status }: { status: string }) {
               Read {result.files} log file(s): {result.missions} new mission(s), {result.blueprints} new blueprint(s).
             </p>
           )}
+          {result?.notes.map(note => <p key={note} className="mt-1 text-xs text-amber-400">{note}</p>)}
           {error && <p className="mt-1 text-xs text-red-400">Import failed: {error}</p>}
         </div>
         <input ref={fileInputRef} {...inputProps} />
