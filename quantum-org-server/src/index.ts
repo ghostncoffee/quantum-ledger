@@ -22,7 +22,10 @@ async function main(): Promise<void> {
 
   const app = express();
 
-  app.use(helmet());
+  // Without this, browsers that open the dashboard over plain http:// try to load its
+  // script and styles over https://, which this server doesn't speak. Every URL it uses
+  // is relative, so behind an HTTPS proxy everything still loads over HTTPS.
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
   app.use(express.json({ limit: '10mb' }));
 
   app.use((req, _res, next) => {
@@ -53,7 +56,7 @@ async function main(): Promise<void> {
   app.listen(config.port, () => {
     logger.info(`Quantum Org Server listening on port ${config.port}`);
     logger.info(`Server ID: ${config.serverId}`);
-    logger.info(`Auth token is stored in .env (AUTH_TOKEN) — share it with org members so they can configure the desktop app.`);
+    logger.info(`Auth token is AUTH_TOKEN in .env, or in the data folder's .env if it was generated — share it with org members so they can configure the desktop app.`);
   });
 
   // Background jobs

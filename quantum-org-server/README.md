@@ -9,7 +9,7 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 - **Activity feed** — real-time log of every uploaded session (mining, hauling, salvage, contract, refining)
 - **Blueprint index** — org-wide catalogue of who has discovered which blueprints
 - **Hangar overview** — aggregated fleet view showing every ship type across all approved members
-- **Leaderboards** — ranked by sessions, payout, or activity within a configurable time window
+- **Leaderboards** — ranked by sessions, activity, payout, or SCU mined, salvaged and refined within a configurable time window
 - **Org statistics** — active members, session counts, and earnings summaries by week/month/all-time
 - **Member approval system** — new members start as `pending`; an admin must approve them before their data appears in stats
 - **Admin dashboard** — browser-based panel (served at `/`) for managing members, reviewing ships and blueprints, and changing settings
@@ -29,8 +29,9 @@ Pre-built images are published to the GitHub Container Registry on every push to
 # 1. Download the compose file
 curl -O https://raw.githubusercontent.com/ghostncoffee/quantum-ledger/main/quantum-org-server/docker-compose.yml
 
-# 2. Create your .env (values are auto-generated on first run if absent)
+# 2. Create your .env, and a data folder the container's user (uid 1000) can write to
 touch .env
+mkdir -p data && sudo chown 1000:1000 data
 
 # 3. Start
 docker compose up -d
@@ -38,7 +39,9 @@ docker compose up -d
 
 The server is now running on port `3100`. Visit `http://<your-server>:3100/` to open the admin dashboard.
 
-**Data persistence:** the SQLite database is stored in `./data/` on the host, mounted into the container. It survives container restarts and image updates.
+The Server ID and Auth Token are generated on first start and saved in `./data/.env` (you may need `sudo` to read it). Share them with org members.
+
+**Data persistence:** the SQLite database and the generated Server ID and Auth Token are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
 **Updating to the latest image:**
 
@@ -46,18 +49,21 @@ The server is now running on port `3100`. Visit `http://<your-server>:3100/` to 
 docker compose pull && docker compose up -d
 ```
 
+> **Updating from 1.2.0 or earlier:** those versions kept the generated Auth Token inside the container, so replacing it loses the token. Before you update, run `docker compose exec quantum-org-server cat .env` and copy the last `SERVER_ID` and `AUTH_TOKEN` lines into your own `.env`. Skip this if you already set both there.
+
 > For production, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS. Never expose port 3100 directly to the internet without TLS.
 
 ---
 
 ### Option B — Windows .exe (no Docker / no Node.js required)
 
-Download `quantum-org-server.exe` from the [latest release](https://github.com/ghostncoffee/quantum-ledger/releases/tag/latest) and run it. On first launch it auto-generates `.env` and `data/` beside the executable — no runtime install needed.
+Download `quantum-org-server.exe` from the [latest release](https://github.com/ghostncoffee/quantum-ledger/releases/tag/latest) and run it. On first launch it creates `data/` beside the executable — no runtime install needed.
 
 ```
 quantum-org-server.exe
-.env            ← auto-generated on first run (SERVER_ID / AUTH_TOKEN)
+.env            ← optional, for your own settings
 data/
+  .env          ← auto-generated on first run (SERVER_ID / AUTH_TOKEN)
   quantum-org-server.db
 ```
 
@@ -70,7 +76,7 @@ npm install
 npm run dev
 ```
 
-On first run the server auto-generates `SERVER_ID` (a UUID) and `AUTH_TOKEN` (a 32-byte hex string) and writes them to `.env`. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
+On first run the server auto-generates `SERVER_ID` (a UUID) and `AUTH_TOKEN` (a 32-byte hex string) and saves them to `.env` in the data folder. Values you set yourself in the main `.env` are used instead. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
 
 To compile and run in production mode:
 
@@ -98,7 +104,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 
 ### Member approval
 
-When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, leaderboards, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
+When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
 
 ### Polling cadence
 
@@ -151,8 +157,12 @@ All routes except `GET /api/health` require `Authorization: Bearer <AUTH_TOKEN>`
 | `/api/blueprints` | — | Blueprint catalogue with per-blueprint member list |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
 | `/api/leaderboard/activity` | `period`, `limit` | Top members by activity events |
-| `/api/leaderboard/payout` | `period`, `limit` | Top members by payout value |
+| `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |
+| `/api/leaderboard/hauling`, `/contract` | `period`, `limit` | The same, for hauls or contracts only (UEC) |
+| `/api/leaderboard/mining`, `/salvage`, `/refining` | `period`, `limit` | Top members by SCU of ore checked in, salvage checked in, or refined output |
 | `/api/settings` | — | Current server settings (e.g. `orgName`) |
+
+Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
 
 ### Settings (`PATCH /api/settings`)
 

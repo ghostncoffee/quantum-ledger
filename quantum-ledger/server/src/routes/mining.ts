@@ -132,7 +132,7 @@ router.post('/bags/:id/commit', async (req, res) => {
       [req.params.id],
     );
     const lines = await db.all(
-      'SELECT material, scu, quality FROM mining_ore_lines WHERE bag_id = ?',
+      'SELECT material, scu, quality FROM mining_ore_lines WHERE bag_id = ? AND is_inert = 0',
       [req.params.id],
     );
     void syncSession({

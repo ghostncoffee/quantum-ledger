@@ -2,44 +2,40 @@ import cron from 'node-cron';
 import crypto from 'crypto';
 import { db } from '../db';
 import { logger } from '../lib/logger';
+import { PERIODS, periodFilter, type Period } from '../lib/period';
 
 let running = false;
 
-const PERIODS: Array<{ key: string; offset: string | null }> = [
-  { key: 'today',    offset: '-1 day' },
-  { key: 'week',     offset: '-7 days' },
-  { key: 'month',    offset: '-30 days' },
-  { key: 'all_time', offset: null },
-];
-
-async function aggregate(): Promise<void> {
+export async function aggregate(): Promise<void> {
   if (running) return;
   running = true;
   try {
-    for (const { key, offset } of PERIODS) {
-      const timeClause  = offset ? `AND occurred_at >= datetime('now', ?)` : '';
-      const timeClauseS = offset ? `AND s.occurred_at >= datetime('now', ?)` : '';
-      const timeArgs = offset ? [offset] : [];
+    for (const key of Object.keys(PERIODS) as Period[]) {
+      const { clause, args } = periodFilter('s.occurred_at', key);
 
-      const [sessionTotals, sessionsByType, leaderboard] = await Promise.all([
+      const [sessionTotals, sessionsByType, leaderboard, memberCount] = await Promise.all([
         db.get(`
-          SELECT COUNT(*) AS session_count, COUNT(DISTINCT member_id) AS active_members
-          FROM uploaded_sessions WHERE 1=1 ${timeClause}
-        `, timeArgs),
+          SELECT COUNT(*) AS session_count, COUNT(DISTINCT s.member_id) AS active_members
+          FROM uploaded_sessions s
+          JOIN members m ON m.id = s.member_id
+          WHERE m.status = 'approved' ${clause}
+        `, args),
         db.all(`
-          SELECT session_type, COUNT(*) AS count
-          FROM uploaded_sessions WHERE 1=1 ${timeClause}
-          GROUP BY session_type ORDER BY count DESC
-        `, timeArgs),
+          SELECT s.session_type, COUNT(*) AS count
+          FROM uploaded_sessions s
+          JOIN members m ON m.id = s.member_id
+          WHERE m.status = 'approved' ${clause}
+          GROUP BY s.session_type ORDER BY count DESC
+        `, args),
         db.all(`
           SELECT m.username, COUNT(s.id) AS session_count
           FROM members m
-          LEFT JOIN uploaded_sessions s ON s.member_id = m.id ${timeClauseS}
+          LEFT JOIN uploaded_sessions s ON s.member_id = m.id ${clause}
+          WHERE m.status = 'approved'
           GROUP BY m.id ORDER BY session_count DESC LIMIT 10
-        `, timeArgs),
+        `, args),
+        db.get("SELECT COUNT(*) AS count FROM members WHERE status = 'approved'"),
       ]);
-
-      const memberCount = await db.get('SELECT COUNT(*) AS count FROM members');
 
       const value = JSON.stringify({
         sessionCount: sessionTotals?.session_count ?? 0,
