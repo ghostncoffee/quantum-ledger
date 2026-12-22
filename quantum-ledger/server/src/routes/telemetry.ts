@@ -33,7 +33,7 @@ router.post('/changes/:id/expense', async (req, res) => {
       "UPDATE balance_changes SET status = 'logged' WHERE id = ? AND status = 'pending' AND amount < 0 AND run_id IS NOT NULL",
       [req.params.id],
     );
-    if (claimed.rowsAffected === 0) return res.status(409).json({ error: 'Already handled' });
+    if (claimed.rowsAffected === 0) return res.status(409).json({ error: 'That balance change has already been recorded or dismissed' });
     const change = await db.get('SELECT * FROM balance_changes WHERE id = ?', [req.params.id]);
     const run = await db.get('SELECT game_id FROM runs WHERE id = ?', [change.run_id]);
     const result = await db.run(

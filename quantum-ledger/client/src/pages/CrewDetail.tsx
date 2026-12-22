@@ -5,6 +5,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { crewApi, runsApi, contractsApi } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { showError } from '@/lib/errors';
+import { formProblem, isNumber } from '@/lib/formProblem';
 import { Badge } from '@/components/ui/Badge';
 import { StatCard } from '@/components/ui/StatCard';
 import { fmtCurrency, fmtDatetime } from '@/lib/utils';
@@ -99,6 +102,9 @@ export function CrewDetail() {
 
   // Settle all outstanding
   const settleAll = () => {
+    if (Object.values(editAmounts).some(v => !isNumber(v))) {
+      return showError('One of the amounts is empty or not a number. Correct it before settling all.');
+    }
     const runPromises = (runCrew as any[])
       .filter((r: any) => !r.payout_settled)
       .map((r: any) =>
@@ -117,7 +123,7 @@ export function CrewDetail() {
           amount: getAmount(`contract-${c.id}`, c.calculated_payout ?? 0),
         }),
       );
-    Promise.all([...runPromises, ...contractPromises]);
+    Promise.all([...runPromises, ...contractPromises]).catch(() => {}); // each failure has already shown its error
   };
 
   const totalUnsettled =
@@ -259,10 +265,11 @@ export function CrewDetail() {
                                   setEditAmounts(prev => ({ ...prev, [key]: e.target.value }))
                                 }
                               />
-                              <Button
+                              <SubmitButton
                                 size="sm"
                                 variant="secondary"
-                                onClick={() =>
+                                problem={formProblem({ number: { amount: amtStr } })}
+                                onSubmit={() =>
                                   settleRun.mutate({
                                     runId: rc.run_id,
                                     rowId: rc.id,
@@ -272,7 +279,7 @@ export function CrewDetail() {
                                 disabled={isBusy}
                               >
                                 <CheckCircle size={12} /> Settle
-                              </Button>
+                              </SubmitButton>
                             </>
                           )}
                         </div>
@@ -334,10 +341,11 @@ export function CrewDetail() {
                                   setEditAmounts(prev => ({ ...prev, [key]: e.target.value }))
                                 }
                               />
-                              <Button
+                              <SubmitButton
                                 size="sm"
                                 variant="secondary"
-                                onClick={() =>
+                                problem={formProblem({ number: { amount: amtStr } })}
+                                onSubmit={() =>
                                   settleContract.mutate({
                                     contractId: cc.contract_id,
                                     rowId: cc.id,
@@ -347,7 +355,7 @@ export function CrewDetail() {
                                 disabled={isBusy}
                               >
                                 <CheckCircle size={12} /> Settle
-                              </Button>
+                              </SubmitButton>
                             </>
                           ) : (
                             <span className="text-xs text-slate-500">

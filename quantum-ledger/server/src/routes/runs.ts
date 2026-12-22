@@ -117,6 +117,15 @@ router.post('/', async (req, res) => {
   const { gameId, vehicleId, type, title, location, startedAt, notes, crew = [] } = req.body;
   if (!gameId || !type) return res.status(400).json({ error: 'gameId and type required' });
   try {
+    // Checked before the run is saved, so a refused run isn't left behind without its crew.
+    for (const member of crew) {
+      if (!member.crewMemberId) {
+        return res.status(400).json({ error: 'Choose who is in the crew, or remove the empty crew row.' });
+      }
+      if (!await db.get('SELECT id FROM crew_members WHERE id = ?', [member.crewMemberId])) {
+        return res.status(400).json({ error: 'Someone in the crew has been deleted. Choose somebody else.' });
+      }
+    }
     const result = await db.run(
       'INSERT INTO runs (game_id, vehicle_id, type, title, location, started_at, notes, start_balance) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [gameId, vehicleId ?? null, type, title ?? null, location ?? null, startedAt ?? new Date().toISOString(), notes ?? null, await startBalance(gameId, startedAt)]

@@ -27,6 +27,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   }, [savedEnabled, savedHandle, savedUrl, savedServerId]);
 
   const save = useMutation({
+    meta: { showsOwnError: true },
     mutationFn: () => settingsApi.update({
       clanSyncEnabled: enabled,
       clanHandle: handle,

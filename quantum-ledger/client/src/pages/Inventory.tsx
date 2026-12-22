@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi, gamesApi, miningApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { formProblem } from '@/lib/formProblem';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, findStarCitizenGame } from '@/lib/utils';
@@ -185,11 +187,12 @@ export function Inventory() {
           <MathInput placeholder="Unit cost" value={newForm.unitCost} onChange={e => setNewForm(f => ({ ...f, unitCost: e.target.value }))} />
           <LocationInput placeholder="Location" value={newForm.location} onChange={v => setNewForm(f => ({ ...f, location: v }))} />
         </div>
-        <Button className="mt-2" size="sm" onClick={() => {
-          if (!newForm.item) return;
-          add.mutate({ gameId: scGameId, item: newForm.item, quantity: Number(newForm.quantity) || 0, unitCost: newForm.unitCost ? Number(newForm.unitCost) : undefined, location: newForm.location || undefined });
-          setNewForm({ item: '', quantity: '', unitCost: '', location: '' });
-        }}><Plus size={13} /> Add</Button>
+        <SubmitButton className="mt-2" size="sm" disabled={add.isPending} problem={formProblem({
+          text: { 'item name': newForm.item },
+          optional: { quantity: newForm.quantity, 'unit cost': newForm.unitCost },
+        })} onSubmit={() => {
+          add.mutate({ gameId: scGameId, item: newForm.item, quantity: Number(newForm.quantity) || 0, unitCost: newForm.unitCost ? Number(newForm.unitCost) : undefined, location: newForm.location || undefined }, { onSuccess: () => setNewForm({ item: '', quantity: '', unitCost: '', location: '' }) });
+        }}><Plus size={13} /> Add</SubmitButton>
       </Card>
 
       <Card className="p-0">
@@ -209,7 +212,7 @@ export function Inventory() {
                   <Td>
                     <div className="flex gap-1">
                       <Button size="sm" variant="secondary" onClick={() => setAdjustItem(i)}>Adjust</Button>
-                      <Button size="sm" onClick={() => setSellItem(i)} disabled={i.quantity === 0}>
+                      <Button size="sm" onClick={() => setSellItem(i)} disabled={i.quantity === 0} title={i.quantity === 0 ? 'None left to sell' : undefined}>
                         <DollarSign size={12} /> Sell
                       </Button>
                       <Button variant="danger" size="sm" onClick={() => remove.mutate(i.id)}><Trash2 size={12} /></Button>
