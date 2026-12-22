@@ -2,7 +2,7 @@ import express from 'express';
 import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
 import { applyTelemetrySettings } from '../lib/telemetryMonitor';
-import { testClanConnection, syncBlueprintsBatch, syncHangar } from '../lib/clanSync';
+import { testClanConnection, syncBlueprintsBatch, queueHangarSync } from '../lib/clanSync';
 
 const router = express.Router();
 
@@ -27,15 +27,8 @@ async function pushInitialData(serverUrl: string): Promise<void> {
       }
 
       // Vehicles / hangar
-      const vRows = await db.all(
-        'SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ?',
-        [scGame.id],
-      ) as Array<{ name: string; nickname: string | null; type: string; scu_capacity: number | null }>;
-
-      if (vRows.length > 0) {
-        await syncHangar(vRows);
-        console.log(`[clan-sync] Initial push: ${vRows.length} vehicle(s) sent to ${serverUrl}`);
-      }
+      const vehicle = await db.get('SELECT id FROM vehicles WHERE game_id = ? LIMIT 1', [scGame.id]);
+      if (vehicle) await queueHangarSync(scGame.id);
     }
   } catch (err) {
     console.error('[clan-sync] Initial push failed', err);

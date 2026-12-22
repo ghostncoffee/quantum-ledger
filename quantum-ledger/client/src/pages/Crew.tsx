@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { crewApi, gamesApi, clanApi } from '@/lib/api';
-import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
+import { crewApi, gamesApi, settingsApi } from '@/lib/api';
+import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { OrgMembersModal } from '@/components/OrgMembersModal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { Plus, Trash2, Star, ServerIcon } from 'lucide-react';
-import { fmtDate, findStarCitizenGame } from '@/lib/utils';
+import { Plus, Trash2, Star, Download } from 'lucide-react';
+import { findStarCitizenGame } from '@/lib/utils';
 
 function NewCrewModal({ open, onClose, defaultGameId }: { open: boolean; onClose: () => void; defaultGameId?: number }) {
   const qc = useQueryClient();
@@ -48,32 +49,16 @@ function NewCrewModal({ open, onClose, defaultGameId }: { open: boolean; onClose
 export function Crew() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [pullOpen, setPullOpen] = useState(false);
   const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: () => gamesApi.list() });
   const scGame = findStarCitizenGame(games as any[]);
   const scGameId = scGame?.id;
   const { data: crew = [] } = useQuery({ queryKey: ['crew', scGameId], queryFn: () => crewApi.list(scGameId) });
-  const { data: clanMembers = [] } = useQuery({
-    queryKey: ['clan-members'],
-    queryFn: clanApi.members,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
-
-  // Handles already registered locally (by game_handle or name, case-insensitive)
-  const localHandles = new Set([
-    ...(crew as any[]).map(m => String(m.game_handle || '').toLowerCase()),
-    ...(crew as any[]).map(m => String(m.name || '').toLowerCase()),
-  ].filter(Boolean));
-  const unregisteredClanMembers = (clanMembers as any[]).filter(
-    m => m.username && !localHandles.has(String(m.username).toLowerCase())
-  );
+  const { data: settings } = useQuery<any>({ queryKey: ['settings'], queryFn: settingsApi.get });
+  const orgSyncOn = settings?.clanSyncEnabled === 'true';
 
   const remove = useMutation({
     mutationFn: (id: number) => crewApi.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['crew'] }),
-  });
-  const addFromClan = useMutation({
-    mutationFn: (username: string) => crewApi.create({ name: username, gameHandle: username, gameId: scGameId }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['crew'] }),
   });
 
@@ -100,7 +85,12 @@ export function Crew() {
           <h1 className="text-2xl font-bold text-slate-100">Crew</h1>
           <p className="text-sm text-slate-500 mt-0.5">{(crew as any[]).length} member(s) registered</p>
         </div>
-        <Button onClick={() => setNewOpen(true)}><Plus size={15} /> Add Member</Button>
+        <div className="flex gap-2">
+          {orgSyncOn && (
+            <Button variant="secondary" onClick={() => setPullOpen(true)}><Download size={15} /> Pull from org</Button>
+          )}
+          <Button onClick={() => setNewOpen(true)}><Plus size={15} /> Add Member</Button>
+        </div>
       </div>
 
       <Card className="p-0">
@@ -154,43 +144,7 @@ export function Crew() {
         </p>
       )}
 
-      {unregisteredClanMembers.length > 0 && (
-        <Card className="p-0">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ServerIcon size={15} className="text-slate-400" />
-              Available from org server
-            </CardTitle>
-          </CardHeader>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Handle</Th>
-                <Th>Last seen</Th>
-                <Th />
-              </tr>
-            </thead>
-            <tbody>
-              {unregisteredClanMembers.map((m: any) => (
-                <Tr key={m.username}>
-                  <Td className="font-medium text-slate-300">{m.username}</Td>
-                  <Td className="text-slate-500 text-xs">{fmtDate(m.last_seen)}</Td>
-                  <Td>
-                    <Button
-                      size="sm"
-                      onClick={() => addFromClan.mutate(m.username)}
-                      disabled={addFromClan.isPending}
-                    >
-                      <Plus size={12} /> Add to crew
-                    </Button>
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
-      )}
-
+      {pullOpen && <OrgMembersModal crew={crew as any[]} gameId={scGameId} onClose={() => setPullOpen(false)} />}
       <NewCrewModal open={newOpen} onClose={() => setNewOpen(false)} defaultGameId={scGameId} />
     </div>
   );

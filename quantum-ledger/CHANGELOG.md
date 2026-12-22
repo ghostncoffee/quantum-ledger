@@ -17,6 +17,7 @@ All notable changes to Quantum Ledger will be documented here.
 - The window's title bar and menu, date pickers and dropdowns follow the app's dark theme
 - Pages share the same cards, stat tiles, messages, labels and date format
 - Settings: optional features show their fields only when turned on, and "Clan sync" is now called "Org sync". Saved settings carry over
+- Org members no longer appear on the Crew page automatically. Use **Pull from org** to fetch them, add them, or link them to crew you already typed in
 
 ### Fixed
 - Sums typed into number fields work again. `6*57000` was saved as 6, and a number typed with commas, such as `1,000`, was dropped. Check amounts you entered that way
@@ -24,6 +25,7 @@ All notable changes to Quantum Ledger will be documented here.
 - A form keeps what you typed when saving fails
 - Saving one part of Settings no longer discards unsaved changes in another
 - Entries added in Accounting now count in the Accounting and Dashboard totals. If you added an entry for something a run already records, it now counts twice, so delete one of them
+- Vehicle changes made while the org server is unreachable are now sent once it is back, including after an app restart
 
 ## [1.1.0] — 2026-06-11
 

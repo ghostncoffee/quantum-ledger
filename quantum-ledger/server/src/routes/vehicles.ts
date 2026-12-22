@@ -2,18 +2,9 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { getShipMatrix } from '../lib/shipMatrix';
-import { syncHangar } from '../lib/clanSync';
+import { queueHangarSync } from '../lib/clanSync';
 
 const router = Router();
-
-async function pushHangarForGame(gameId: number | string | null | undefined): Promise<void> {
-  if (!gameId) return;
-  const ships = await db.all(
-    'SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ?',
-    [gameId],
-  ) as Array<{ name: string; nickname: string | null; type: string; scu_capacity: number | null }>;
-  void syncHangar(ships);
-}
 
 router.get('/', async (req, res) => {
   try {
@@ -44,7 +35,7 @@ router.post('/hangar', async (req, res) => {
   try {
     await db.run('DELETE FROM vehicles WHERE game_id = ?', [gameId]);
 
-    const inserted: Array<{ name: string; nickname?: string | null; type: string; scu_capacity?: number | null }> = [];
+    let count = 0;
     for (const ship of ships) {
       const { name, type, crew_min, crew_max, scu_capacity, notes, nickname } = ship;
       if (!name || !type) continue;
@@ -52,12 +43,12 @@ router.post('/hangar', async (req, res) => {
         'INSERT INTO vehicles (name, type, crew_min, crew_max, scu_capacity, game_id, notes, nickname) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [name, type, crew_min ?? 1, crew_max ?? 1, scu_capacity ?? 0, gameId, notes ?? null, nickname ?? null]
       );
-      inserted.push({ name, nickname: nickname ?? null, type, scu_capacity: scu_capacity ?? null });
+      count++;
     }
 
-    void syncHangar(inserted);
+    void queueHangarSync(gameId);
 
-    res.status(201).json({ ok: true, count: inserted.length });
+    res.status(201).json({ ok: true, count });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -70,7 +61,7 @@ router.post('/', async (req, res) => {
       [name, type, crew_min ?? 1, crew_max ?? 1, scu_capacity ?? 0, gameId ?? null, notes ?? null, nickname ?? null]
     );
     res.status(201).json({ id: result.lastInsertRowid });
-    void pushHangarForGame(gameId);
+    void queueHangarSync(gameId);
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -83,7 +74,7 @@ router.put('/:id', async (req, res) => {
     );
     res.json({ ok: true });
     const row = await db.get('SELECT game_id FROM vehicles WHERE id = ?', [req.params.id]) as any;
-    void pushHangarForGame(row?.game_id);
+    void queueHangarSync(row?.game_id);
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -106,7 +97,7 @@ router.delete('/:id', async (req, res) => {
     const row = await db.get('SELECT game_id FROM vehicles WHERE id = ?', [req.params.id]) as any;
     await db.run('DELETE FROM vehicles WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
-    void pushHangarForGame(row?.game_id);
+    void queueHangarSync(row?.game_id);
   } catch (e: unknown) { routeError(res, e); }
 });
 
