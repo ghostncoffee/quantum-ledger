@@ -9,6 +9,10 @@ All notable changes to Quantum Ledger will be documented here.
 - Location fields on runs, check-ins, purchases and sales start with your current in-game location
 - Runs record your balance at the start and end, and show how much of the change isn't logged
 - Prompts to log money spent in the game during an active run
+- Accounting → Add Entry can start from a recent in-game balance change
+
+### Fixed
+- Entries added in Accounting now count in the Accounting and Dashboard totals. If you added an entry for something a run already records, it now counts twice, so delete one of them
 
 ## [1.1.0] — 2026-06-11
 

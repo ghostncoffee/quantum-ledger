@@ -29,7 +29,9 @@ router.get('/summary', async (req, res) => {
     const { gameId } = req.query;
     const gId = gameId ? Number(gameId) : null;
 
-    // Compute revenue and costs directly from operational tables — not ledger_entries (which is manual-only).
+    // Revenue and costs come from the operational tables, plus the ledger entries added by hand.
+    // Nothing is counted twice: the only automatic ledger entry is a sale to a player from
+    // inventory, and that sale has no run, so the sales query below leaves it out.
     const games = await db.all(
       `SELECT id as game_id, name as game_name, currency FROM games ${gId ? 'WHERE id = ?' : ''}`,
       gId ? [gId] : []
@@ -76,9 +78,16 @@ router.get('/summary', async (req, res) => {
         [g.game_id]
       );
 
-      const income = (salesRow?.total || 0) + (haulingRow?.total || 0) + (contractRow?.total || 0);
-      const exp = expRow?.total || 0;
-      const crewPay = crewRow?.total || 0;
+      const ledgerRows = await db.all(
+        'SELECT type, SUM(amount) as total FROM ledger_entries WHERE game_id = ? GROUP BY type',
+        [g.game_id]
+      );
+      const ledger: Record<string, number> = Object.fromEntries(ledgerRows.map(l => [l.type, l.total || 0]));
+
+      const income = (salesRow?.total || 0) + (haulingRow?.total || 0) + (contractRow?.total || 0) + (ledger.income || 0);
+      const exp = (expRow?.total || 0) + (ledger.expense || 0);
+      const investment = ledger.investment || 0;
+      const crewPay = (crewRow?.total || 0) + (ledger.crew_payout || 0);
 
       return {
         game_id: g.game_id,
@@ -86,9 +95,9 @@ router.get('/summary', async (req, res) => {
         currency: g.currency,
         total_income: income,
         total_expenses: exp,
-        total_investment: 0,
+        total_investment: investment,
         total_crew_payouts: crewPay,
-        net: income - exp - crewPay,
+        net: income - exp - investment - crewPay,
       };
     }));
 
@@ -158,15 +167,28 @@ router.get('/runs', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { gameId, runId, type, category, amount, description, date } = req.body;
+  const { gameId, runId, type, category, amount, description, date, balanceChangeId } = req.body;
   if (!gameId || !type || !category || amount == null || !description) {
     return res.status(400).json({ error: 'gameId, type, category, amount, description required' });
   }
   try {
+    if (balanceChangeId) {
+      // Claim the change first, so the same money can't be recorded twice.
+      const claimed = await db.run(
+        "UPDATE balance_changes SET status = 'logged' WHERE id = ? AND status = 'pending'",
+        [balanceChangeId],
+      );
+      if (claimed.rowsAffected === 0) {
+        return res.status(409).json({ error: 'That balance change has already been recorded' });
+      }
+    }
     const result = await db.run(
       'INSERT INTO ledger_entries (game_id, run_id, type, category, amount, description, date) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [gameId, runId ?? null, type, category, amount, description, date ?? new Date().toISOString().split('T')[0]]
     );
+    if (balanceChangeId) {
+      await db.run('UPDATE balance_changes SET ledger_entry_id = ? WHERE id = ?', [result.lastInsertRowid, balanceChangeId]);
+    }
     res.status(201).json({ id: result.lastInsertRowid });
   } catch (e: unknown) { routeError(res, e); }
 });

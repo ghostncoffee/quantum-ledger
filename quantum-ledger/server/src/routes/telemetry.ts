@@ -9,14 +9,14 @@ router.get('/status', (_req, res) => {
   res.json(telemetryStatus());
 });
 
-// Balance changes nobody has dealt with yet
+// Balance changes nobody has dealt with yet. Those from outside a run have no run_id.
 router.get('/changes', async (_req, res) => {
   try {
     res.json(await db.all(`
-      SELECT bc.*, r.title AS run_title, r.type AS run_type, g.currency
+      SELECT bc.*, r.title AS run_title, COALESCE(g.currency, 'UEC') AS currency
       FROM balance_changes bc
-      JOIN runs r ON bc.run_id = r.id
-      JOIN games g ON r.game_id = g.id
+      LEFT JOIN runs r ON bc.run_id = r.id
+      LEFT JOIN games g ON r.game_id = g.id
       WHERE bc.status = 'pending'
       ORDER BY bc.id DESC
     `));
@@ -30,7 +30,7 @@ router.post('/changes/:id/expense', async (req, res) => {
   try {
     // Claim the change first, so a double click can't create two expenses.
     const claimed = await db.run(
-      "UPDATE balance_changes SET status = 'logged' WHERE id = ? AND status = 'pending' AND amount < 0",
+      "UPDATE balance_changes SET status = 'logged' WHERE id = ? AND status = 'pending' AND amount < 0 AND run_id IS NOT NULL",
       [req.params.id],
     );
     if (claimed.rowsAffected === 0) return res.status(409).json({ error: 'Already handled' });
@@ -52,9 +52,10 @@ router.post('/changes/:id/dismiss', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+// Clears the prompts. Changes from outside a run have no prompt, so they stay available.
 router.post('/changes/dismiss-all', async (_req, res) => {
   try {
-    await db.run("UPDATE balance_changes SET status = 'dismissed' WHERE status = 'pending'");
+    await db.run("UPDATE balance_changes SET status = 'dismissed' WHERE status = 'pending' AND run_id IS NOT NULL");
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

@@ -2753,7 +2753,7 @@ function BalanceCheck({ start, latest, logged, active, currency }: {
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Logged is revenue minus expenses and trade cargo bought. Crew payouts and money moved outside this run also show up as not logged.
+        Logged is revenue minus expenses and trade cargo bought, plus this run's balance changes recorded in Accounting. Crew payouts and money moved outside this run also show up as not logged.
       </p>
     </Card>
   );

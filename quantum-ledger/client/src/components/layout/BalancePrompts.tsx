@@ -1,22 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { telemetryApi } from '@/lib/api';
-import { useTelemetry } from '@/hooks/useTelemetry';
+import { useBalanceChanges, type BalanceChange } from '@/hooks/useTelemetry';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EXPENSE_CATEGORIES, fmtCurrency } from '@/lib/utils';
 
 const SHOWN = 3;
-
-interface BalanceChange {
-  id: number;
-  run_id: number;
-  run_title: string | null;
-  currency: string;
-  amount: number;
-  location: string | null;
-}
 
 function Prompt({ change, onDone }: { change: BalanceChange; onDone: () => void }) {
   const [category, setCategory] = useState<string>('fuel');
@@ -64,12 +55,8 @@ function Prompt({ change, onDone }: { change: BalanceChange; onDone: () => void 
 /** Asks about money that moved in the game during an active run. */
 export function BalancePrompts() {
   const qc = useQueryClient();
-  const { state } = useTelemetry();
-  const { data: changes = [] } = useQuery<BalanceChange[]>({
-    queryKey: ['telemetry', 'changes'],
-    queryFn: telemetryApi.changes,
-    refetchInterval: state === 'off' ? false : 3_000,
-  });
+  // Money moved outside a run waits quietly in Accounting, under Add Entry.
+  const changes = useBalanceChanges().filter(c => c.run_id != null);
   const dismissAll = useMutation({ mutationFn: telemetryApi.dismissAll, onSettled: () => refresh() });
 
   const refresh = () => {
