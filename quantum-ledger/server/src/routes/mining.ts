@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { wasReportedByGame } from '../lib/telemetryMonitor';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { syncSession } from '../lib/clanSync';
 
@@ -117,15 +116,15 @@ router.delete('/bags/:id', async (req, res) => {
 // Commit a bag to a location (check-in at station / refinery)
 router.post('/bags/:id/commit', async (req, res) => {
   const { location } = req.body;
-  const locationFromGame = wasReportedByGame(location);
   try {
     await db.run(
-      `UPDATE mining_bags SET committed = 1, committed_location = ?, committed_at = ?, location_from_game = ? WHERE id = ?`,
-      [location ?? null, new Date().toISOString(), locationFromGame ? 1 : 0, req.params.id]
+      `UPDATE mining_bags SET committed = 1, committed_location = ?, committed_at = ? WHERE id = ?`,
+      [location ?? null, new Date().toISOString(), req.params.id]
     );
     res.json({ ok: true });
 
-    // Fire-and-forget clan sync
+    // Fire-and-forget clan sync. The location is left out, because it may come from
+    // game telemetry, which RSI's terms keep on this device.
     const bag = await db.get(
       `SELECT mb.*, r.title AS run_title FROM mining_bags mb
        JOIN runs r ON mb.run_id = r.id WHERE mb.id = ?`,
@@ -140,8 +139,6 @@ router.post('/bags/:id/commit', async (req, res) => {
       occurred_at: new Date().toISOString(),
       data: {
         bag_label: bag?.label ?? null,
-        // RSI's terms: telemetry stays on the player's own device.
-        committed_location: locationFromGame ? null : location ?? null,
         run_title: bag?.run_title ?? null,
         ore_lines: (lines as any[]).map((l: any) => ({
           material: l.material, scu: l.scu, quality: l.quality,
@@ -267,11 +264,9 @@ router.post('/refining/sessions', async (req, res) => {
   try {
     const startedAt = durationMinutes ? new Date().toISOString() : null;
     const sr = await db.run(
-      `INSERT INTO refinery_sessions (station, method, total_cost, duration_minutes, started_at, status, game_id, location_from_game)
-       VALUES (?, ?, ?, ?, ?, 'pending', ?,
-         ? OR EXISTS (SELECT 1 FROM mining_bags WHERE committed_location = ? AND location_from_game = 1))`,
-      [station ?? null, method ?? null, totalCost ?? 0, durationMinutes ?? null, startedAt, gameId ?? null,
-       wasReportedByGame(station) ? 1 : 0, station ?? null]
+      `INSERT INTO refinery_sessions (station, method, total_cost, duration_minutes, started_at, status, game_id)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+      [station ?? null, method ?? null, totalCost ?? 0, durationMinutes ?? null, startedAt, gameId ?? null]
     );
     const sessionId = sr.lastInsertRowid;
     for (const line of lines) {
@@ -388,16 +383,15 @@ router.put('/refining/sessions/:id', async (req, res) => {
           );
         }
 
-        // Fire-and-forget clan sync for refining completion
+        // Fire-and-forget clan sync for refining completion, without the station (see above)
         const sessionRow = await db.get(
-          'SELECT station, method, total_cost, location_from_game FROM refinery_sessions WHERE id = ?',
+          'SELECT method, total_cost FROM refinery_sessions WHERE id = ?',
           [req.params.id],
         );
         void syncSession({
           session_type: 'refining',
           occurred_at: new Date().toISOString(),
           data: {
-            station: sessionRow?.location_from_game ? null : sessionRow?.station ?? null,
             method: sessionRow?.method ?? null,
             total_cost: sessionRow?.total_cost ?? null,
             outputs: (completedLines as any[]).map((l: any) => ({

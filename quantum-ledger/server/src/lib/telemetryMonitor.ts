@@ -122,7 +122,6 @@ export class TelemetryMonitor {
     }
     this.inGame = true;
     this.location = frame.player.location;
-    if (this.location) reportedLocations.add(this.location);
     const change = this.tracker.read(frame.player.name, frame.player.balance, now);
     if (change) this.onChange(change, this.location);
   }
@@ -159,18 +158,6 @@ export class TelemetryMonitor {
 // ─── The app's single monitor ────────────────────────────────────────────────
 
 let monitor: TelemetryMonitor | null = null;
-
-/** Every place the game has named since the app started. */
-const reportedLocations = new Set<string>();
-
-/**
- * Whether a location may have been filled in from the game. RSI's terms keep telemetry on the
- * player's own device, so org sync leaves these out. A hand-typed name that happens to match
- * is left out too, which is the safe way to be wrong.
- */
-export function wasReportedByGame(location: unknown): boolean {
-  return typeof location === 'string' && reportedLocations.has(location.trim());
-}
 
 /** How many changes from outside a run to keep. Changes in a run are kept as long as the run. */
 const KEEP_OUTSIDE_RUNS = 50;

@@ -381,9 +381,6 @@ export async function initDb() {
     'ALTER TABLE vehicles ADD COLUMN origin TEXT', // 'pledge', 'in_game', or NULL while unknown
     'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
     'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
-    'ALTER TABLE mining_bags ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
-    'ALTER TABLE salvage_hauls ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
-    'ALTER TABLE refinery_sessions ADD COLUMN location_from_game INTEGER NOT NULL DEFAULT 0',
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }

@@ -60,7 +60,7 @@ export function TelemetrySettings({ settings }: { settings: any }) {
       </Field>
       <p className="text-xs text-slate-500">
         The app only reads. It never sends actions to the game. What it reads stays on this computer,
-        and locations the game filled in are left out of org sync. This feature is unofficial, and
+        and org sync leaves out check-in and refinery locations. This feature is unofficial, and
         Roberts Space Industries and Cloud Imperium Games do not endorse or support it.
       </p>
     </SettingsSection>
