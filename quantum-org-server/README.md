@@ -187,8 +187,12 @@ This is for servers that accept the shared token. When a member connects the des
 
 **Delete data** erases a member for good, for example when they ask you to. It deletes their sessions, activity, all-time totals, ships, blueprints, operation sign-ups, Discord link and personal token, and can't be undone.
 
+**Leaving:** members with a personal token can delete their own data the same way, with **Leave org…** under **Settings → Org sync** in version 2.2 of their app. It also removes the ships they sent under a code. Members on the shared token have to ask you, because it doesn't show who is asking. The server never tells you who left; they are just no longer in the list.
+
+After both:
+
 - Their app may still be syncing, so the server refuses uploads under that name from then on. It keeps only a hash of the name for this, not the name itself.
-- To let them back in, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
+- To let them back in, use **Add member** if they need a personal token, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
 - The copies the server saved before updates are deleted too, because they still hold their data.
 - Some copies are out of the server's reach: messages already posted in Discord, your own backups of the data folder, and names in the server's log output. If they never linked their Discord account, operation sign-ups they made under their Discord name stay too.
 
@@ -217,7 +221,7 @@ That member's app sends its ships under a random code, such as `anonymous#123456
 - Nicknames of ships are deleted. They come back when a member's app next sends its ships.
 - Once nobody asks for it any more, owners come back by themselves.
 - An app repeats its code every day. After 30 days without, the server drops the code and its ships, so an uninstalled app doesn't keep the fleet anonymous forever.
-- **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days.
+- **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days. If the member leaves from their app instead, it takes them back right away.
 
 **What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic or changes the server's code can see who sends a code. If only one member uses a code, they are also the only one without ships under their own name. The server keeps ship uploads out of its log by name, and clears deleted ship lists from the database file. Your own backups from before still name owners. The copies the server made before updates don't.
 
@@ -344,6 +348,13 @@ Every field is optional. The bot restarts with the new settings.
 ```
 
 Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also ends the member's personal token.
+
+### Leaving (`/api/membership`)
+
+| Route | Description |
+|---|---|
+| `GET /api/membership` | The `username` that the personal token belongs to. `null` for the shared and the admin token |
+| `DELETE /api/membership` | Deletes everything stored about that member, for good, and blocks their name. `403` without a personal token |
 
 ### Other routes (*admin*)
 

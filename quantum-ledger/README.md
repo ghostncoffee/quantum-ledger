@@ -205,7 +205,7 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
 - Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
-- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
+- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until you [leave the org](#leave-your-org) or an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent.
 - **Hide who owns which ship** sends your ships under a random code instead of your handle, and without their nicknames. While you or anyone else in the org has it on, the server hides the owner of every ship, and only shows how many of each the org has. Whoever runs the server could still work out who sent what. The ships sent under the code are removed when you turn it or org sync off, or a month after the app last reached the server. It needs version 2.1 of the org server.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Sessions, blueprints and ship changes it missed are kept and sent once it is back, also after an app restart. The app tries again after a minute and then less often, up to every 15 minutes. If you switch to another org's server, sessions the old one missed aren't sent to the new one.
@@ -225,6 +225,15 @@ The auth token is saved in the app's local database and sent only to that server
 An `https://` address is encrypted. Before the app sends your token to an `http://` address on the internet, it asks whether you want that, because others could read it on the way. A connection you already had keeps working.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
+
+### Leave your org
+
+**Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you: sessions, activity, totals, ships, blueprints, operation sign-ups, your Discord link and your token. Ships sent under a random code go too. Then the app turns org sync off and forgets the server's address and your token. Everything in the app itself stays.
+
+- It needs version 2.2 of the org server and a token of your own, such as the one from `/token`. With the token a whole org shares, the server can't tell who is asking, so ask an officer to delete your data instead.
+- If the server is off, too old or doesn't confirm it, the app says so and stays connected, so you can try again. You can also only disconnect. Your data then stays on the server until an officer deletes it.
+- Messages already posted in Discord and the org's own backups aren't deleted.
+- To join again, connect the same way as before. An officer has to let you in, and your old token no longer works. The app then sends your blueprints and ships again, but not old sessions.
 
 ---
 

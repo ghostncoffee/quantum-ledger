@@ -23,6 +23,7 @@ async function main(): Promise<void> {
   const app = express().use(express.json(), requireAuth);
   app.use('/upload', (await import('./upload')).default);
   app.use('/members', (await import('./members')).default);
+  app.use('/membership', (await import('./membership')).default);
   app.use('/deleted-members', requireAdmin, (await import('./deletedMembers')).default);
   app.use('/requests', requireAdmin, (await import('./requests')).default);
   app.use('/discord', requireAdmin, (await import('./discord')).default);
@@ -128,6 +129,31 @@ async function main(): Promise<void> {
   await admin('POST', '/requests/link/777001', { approve: true });
   assert.equal((await hangar('Zebulon')).status, 200);
   assert.deepEqual((await admin('GET', '/deleted-members')).body, { count: 0 });
+
+  // ── A member can leave by themselves, with their own token only ──
+  await admin('PATCH', `/members/${(await find('Zebulon')).id}/status`, { status: 'approved' });
+  const leaver = as((await admin('POST', `/members/${(await find('Zebulon')).id}/token`)).body.token);
+  assert.deepEqual((await leaver('GET', '/membership')).body, { username: 'Zebulon' });
+  for (const other of [shared, admin]) {
+    assert.deepEqual((await other('GET', '/membership')).body, { username: null });
+    assert.equal((await other('DELETE', '/membership', { username: 'Zebulon' })).status, 403);
+  }
+  const code = 'anonymous#123456789012#';
+  const sendCode = (stop: boolean) => leaver('POST', '/upload/hangar', { username: code, ships: stop ? [] : [{ name: 'Idris', type: 'combat' }], stop });
+  await sendCode(false);
+  await hangar('Someone new'); // stored without an owner now
+  await db.run('VACUUM INTO ?', [backups[0]]); // a copy from before an update, which has the code's ships too
+  assert.equal((await sendCode(true)).status, 200);
+  assert.equal((await leaver('DELETE', '/membership', { username: 'Bystander' })).status, 200); // a name in the request is ignored
+  assert.deepEqual(await mentions('Zebulon', 'zebulon', '777001', code, 'Idris'), []);
+  assert.ok(!inFiles('Zebulon') && !inFiles('777001') && !inFiles(code) && !inFiles('Idris'));
+  assert.deepEqual(await mentions(...bystander), before);
+  assert.equal((await leaver('GET', '/membership')).status, 401);
+  assert.equal((await hangar('Zebulon')).status, 403);
+  // Joining again goes the usual way.
+  const rejoined = await admin('POST', '/members', { username: 'Zebulon' });
+  assert.equal(rejoined.status, 201);
+  assert.deepEqual((await as(rejoined.body.token)('GET', '/membership')).body, { username: 'Zebulon' });
 
   assert.deepEqual(backups.filter(fs.existsSync), [], 'the copies from before updates still held their data');
   console.log("deleting a member's data: ok");

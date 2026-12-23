@@ -41,7 +41,8 @@ export interface HangarShip {
 
 const CLAN_SYNC_KEYS = ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken'] as const;
 
-async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
+/** Null while org sync is off or incomplete. With `evenIfOff`, only when there is no server or token to use. */
+async function loadClanSyncConfig({ evenIfOff = false } = {}): Promise<ClanSyncConfig | null> {
   const rows = await db.all(
     `SELECT key, value FROM settings WHERE key IN (${CLAN_SYNC_KEYS.map(() => '?').join(',')})`,
     [...CLAN_SYNC_KEYS]
@@ -49,13 +50,13 @@ async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
   const map: Record<string, string> = {};
   for (const row of rows as any[]) map[row.key] = row.value;
 
-  if (map.clanSyncEnabled !== 'true') return null;
+  if (map.clanSyncEnabled !== 'true' && !evenIfOff) return null;
 
   const handle = (map.clanHandle ?? '').trim();
   const serverUrl = (map.clanServerUrl ?? '').trim();
   const serverId = (map.clanServerId ?? '').trim();
   const authToken = (map.clanAuthToken ?? '').trim();
-  if (!handle || !serverUrl || !serverId || !authToken) return null;
+  if ((!handle && !evenIfOff) || !serverUrl || !serverId || !authToken) return null;
 
   return { handle, serverUrl, serverId, authToken };
 }
@@ -360,16 +361,18 @@ export const usesFleetCode = async (): Promise<boolean> =>
 
 /**
  * Call when org sync is turned off or moves to another server, before saving that. If the server
- * can't be reached now, it forgets the code by itself after a month.
+ * can't be reached now, it forgets the code by itself after a month. Until the app moves to another
+ * server it keeps the code, so that leaving the org can still take it back.
  */
-export async function leaveAnonymousFleet(): Promise<void> {
+export async function leaveAnonymousFleet({ forNewServer }: { forNewServer: boolean }): Promise<void> {
   const config = await loadClanSyncConfig();
-  if (!config) return;
   uploadQueue = uploadQueue
-    .then(() => withdrawFleetCode(config))
+    .then(async () => { if (config) await withdrawFleetCode(config); })
     .catch(err => { console.error('[clan-sync] could not withdraw the fleet code', err); })
-    .then(() => db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]))
-    .then(() => {}, () => {});
+    .then(async () => {
+      if (forNewServer) await db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]);
+    })
+    .catch(() => {});
 }
 
 // ─── The org's wipe ──────────────────────────────────────────────────────────
@@ -569,3 +572,112 @@ export function stopUploadRetry(): void {
   if (retryTimer) clearInterval(retryTimer);
   retryTimer = null;
 }
+
+// ─── Leaving the org ─────────────────────────────────────────────────────────
+// Has the org server delete everything about this member, then removes the connection. Nothing here
+// may say that the data is gone unless the server confirmed it.
+
+export type Membership =
+  | { canLeave: true; username: string; orgName: string }
+  | { canLeave: false; error: string };
+
+const STILL_THERE = 'Nothing was deleted, and your data is still on the server.';
+
+/** Asks the server whose token this is. It has to be the server from the settings, because the address may have been edited since. */
+async function checkMembership(config: ClanSyncConfig): Promise<Membership> {
+  const no = (error: string): Membership => ({ canLeave: false, error });
+  try {
+    const healthRes = await fetch(`${config.serverUrl}/api/health`, { signal: AbortSignal.timeout(15_000) });
+    const health: any = await healthRes.json().catch(() => null);
+    if (health?.serverId !== config.serverId) return no("Another server, or none, answers at your org's address. Ask an officer whether it has moved.");
+
+    const res = await fetch(`${config.serverUrl}/api/membership`, {
+      headers: { Authorization: `Bearer ${config.authToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.status === 404) return no("Your org's server is older than version 2.2, so it can't do this from the app.");
+    if (res.status === 401) {
+      return no("The server doesn't accept your token any more. An officer may have replaced it, removed you or already deleted your data. Ask them which it is.");
+    }
+    if (!res.ok) return no(`The server answered with an error (HTTP ${res.status}). Try again in a minute.`);
+    const username = ((await res.json().catch(() => null)) as any)?.username;
+    if (typeof username !== 'string') {
+      return no("Your app uses a token that isn't only yours, so the server can't tell that it is you who is asking.");
+    }
+    return { canLeave: true, username, orgName: String(health.clanName ?? 'your org') };
+  } catch (err) {
+    console.error('[clan-sync] could not check the membership', err);
+    return no(err instanceof OrgAddressError ? `${err.message}.` : "Your org's server can't be reached right now. It may be off, so try again later.");
+  }
+}
+
+/** Runs `change` between uploads, so that nothing is sent while it runs. */
+function betweenUploads<T>(change: () => Promise<T>): Promise<T> {
+  const result = uploadQueue.then(change);
+  uploadQueue = result.then(() => {}, () => {});
+  return result;
+}
+
+/** Drops the org's address, token and everything kept for it. The handle stays, because it is the player's own name. */
+async function forgetOrg(): Promise<void> {
+  const keys = ['clanServerUrl', 'clanServerId', 'clanAuthToken', FLEET_CODE_KEY, FLEET_CODE_SENT_KEY, HANGAR_PENDING_KEY, ORG_WIPE_KEY];
+  await db.batch([
+    { sql: `DELETE FROM settings WHERE key IN (${keys.map(() => '?').join(',')})`, args: keys },
+    { sql: "INSERT OR REPLACE INTO settings (key, value) VALUES ('clanSyncEnabled', 'false')", args: [] },
+    { sql: 'DELETE FROM unsent_uploads', args: [] },
+  ]);
+  forgetOrgData();
+  orgWipeCheckedAt = 0;
+  failedTries = 0;
+  retryAt = 0;
+}
+
+/** Clears what was fetched from the org, so that the next one doesn't show it. */
+function forgetOrgData(): void {
+  blueprintsCache = null;
+}
+
+/** Whether this member can leave from the app, and if not, why. Null without a connection. */
+export async function membership(): Promise<Membership | null> {
+  const config = await loadClanSyncConfig({ evenIfOff: true });
+  return config && checkMembership(config);
+}
+
+/** Deletes this member's data on the org server and disconnects. After an error, the connection is still there. */
+export const leaveOrg = (): Promise<{ ok: true } | { ok: false; error: string }> => betweenUploads(async () => {
+  const failed = (error: string) => ({ ok: false as const, error });
+  const config = await loadClanSyncConfig({ evenIfOff: true });
+  if (!config) return failed("The app isn't connected to an org.");
+  const member = await checkMembership(config);
+  if (!member.canLeave) return failed(`${member.error} ${STILL_THERE}`);
+
+  // First, because the server can't tell whose code it is, and the token stops working below.
+  if (!await withdrawFleetCode(config)) return failed(`The server stopped answering. ${STILL_THERE}`);
+  try {
+    const res = await fetch(`${config.serverUrl}/api/membership`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${config.authToken}` },
+      signal: AbortSignal.timeout(60_000), // it also rewrites its database file
+    });
+    if (!res.ok) return failed(`The server couldn't delete your data (HTTP ${res.status}). Try again in a minute, or ask an officer to do it.`);
+  } catch (err) {
+    console.error('[clan-sync] leaving was not confirmed', err);
+    return failed("The server didn't confirm that it deleted your data, so some of it may still be there. Try again.");
+  }
+  await forgetOrg();
+  return { ok: true };
+});
+
+/** Disconnects without deleting this member's data on the server. Still takes back ships sent under a code, if it can. */
+export const disconnectOrg = (): Promise<void> => betweenUploads(async () => {
+  const config = await loadClanSyncConfig({ evenIfOff: true });
+  if (config && await setting(FLEET_CODE_KEY)) {
+    try {
+      const health: any = await (await fetch(`${config.serverUrl}/api/health`, { signal: AbortSignal.timeout(15_000) })).json();
+      if (health?.serverId === config.serverId) await withdrawFleetCode(config);
+    } catch (err) {
+      console.error('[clan-sync] could not withdraw the fleet code', err);
+    }
+  }
+  await forgetOrg();
+});
