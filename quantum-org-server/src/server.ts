@@ -8,6 +8,7 @@ import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit
 import { logger } from './lib/logger';
 import { loadCertificate } from './lib/certificate';
 import { createServer } from './lib/listen';
+import { startCatalogue } from './lib/catalogue';
 import { startCleanupJob } from './jobs/cleanupOldData';
 import { botProcess, getBotConfig } from './lib/botProcess';
 import { startWithWindows } from './lib/startWithWindows';
@@ -30,6 +31,8 @@ import startWithWindowsRouter from './routes/startWithWindows';
 async function main(): Promise<void> {
   if (await initDb()) await startWithPersonalTokens();
   const sharedTokenIsOff = await personalTokensOnly();
+
+  startCatalogue(config.dataDir);
 
   const certificate = await loadCertificate();
 

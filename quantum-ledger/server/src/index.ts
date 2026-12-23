@@ -2,7 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
-import { initDb } from './db';
+import { DB_PATH, initDb } from './db';
+import { startCatalogue } from './lib/catalogue';
 import { startBackgroundWork, stopBackgroundWork } from './lib/backgroundWork';
 import { removeLeftovers } from './lib/dataBackup';
 import { stopLogMonitor } from './lib/logMonitor';
@@ -114,6 +115,7 @@ export async function startServer(port?: number, clientDist?: string, control?: 
 
   await initDb();
   removeLeftovers();
+  startCatalogue(path.dirname(DB_PATH));
   await updateOwnCrewEntry(); // for a name from before the app did this
   if (control) await prepareUpdates(control);
 

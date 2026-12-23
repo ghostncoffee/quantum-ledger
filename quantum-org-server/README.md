@@ -163,8 +163,8 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Overview** | Org stats (last 7 days) + a leaderboard for sessions, payout, hauling, contracts, mining, salvage or refining |
 | **Activity** | Incoming activity feed (last 50 entries) |
 | **Members** | Approved members. Admins also see who is waiting and who was removed, and can add, approve, remove, restore, create personal tokens and delete someone's data |
-| **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
-| **Blueprints** | Blueprint catalogue with owner count and member list |
+| **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners. Filter by type, or click a heading to sort |
+| **Blueprints** | Blueprint catalogue with category, owner count and member list. Categories come from the [Star Citizen Wiki](https://api.star-citizen.wiki), which the server asks at most once a week, or once a day while a member has a ship or blueprint it doesn't know |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord. The bot reminds everyone who signed up |
 | **Settings** | Org name, starting with Windows (`.exe` only), the address members connect to, member tokens, anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
 
@@ -302,7 +302,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/stats/clan` | `period=today\|week\|month\|all_time` | Org-wide activity summary |
 | `/api/stats/member/:username` | — | Session and activity counts for one approved member |
 | `/api/stats/activity/recent` | `limit` | Recent activity log entries |
-| `/api/blueprints` | — | Blueprint catalogue with per-blueprint member list |
+| `/api/blueprints` | — | Blueprint catalogue with each blueprint's category and member list |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
 | `/api/leaderboard/activity` | `period`, `limit` | Top members by activity events |
 | `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |

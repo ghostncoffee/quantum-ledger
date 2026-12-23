@@ -20,6 +20,7 @@ export interface FleetShip {
 
 export interface BlueprintEntry {
   product_name: string;
+  category: string;
   members: string[];
 }
 

@@ -17,6 +17,11 @@ assert.equal(scu('Liberator'), 400);
 assert.equal(scu('C8R Pisces'), 0);
 assert.equal(scu(' MISC  Freelancer max'), 120); // typed by hand
 assert.equal(findShip('Not a ship'), null);
+// Without the mark, but only if that doesn't leave a choice.
+assert.deepEqual(['Andromeda', 'Aquila', 'Phoenix', 'Taurus'].map(name => scu(`RSI Constellation ${name}`)), [96, 96, 80, 174]);
+assert.deepEqual(findShip('F7C Hornet'), { scu: 2, type: 'combat' });
+assert.equal(findShip('F7C-R Hornet Tracker'), null);
+assert.equal(findShip('Aurora'), null);
 
 const old = (name: string, type: string, scu_capacity: number, crew = [1, 1]) =>
   isOldGuess({ name, type, scu_capacity, crew_min: crew[0], crew_max: crew[1] });

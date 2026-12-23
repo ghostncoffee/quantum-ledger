@@ -6,6 +6,10 @@ const TYPE_EMOJI: Record<string, string> = {
   mining: '⛏️',
   trading: '📦',
   combat: '💥',
+  salvage: '♻️',
+  medical: '🩺',
+  support: '⛽',
+  racing: '🏁',
   multi: '🚀',
   other: '🔧',
 };

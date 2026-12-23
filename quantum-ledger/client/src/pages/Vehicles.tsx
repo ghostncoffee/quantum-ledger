@@ -7,10 +7,12 @@ import { Notice } from '@/components/ui/Notice';
 import { Field } from '@/components/ui/Field';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
-import { Table, Th, Td, Tr } from '@/components/ui/Table';
+import { CategoryFilter } from '@/components/CategoryFilter';
+import { Table, SortTh, Th, Td, Tr } from '@/components/ui/Table';
 import { Plus, Trash2, FileSearch } from 'lucide-react';
 import { errorMessage } from '@/lib/errors';
 import { fmtLabel, VEHICLE_TYPES, findStarCitizenGame } from '@/lib/utils';
+import { sortRows, type Sort } from '@/lib/sort';
 import { parseHangarExport, SHIP_ORIGINS } from '@/lib/hangar';
 
 const HANGARXPLOR_URL = 'https://github.com/dolkensp/HangarXPLOR';
@@ -26,7 +28,7 @@ function OriginOptions() {
 
 function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onClose: () => void; defaultGameId?: number }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ name: '', type: 'mining', crewMin: '1', crewMax: '1', scuCapacity: '', origin: '' });
+  const [form, setForm] = useState({ name: '', type: '', crewMin: '1', crewMax: '1', scuCapacity: '', origin: '' });
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const add = useMutation({
@@ -40,7 +42,7 @@ function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onCl
         e.preventDefault();
         add.mutate({
           name: form.name,
-          type: form.type,
+          type: form.type || 'other', // the app then finds out the type by itself
           crew_min: Number(form.crewMin) || 1,
           crew_max: Number(form.crewMax) || 1,
           scu_capacity: form.scuCapacity ? Number(form.scuCapacity) : undefined,
@@ -54,9 +56,10 @@ function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onCl
             <input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. MISC Prospector" required />
           </div>
           <div>
-            <label className="text-xs text-slate-400 mb-1 block">Type *</label>
+            <label className="text-xs text-slate-400 mb-1 block">Type</label>
             <select value={form.type} onChange={e => set('type', e.target.value)}>
-              {VEHICLE_TYPES.map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
+              <option value="">Automatic</option>
+              {VEHICLE_TYPES.filter(t => t !== 'other').map(t => <option key={t} value={t}>{fmtLabel(t)}</option>)}
             </select>
           </div>
         </div>
@@ -107,6 +110,8 @@ function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onCl
 
 export function Vehicles() {
   const qc = useQueryClient();
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState<Sort>({ key: 'name', descending: false });
   const [newOpen, setNewOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -123,6 +128,8 @@ export function Vehicles() {
     staleTime: 60 * 60 * 1000,
   });
   const matrixByName = new Map((shipMatrix as any[]).map(s => [String(s.name).toLowerCase(), s]));
+
+  const shown = sortRows((vehicles as any[]).filter(v => !category || v.type === category), sort);
 
   const remove = useMutation({
     mutationFn: (id: number) => vehiclesApi.remove(id),
@@ -208,14 +215,16 @@ export function Vehicles() {
       {importError && <Notice kind="error">Import failed: {importError}</Notice>}
       {importSuccess && <Notice kind="success">{importSuccess}</Notice>}
 
+      <CategoryFilter categories={VEHICLE_TYPES} items={(vehicles as any[]).map(v => v.type)} value={category} onChange={setCategory} />
+
       <Card className="p-0">
         <Table>
-          <thead><tr><Th>Name</Th><Th>Type</Th><Th>Origin</Th><Th>Foci</Th><Th>Crew</Th><Th>Cargo (SCU)</Th><Th /></tr></thead>
+          <thead><tr><SortTh name="name" sort={sort} onSort={setSort}>Name</SortTh><SortTh name="type" sort={sort} onSort={setSort}>Type</SortTh><Th>Origin</Th><Th>Foci</Th><Th>Crew</Th><SortTh name="scu_capacity" sort={sort} onSort={setSort}>Cargo (SCU)</SortTh><Th /></tr></thead>
           <tbody>
-            {(vehicles as any[]).length === 0 ? (
-              <Tr><Td colSpan={7} className="text-center text-slate-500">No vehicles yet.</Td></Tr>
+            {shown.length === 0 ? (
+              <Tr><Td colSpan={7} className="text-center text-slate-500">{category ? `No ${fmtLabel(category).toLowerCase()} ships.` : 'No vehicles yet.'}</Td></Tr>
             ) : (
-              (vehicles as any[]).map((v: any) => {
+              shown.map((v: any) => {
                 const matrix = matrixByName.get(String(v.name).toLowerCase());
                 const crewMin = matrix?.crewMin ?? v.crew_min ?? 1;
                 const crewMax = matrix?.crewMax ?? v.crew_max ?? 1;

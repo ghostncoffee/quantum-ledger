@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { db } from '../db';
 import { config } from '../config/env';
+import { refreshCatalogue } from '../lib/catalogue';
 import { dropOldCodes } from '../lib/anonymousFleet';
 import { SESSION_AMOUNT } from '../lib/leaderboard';
 import { logger } from '../lib/logger';
@@ -46,5 +47,7 @@ export function startCleanupJob(): void {
   cron.schedule('30 * * * *', () => {
     dropOldCodes().catch(err => logger.error('[cleanup] Could not drop old anonymous codes', err));
   });
+  // Downloads the wiki's lists once they are a week old.
+  cron.schedule('45 * * * *', refreshCatalogue);
   logger.info('[cleanup] Job scheduled (daily at 02:00)');
 }

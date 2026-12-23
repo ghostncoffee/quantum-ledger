@@ -12,12 +12,20 @@ All notable changes to Quantum Ledger will be documented here.
 - **Export to CSV,** with **Export…** on Accounting and All Runs: open your runs, or everything that counts in your totals, in Excel or Google Sheets. The app writes the file the way your computer's Excel reads it, so it also opens in columns with Dutch or German settings
 - **Suggested sell prices:** when you record a sale, the app shows the best price players reported to [UEX](https://uexcorp.space), where that was and how long ago. **Use** fills in the price and location, and you can still enter your own. It also works without internet, with the last prices it got. To turn it off, go to **Settings → Sell prices**
 - Selling refined ore on the **Refining** page now has a field for the location
+- **Categories for ships and blueprints:** buttons above **Vehicles** and **Blueprints** show one category at a time, and clicking a column heading sorts by it. Everything you already have gets its category by itself
+- Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
+
+### Changed
+- **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet
+- A ship that is newer than the app gets its type and cargo from the wiki. Amounts that came with the app, or that you typed in, stay
+- **Add Vehicle** finds out the type by itself, unless you pick one
 
 ### Fixed
 - **Cargo you buy for trading counts as an expense,** in the run and in your totals. Before, selling for 100,000 what you bought for 90,000 counted as 100,000 profit. Cargo you haven't sold yet lowers your profit until you sell it
 - **Sales recorded on the Refining page count as income,** in your totals and in the run that the ore came from. Crew shares that are a percentage of the profit, and that you haven't marked as paid, change with it
 - **Refinery fees count as an expense,** in your totals and in the run that the ore came from. With ore from several runs in one job, each run pays for its part
 - What you marked as paid to crew now comes off a run's profit in **P&L by Run** and on the dashboard. The Crew column always showed 0. Your total net profit already counted it
+- Ships written without their "Mk", such as Constellation Andromeda or Zeus CL, are recognised and show their type and cargo
 
 ## [2.1.1] — 2026-12-23
 

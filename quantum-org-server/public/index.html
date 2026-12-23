@@ -161,8 +161,15 @@
       <section class="panel tab-content" id="tab-ships">
         <h2>Org Hangar</h2>
         <p class="hint" id="ships-anonymous" hidden>The fleet is anonymous, so it doesn't show who owns which ship.</p>
+        <div class="categories" id="ships-categories" role="group" aria-label="Type"></div>
         <table id="ships-table">
-          <thead><tr><th>Ship</th><th>Type</th><th>SCU</th><th>Count</th><th>Owners</th></tr></thead>
+          <thead><tr>
+            <th data-sort="name"><button type="button">Ship</button></th>
+            <th data-sort="type"><button type="button">Type</button></th>
+            <th data-sort="scu_capacity"><button type="button">SCU</button></th>
+            <th data-sort="count"><button type="button">Count</button></th>
+            <th>Owners</th>
+          </tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="ships-empty" hidden>No ships synced yet. Members need to sync their hangar from the offline tool.</div>
@@ -171,8 +178,14 @@
       <!-- Blueprints -->
       <section class="panel tab-content" id="tab-blueprints">
         <h2>Org Blueprints</h2>
+        <div class="categories" id="blueprints-categories" role="group" aria-label="Category"></div>
         <table id="blueprints-table">
-          <thead><tr><th>Blueprint</th><th>Owners</th><th>Members</th></tr></thead>
+          <thead><tr>
+            <th data-sort="product_name"><button type="button">Blueprint</button></th>
+            <th data-sort="category"><button type="button">Category</button></th>
+            <th data-sort="owners"><button type="button">Owners</button></th>
+            <th>Members</th>
+          </tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="blueprints-empty" hidden>No blueprints synced yet.</div>

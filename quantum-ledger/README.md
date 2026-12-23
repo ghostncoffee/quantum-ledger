@@ -19,7 +19,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
 | **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
-| **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name |
+| **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
@@ -176,6 +176,12 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - Text that starts with `=`, `+`, `-` or `@` gets a `'` in front, so that it can't run as a formula.
 
 ---
+
+## Ship and blueprint lists
+
+Types, cargo and categories come from lists of the [Star Citizen Wiki](https://api.star-citizen.wiki). The app downloads them when it starts, at most once a week. If you have a ship or blueprint that isn't in them, it looks again, at most once a day. It sends nothing about you or your data. As with any website, the wiki sees your IP address.
+
+The lists are kept in the app's data folder and stay in use when the wiki can't be reached. The cargo and type of ships that the app already knows were checked by hand, so the wiki doesn't change them. A blueprint with a name that the wiki doesn't have is listed under **Other**.
 
 ## Importing your hangar
 
