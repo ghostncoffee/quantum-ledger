@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
 import { orgWipe, queueHangarSync, settleOrgWipe, syncBlueprintsBatch, unsharedShips } from '../lib/clanSync';
+import { importLogBackups, playedVersions } from '../lib/logMonitor';
 import { routeError } from '../lib/routeError';
 import { countWipe, lastWipe, undoWipe, wipe } from '../lib/wipe';
 
@@ -23,6 +24,13 @@ router.get('/', async (req, res) => {
   try {
     const [counts, last] = await Promise.all([countWipe(gameId, wipedAt), lastWipe(gameId)]);
     res.json({ counts, last });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /wipe/versions — the game versions the player's logs know, to pick the one that brought the wipe
+router.get('/versions', async (_req, res) => {
+  try {
+    res.json(await playedVersions());
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -101,6 +109,7 @@ router.post('/:id/undo', async (req, res) => {
     if (!restored) return res.status(409).json({ error: 'That wipe was already undone. Reopen the page to see the current state.' });
     res.json({ ok: true });
     void syncBlueprintsBatch(restored);
+    importLogBackups();
     void queueHangarSync(gameId);
   } catch (e: unknown) { routeError(res, e); }
 });

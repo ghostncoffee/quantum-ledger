@@ -6,12 +6,15 @@ All notable changes to Quantum Ledger will be documented here.
 
 ### Added
 - **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
+- Blueprints from the game's old logs are added automatically when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
+- **Wipe** can go by game version: pick the one that brought the wipe from the versions in your game logs, and the date fills itself in. Blueprints in logs from older versions then stay out. You can also do this on a new install, before there is anything to clear
 
 ### Changed
 - **Wipe** is clearer about partial wipes: untick what the wipe didn't take. Settings lists only what the last wipe was meant to clear, and undo brings back exactly that
 - If your org's server was cleared of only blueprints or only ships, the question to clear yours too has only that ticked
 
 ### Fixed
+- A blueprint you remove no longer comes back when the app reads the game log again. Ones you removed before this version may come back once
 - After your org's server is cleared for a wipe, an app that wasn't wiped no longer sends old in-game ships back, also not after **Keep them**. Ships marked Not set from before the wipe aren't sent either until you mark them as Pledge, and the app tells you so
 - After a wipe of only blueprints, importing older logs no longer leaves out payouts from before it. A wipe of everything still does
 - After your org clears only blueprints, the app no longer asks again about ships you already chose to keep

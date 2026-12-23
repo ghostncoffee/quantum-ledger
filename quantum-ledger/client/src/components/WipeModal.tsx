@@ -5,7 +5,7 @@ import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { wipeApi, type WipeChoice } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { plural } from '@/lib/utils';
+import { fmtDatetime, plural } from '@/lib/utils';
 
 /** The value a datetime-local field needs for this moment, in the player's own time. */
 function localMinute(date: Date): string {
@@ -24,12 +24,12 @@ interface WipeModalProps {
 /** Mount only while open, so that it starts from the current time. */
 export function WipeModal({ gameId, wipedAt: known, initial, onClose }: WipeModalProps) {
   const qc = useQueryClient();
-  const [start] = useState(() => localMinute(known ? new Date(known) : new Date()));
-  const [time, setTime] = useState(start);
+  // The field only holds minutes. Left alone, it means the exact time it was filled in with, or now.
+  const [filled, setFilled] = useState(() => ({ time: localMinute(known ? new Date(known) : new Date()), exact: known }));
+  const [time, setTime] = useState(filled.time);
   const [choice, setChoice] = useState<WipeChoice>(initial ?? { blueprints: true, items: true, ships: true });
 
-  // The field only holds minutes. Left alone, it means the exact time it started from.
-  const wipedAt = time === start ? known : time ? new Date(time).toISOString() : undefined;
+  const wipedAt = time === filled.time ? filled.exact : time ? new Date(time).toISOString() : undefined;
   const { data } = useQuery({
     queryKey: ['wipe', gameId, wipedAt ?? 'now'],
     queryFn: () => wipeApi.preview(gameId, wipedAt),
@@ -37,6 +37,14 @@ export function WipeModal({ gameId, wipedAt: known, initial, onClose }: WipeModa
     staleTime: 0,
   });
   const counts = data?.counts;
+
+  const { data: versions = [] } = useQuery({ queryKey: ['wipe', 'versions'], queryFn: wipeApi.versions });
+  const version = versions.find(v => v.since === wipedAt)?.since ?? '';
+  const pickVersion = (since: string) => {
+    const next = { time: localMinute(since ? new Date(since) : new Date()), exact: since || undefined };
+    setFilled(next);
+    setTime(next.time);
+  };
 
   const clear = useMutation({
     meta: { showsOwnError: true },
@@ -60,6 +68,14 @@ export function WipeModal({ gameId, wipedAt: known, initial, onClose }: WipeModa
   return (
     <Modal open onClose={onClose} title="Clear data after a game wipe">
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); clear.mutate(); }}>
+        {versions.length > 0 && (
+          <Field label="Which game version brought the wipe?" hint="From your game logs. Blueprints from older versions won't come back.">
+            <select value={version} onChange={e => pickVersion(e.target.value)}>
+              <option value="">I'll enter a date</option>
+              {versions.map(v => <option key={v.version} value={v.since}>{v.version}, first started {fmtDatetime(v.since)}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="When was the wipe?" hint="What you got after this stays.">
           <input type="datetime-local" required max={localMinute(new Date())} value={time} onChange={e => setTime(e.target.value)} />
         </Field>

@@ -160,6 +160,8 @@ export interface LogStatus {
   path: string | null;
   environment: string | null;
   skipped: { missions: number; blueprints: number };
+  /** The game's own old logs, which the app reads by itself. */
+  backups: { left: number; blueprints: number };
 }
 
 // Missions read from the game log
@@ -238,6 +240,7 @@ export interface WipePreview {
 }
 export const wipeApi = {
   preview: (gameId: number, wipedAt?: string): Promise<WipePreview> => get('/wipe', { gameId, wipedAt }),
+  versions: (): Promise<{ version: string; since: string }[]> => get('/wipe/versions'),
   wipe: (d: WipeChoice & { gameId: number; wipedAt?: string }) => post('/wipe', d),
   undo: (gameId: number, id: number) => post(`/wipe/${id}/undo`, { gameId }),
   org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number; everything: boolean } | null> => get('/wipe/org', { gameId }),

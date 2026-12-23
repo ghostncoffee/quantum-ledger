@@ -86,10 +86,17 @@ router.get('/summary', async (req, res) => {
   }
 });
 
-// DELETE /blueprints/:id — delete a blueprint entry
+// DELETE /blueprints/:id — delete a blueprint entry, and keep the game logs from bringing it back
 router.delete('/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM blueprints WHERE id = ?', [req.params.id]);
+    await db.batch([
+      {
+        sql: `INSERT OR REPLACE INTO removed_blueprints (game_id, product_name, removed_at)
+              SELECT game_id, product_name, ? FROM blueprints WHERE id = ?`,
+        args: [new Date().toISOString(), req.params.id],
+      },
+      { sql: 'DELETE FROM blueprints WHERE id = ?', args: [req.params.id] },
+    ]);
     res.json({ success: true });
   } catch (err) {
     console.error('[blueprints DELETE]', err);
