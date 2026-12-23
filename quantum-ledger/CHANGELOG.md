@@ -2,6 +2,14 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Changed
+- When a refinery job is ready, the app tells you on every page, not only on Refining. The message stays until you dismiss it or complete the job. You get one desktop notification for each job, also for one that finished while the app was closed
+
+### Fixed
+- The installed Windows app identifies itself to Windows, which desktop notifications need
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

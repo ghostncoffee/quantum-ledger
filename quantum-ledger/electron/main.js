@@ -11,6 +11,10 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+// Windows only shows notifications from an app whose ID matches its Start menu
+// shortcut. The installer gives the shortcut the appId from package.json.
+app.setAppUserModelId('io.quantumledger.app');
+
 const PORT = 3001;
 let mainWindow = null;
 
