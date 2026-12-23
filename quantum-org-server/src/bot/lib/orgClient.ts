@@ -171,7 +171,7 @@ export async function fetchServerDetails(): Promise<{ serverUrl: string | null; 
 }
 
 export const createToken = (memberId: string) =>
-  request<{ token: string; replaced: boolean }>('POST', `/api/members/${memberId}/token`);
+  request<{ token: string; replaced: boolean; serverId: string }>('POST', `/api/members/${memberId}/token`);
 
 export const fetchOps = () => get<Operation[]>('/api/ops');
 export const createOp = (op: NewOperation) => request<Operation>('POST', '/api/ops', op);

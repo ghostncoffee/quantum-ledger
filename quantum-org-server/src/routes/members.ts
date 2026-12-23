@@ -1,12 +1,17 @@
+import crypto from 'crypto';
 import { Router } from 'express';
+import { z } from 'zod';
+import { config } from '../config/env';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { hasToken, issueToken, revokeToken } from '../lib/memberTokens';
-import { deleteMember } from '../lib/deleteMember';
+import { allowNameStatement, deleteMember } from '../lib/deleteMember';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
+
+const newMemberSchema = z.object({ username: z.string().trim().min(1).max(64) });
 
 // GET /api/members
 //   ?status=approved (default) — only approved members (used by ledger proxy)
@@ -73,6 +78,34 @@ router.get('/ships', async (_req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+// POST /api/members — { username }. Adds an approved member and creates their personal token. Without
+// the shared token, someone new can't upload anything, so they never show up as waiting for approval.
+router.post('/', requireAdmin, async (req, res) => {
+  const parsed = newMemberSchema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: 'Enter a name of at most 64 characters' }); return; }
+  const { username } = parsed.data;
+  try {
+    const existing = await db.get('SELECT username, status FROM members WHERE username = ? COLLATE NOCASE', [username]);
+    if (existing) {
+      const next: Record<string, string> = {
+        approved: 'is already a member. Create a token for them in the list.',
+        pending: 'is waiting for approval. Approve them first, then create a token for them in the list.',
+        rejected: 'was removed. Restore them first, then create a token for them in the list.',
+      };
+      res.status(409).json({ error: `${existing.username} ${next[existing.status]}` });
+      return;
+    }
+    const id = crypto.randomUUID();
+    await db.batch([
+      { sql: "INSERT INTO members (id, username, status) VALUES (?, ?, 'approved')", args: [id, username] },
+      allowNameStatement(username), // if they were deleted before, this lets them back in
+    ]);
+    const token = await issueToken(id);
+    logger.info(`Member ${username} added, with a personal token`);
+    res.status(201).json({ username, token, replaced: false, serverId: config.serverId });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
 // PATCH /api/members/:id/status — approve, reject, or reset to pending
 router.patch('/:id/status', requireAdmin, async (req, res) => {
   const { status } = req.body;
@@ -108,7 +141,7 @@ router.post('/:id/token', requireAdmin, async (req, res) => {
     const replaced = await hasToken(req.params.id);
     const token = await issueToken(req.params.id);
     logger.info(`Personal token ${replaced ? 'replaced' : 'created'} for ${member.username}`);
-    res.json({ username: member.username, token, replaced });
+    res.json({ username: member.username, token, replaced, serverId: config.serverId });
   } catch (e: unknown) { routeError(res, e); }
 });
 

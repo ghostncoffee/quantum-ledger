@@ -26,6 +26,10 @@ export async function personalTokensOnly(): Promise<boolean> {
   return row?.value === 'true';
 }
 
+/** For new servers only. On one that is already in use, this would cut off everyone without their own token. */
+export const startWithPersonalTokens = () =>
+  db.run("INSERT OR IGNORE INTO server_settings (key, value) VALUES ('personalTokensOnly', 'true')");
+
 /**
  * Accepts the admin token, a member's personal token, or the token all members share.
  * Sets res.locals.isAdmin, and res.locals.member when the token belongs to one person.
@@ -47,7 +51,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
           return;
         }
       } else if (await personalTokensOnly()) {
-        res.status(401).json({ error: 'This server no longer accepts the shared token. Ask an officer for your own.' });
+        res.status(401).json({ error: 'This server only accepts personal tokens. Ask an officer for yours.' });
         return;
       }
     }

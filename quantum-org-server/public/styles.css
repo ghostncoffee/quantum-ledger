@@ -203,6 +203,7 @@ tr:last-child td, tbody tr:last-child th { border-bottom: none; }
   font-size: 13px;
 }
 .notice strong { color: var(--text); }
+.notice > div { display: flex; flex-shrink: 0; gap: 8px; }
 
 /* ── Leaderboard pickers ─────────────────────────────────────────────────── */
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
@@ -239,14 +240,16 @@ select:focus { outline: none; border-color: var(--accent); }
 /* ── Member tokens and operations ────────────────────────────────────────── */
 .token-box { margin-bottom: 16px; padding: 12px; border: 1px solid var(--accent); border-radius: 6px; font-size: 13px; }
 .token-box > div { display: flex; gap: 8px; margin-top: 8px; }
-.token-box input { flex: 1; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: monospace; }
+.token-box > div button { align-self: flex-start; }
+.token-box textarea { flex: 1; min-width: 0; resize: vertical; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-family: monospace; }
 .op { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
 .op:last-child { border-bottom: none; }
 .op h3 { margin: 0 0 4px; font-size: 15px; }
 .op th { width: 160px; }
 .op td:nth-child(2) { width: 70px; color: var(--muted); }
 .op small { color: var(--muted); }
-#personal-only-status:not(:empty) { margin-top: 8px; }
+#personal-only-status:not(:empty), #personal-only-missing:not(:empty) { margin-top: 8px; }
+#add-error:empty { display: none; }
 
 /* ── Deleting a member's data ────────────────────────────────────────────── */
 dialog {

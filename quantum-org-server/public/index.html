@@ -9,8 +9,8 @@
 <body>
   <div id="auth-gate">
     <h1>Quantum Org Server</h1>
-    <p class="empty">Enter the admin token to manage the org, or the org's shared token to look around.</p>
-    <input type="password" id="token-input" placeholder="Admin or shared token" autocomplete="off" />
+    <p class="empty">Enter the admin token to manage the org, or a member's token to look around.</p>
+    <input type="password" id="token-input" placeholder="Admin or member token" autocomplete="off" />
     <div><button id="token-save">Connect</button></div>
     <div id="auth-status"></div>
   </div>
@@ -27,6 +27,14 @@
     <div id="view-only" class="notice" hidden>
       <span><strong>View only.</strong> You're signed in with a member token. Approving members and changing settings needs the admin token, which is <code>ADMIN_TOKEN</code> in the <code>.env</code> file in the server's data folder.</span>
       <button id="admin-sign-in" class="btn-plain">Use admin token</button>
+    </div>
+
+    <div id="token-nudge" class="notice" hidden>
+      <span id="token-nudge-text"></span>
+      <div>
+        <button id="token-nudge-open" class="btn-plain">Open settings</button>
+        <button id="token-nudge-hide" class="btn-plain">Hide</button>
+      </div>
     </div>
 
     <nav class="tab-bar">
@@ -100,8 +108,14 @@
         <h2>Approved Members</h2>
         <div id="new-token" class="token-box" hidden>
           <label for="new-token-value" id="new-token-label"></label>
-          <div><input type="text" id="new-token-value" readonly /><button id="new-token-done" class="btn-plain">Done</button></div>
+          <div><textarea id="new-token-value" rows="4" readonly></textarea><button id="new-token-done" class="btn-plain">Done</button></div>
         </div>
+        <form id="add-form" class="inline-form admin-only" hidden>
+          <input type="text" id="add-name" maxlength="64" placeholder="Their in-game handle" aria-label="In-game handle of the new member" required />
+          <button type="submit" class="btn-plain">Add member</button>
+        </form>
+        <p class="hint admin-only" id="add-hint" hidden>This approves them and creates their own token. With the Discord bot, people can also join with <code>/link</code>, and then get their token with <code>/token</code>.</p>
+        <p class="err-text" id="add-error" role="alert"></p>
         <table id="members-table">
           <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only">Actions</th></tr></thead>
           <tbody></tbody>
@@ -184,11 +198,12 @@
         </form>
 
         <div class="section-divider"></div>
-        <h2>Member tokens</h2>
+        <h2 id="member-tokens">Member tokens</h2>
         <label class="post-toggle">
           <input type="checkbox" id="personal-only" />
-          <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first.</small></span>
+          <span><strong>Only accept personal tokens</strong><small>Stops members posing as each other, and strangers with the shared token asking to join. The shared token then stops working in every app and in this dashboard.</small></span>
         </label>
+        <p class="hint" id="personal-only-missing"></p>
         <p class="hint" id="personal-only-status"></p>
 
         <div class="section-divider"></div>

@@ -25,7 +25,7 @@ An org leader can run this so that members' apps share their activity in one pla
 
 - **Dashboard:** an activity feed, org stats, and leaderboards for sessions, payout, hauling, contracts, mining, salvage and refining.
 - **Ships and blueprints:** see what the org has, and who has it.
-- **Members:** nobody shows up until an admin approves them. Admins can also remove members, delete their data and give each one a personal token.
+- **Members:** nobody shows up until an admin adds or approves them. Each member has their own token, so nobody can pose as someone else. Admins can also remove members and delete their data.
 
 ### Discord bot (optional, part of the org server)
 
@@ -89,7 +89,7 @@ docker compose up -d
 
 Then, for both:
 
-1. Open the `.env` file in the server's `data` folder. The server made it on its first start, and it holds your `SERVER_ID`, `AUTH_TOKEN` and `ADMIN_TOKEN`. On Linux, you may need `sudo` to read it.
+1. Open the `.env` file in the server's `data` folder. The server made it on its first start, and it holds your `ADMIN_TOKEN`. On Linux, you may need `sudo` to read it.
 2. Open the dashboard at `http://localhost:3100`, or `http://<your-server>:3100` from another computer, and sign in with the `ADMIN_TOKEN`. Give that token only to officers.
 3. Make sure members can reach the server from their own computers. If it is open to the internet, put it behind a reverse proxy with HTTPS.
 
@@ -97,9 +97,10 @@ Updating from an earlier version? [Read this first](quantum-org-server/README.md
 
 ### 3. Connect the app to the org server
 
-1. The org leader gives each member the server's address, the `SERVER_ID` and the `AUTH_TOKEN`.
-2. Each member opens **Settings → Org sync** in the app, fills those in with their in-game handle, ticks **Share with my org** and saves. The app checks the connection.
-3. New members appear in the dashboard's **Members** tab after their app first uploads something. An admin approves them there.
+1. In the dashboard, an admin types each member's in-game handle under **Members** and chooses **Add member**. It shows the server's address, the Server ID and the member's own token. Send those to them privately. With the Discord bot, members can also [get their token there](quantum-org-server/README.md#adding-members).
+2. Each member opens **Settings → Org sync** in the app, fills those in with their handle, ticks **Share with my org** and saves. The app checks the connection.
+
+Servers first started before version 2.1 also accept one shared token, and then an admin approves each new member. [Personal tokens](quantum-org-server/README.md#personal-tokens) explains how to switch that off.
 
 [What the app shares](quantum-ledger/README.md#org-sync-optional) lists what is sent and who can see it.
 

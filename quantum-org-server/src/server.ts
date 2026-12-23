@@ -3,7 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { config } from './config/env';
 import { initDb } from './db';
-import { requireAdmin, requireAuth } from './middleware/auth';
+import { personalTokensOnly, requireAdmin, requireAuth, startWithPersonalTokens } from './middleware/auth';
 import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit';
 import { logger } from './lib/logger';
 import { startCleanupJob } from './jobs/cleanupOldData';
@@ -23,7 +23,8 @@ import opsRouter         from './routes/ops';
 import wipeRouter        from './routes/wipe';
 
 async function main(): Promise<void> {
-  await initDb();
+  if (await initDb()) await startWithPersonalTokens();
+  const sharedTokenIsOff = await personalTokensOnly();
 
   const app = express();
 
@@ -75,8 +76,10 @@ async function main(): Promise<void> {
   app.listen(config.port, () => {
     logger.info(`Quantum Org Server listening on port ${config.port}`);
     logger.info(`Server ID: ${config.serverId}`);
-    logger.info(`Auth token is AUTH_TOKEN in .env, or in the data folder's .env if it was generated — share it with org members so they can configure the desktop app.`);
-    logger.info(`Admin token is ADMIN_TOKEN in the same place — it approves members and changes settings, so only give it to officers.`);
+    logger.info(`Admin token is ADMIN_TOKEN in .env, or in the data folder's .env if it was generated — it approves members and changes settings, so only give it to officers.`);
+    logger.info(sharedTokenIsOff
+      ? 'Each member needs their own token. Sign in to the dashboard with the admin token and add them under Members.'
+      : 'Auth token is AUTH_TOKEN in the same place — share it with org members so they can configure the desktop app.');
     if (config.adminToken === config.authToken) {
       logger.warn('ADMIN_TOKEN is the same as AUTH_TOKEN, so every member can approve people and change settings.');
     }

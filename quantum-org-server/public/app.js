@@ -108,16 +108,88 @@
     'restore':        id => change('/api/members/' + id + '/status', 'PATCH', { status: 'approved' }),
     'token': async id => {
       const created = await change('/api/members/' + id + '/token', 'POST');
-      if (!created) return;
-      document.getElementById('new-token-label').textContent =
-        'Token for ' + created.username + '. Copy it now, it is only shown once. They paste it into Settings in the app, as the org\'s Auth token.' +
-        (created.replaced ? ' Their earlier token has stopped working.' : '');
-      const value = document.getElementById('new-token-value');
-      value.value = created.token;
-      document.getElementById('new-token').hidden = false;
-      value.select();
+      if (created) showNewToken(created);
     },
   };
+
+  /** Shows everything the member has to fill in, named like the fields in the app. */
+  function showNewToken({ username, token: memberToken, replaced, serverId }) {
+    const onlyHere = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    document.getElementById('new-token-label').textContent =
+      'For ' + username + '. Copy it now, the token is only shown once. Send it to them privately. They fill it in under Settings, Org sync in the app.' +
+      (onlyHere ? ' Replace the Server URL with the address members use, because this one only works on this computer.' : '') +
+      (replaced ? ' Their earlier token has stopped working.' : '');
+    const value = document.getElementById('new-token-value');
+    value.value = [
+      'Your handle: ' + username,
+      'Server URL: ' + location.origin,
+      'Server ID: ' + serverId,
+      'Auth token: ' + memberToken,
+    ].join('\n');
+    document.getElementById('new-token').hidden = false;
+    value.select();
+  }
+
+  document.getElementById('add-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = document.getElementById('add-name');
+    const error = document.getElementById('add-error');
+    const submit = e.target.querySelector('button');
+    submit.disabled = true;
+    error.textContent = '';
+    try {
+      showNewToken(await api('/api/members', { method: 'POST', body: JSON.stringify({ username: name.value }) }));
+      name.value = '';
+      refreshSlow();
+      refreshFast();
+    } catch (err) {
+      if (!handleAuthError(err)) error.textContent = err.message;
+    } finally { submit.disabled = false; }
+  });
+
+  // ── Personal tokens ────────────────────────────────────────────────────────
+
+  const NUDGE_KEY = 'org-token-nudge-hidden';
+  const nudge = document.getElementById('token-nudge');
+  let approved = [];
+  let personalOnly = true;
+
+  async function refreshTokenAdvice(members) {
+    if (!isAdmin) { nudge.hidden = true; return; }
+    approved = members.filter(m => m.status === 'approved');
+    try {
+      personalOnly = (await api('/api/settings')).personalTokensOnly === 'true';
+      showTokenAdvice();
+    } catch (e) { handleAuthError(e); }
+  }
+
+  function showTokenAdvice() {
+    const missing = approved.filter(m => !m.has_token).map(m => m.username);
+    const names = missing.slice(0, 10).join(', ') + (missing.length > 10 ? ' and ' + (missing.length - 10) + ' more' : '');
+    document.getElementById('personal-only-missing').textContent = !missing.length ? '' :
+      (personalOnly ? 'These members can\'t sync, because they have no token of their own: '
+        : 'Give these members their own token first, or they can\'t sync any more: ') + names +
+      '. Create one under Members, or have them use /token in Discord.';
+
+    // Hiding it lasts until everyone has a token, because then there is something new to say.
+    const state = missing.length ? 'missing' : 'ready';
+    nudge.dataset.state = state;
+    nudge.hidden = personalOnly || localStorage.getItem(NUDGE_KEY) === state;
+    document.getElementById('token-nudge-text').innerHTML = missing.length
+      ? '<strong>Members can pose as each other.</strong> With the shared token, anyone can upload under the name of a member who has no token of their own. That is ' +
+        missing.length + ' of ' + approved.length + ' now.'
+      : '<strong>You can switch off the shared token.</strong> ' + (approved.length ? 'Every member has their own token now. ' : '') +
+        'Until you do, anyone with the shared token can ask to join under any name.';
+  }
+
+  document.getElementById('token-nudge-open').addEventListener('click', () => {
+    document.getElementById('settings-tab').click();
+    document.getElementById('member-tokens').scrollIntoView();
+  });
+  document.getElementById('token-nudge-hide').addEventListener('click', () => {
+    localStorage.setItem(NUDGE_KEY, nudge.dataset.state);
+    nudge.hidden = true;
+  });
 
   // Deleting can't be undone, so it asks in a dialog that says what will be lost.
   const deleteDialog = document.getElementById('delete-dialog');
@@ -210,6 +282,8 @@
         : '')
     );
     document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
+
+    refreshTokenAdvice(members);
 
     const removed = members.filter(m => m.status === 'rejected');
     document.getElementById('removed-section').hidden = !removed.length;
@@ -339,6 +413,8 @@
     try {
       await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ personalTokensOnly: on }) });
       status.textContent = on ? 'Saved. The shared token no longer works.' : 'Saved. The shared token works again.';
+      personalOnly = on;
+      showTokenAdvice();
     } catch (err) {
       e.target.checked = !on;
       if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
@@ -511,7 +587,7 @@
 
   function handleAuthError(e) {
     if (e.status === 401) {
-      signOut('That token isn\'t valid.', 'error');
+      signOut(e.message, 'error');
       return true;
     }
     return false;
