@@ -110,7 +110,7 @@ async function changePost(interaction: ChatInputCommandInteraction): Promise<voi
 /** Members can ask for this too, and the fleet stays anonymous while anyone does. */
 function describeFleet({ anonymousFleet, anonymousFleetMembers: members }: OrgSettings): string {
   if (anonymousFleet === 'true') return 'On for the org.';
-  if (!members) return 'Off.';
+  if (!members) return 'Off, so ships show their owners.';
   return `Off for the org, but owners stay hidden because ${members === 1 ? '1 member has' : `${members} members have`} it on in their app.`;
 }
 
@@ -125,9 +125,10 @@ async function changeAnonymousFleet(interaction: ChatInputCommandInteraction): P
     return;
   }
   await interaction.editReply({
-    content: '**Hide who owns the org\'s ships?**\nThis deletes the owner names stored on the org server. The ships themselves stay.',
+    content: '**Hide who owns the org\'s ships?**\nThe org server takes the owner off every ship. `/ship` then shows no owners, and `/me` and the ship picker for operations list no ships. ' +
+      'Owners come back when you turn this off, unless a member has it on in their app.',
     components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId('settings:anonymous-fleet:on').setLabel('Hide owners').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId('settings:anonymous-fleet:on').setLabel('Hide owners').setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId('settings:cancel').setLabel('Cancel').setStyle(ButtonStyle.Secondary),
     )],
   });
@@ -145,5 +146,5 @@ export async function handleSettingsButton(interaction: ButtonInteraction): Prom
     return;
   }
   await setAnonymousFleet(true);
-  await interaction.editReply({ content: '**Anonymous fleet** is on. The stored owner names are deleted.', components: [] });
+  await interaction.editReply({ content: '**Anonymous fleet** is on. Nobody can see who owns which ship.', components: [] });
 }

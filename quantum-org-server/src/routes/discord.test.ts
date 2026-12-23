@@ -168,8 +168,11 @@ async function main(): Promise<void> {
   assert.match(await press(confirm), /is on/);
   assert.equal(await anonymous(), 'true');
   assert.match(await settings(hide), /already on/);
-  assert.match(await settings({ ...hide, switch: 'off' }), /Off\./);
+  assert.match(await settings({ ...hide, switch: 'off' }), /show their owners/);
   assert.equal(await anonymous(), 'false');
+  await call('POST', '/upload/hangar', { username: 'anonymous#123456789012#', ships: [] }); // a member asks for it too
+  assert.match(await settings({ ...hide, switch: 'off' }), /stay hidden because 1 member has/);
+  await db.run('DELETE FROM anonymous_codes');
 
   // The bot's own settings are checked, and its token is never sent back.
   assert.equal((await call('PATCH', '/discord/bot', { token: 'nonsense' })).status, 400);

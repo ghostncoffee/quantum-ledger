@@ -50,7 +50,7 @@ To run the bot on another machine than the server, start the server's program th
 | `/wipe undo` | Officers: undo the last wipe. |
 | `/settings show` | Officers: the current settings. Only you see them. |
 | `/settings posts <post> <switch>` | Officers: switch an automatic post on in this channel, or off. |
-| `/settings anonymous-fleet <switch>` | Officers: hide or show who owns the org's ships. Switching it on deletes the stored owner names, so it asks you to confirm. Owners stay hidden while any member has it on in their own app. |
+| `/settings anonymous-fleet <switch>` | Officers: hide or show who owns the org's ships. Switching it on says what changes and asks you to confirm. Owners stay hidden while any member has it on in their own app. |
 | `/help` | List all available commands and what they do. |
 
 ## Officers

@@ -2,6 +2,15 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Settings in Discord**, for officers: `/settings show` lists the current settings, `/settings posts` switches an automatic post on in the channel you use it in, or off, and `/settings anonymous-fleet` hides or shows who owns the org's ships
+- `/wipe undo` in Discord undoes the last game wipe
+
+### Changed
+- `/wipe` in Discord is now `/wipe clear`
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.
