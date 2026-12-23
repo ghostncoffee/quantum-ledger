@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
+import { loadOps, reminderCutoff } from '../lib/ops';
 import { routeError } from '../lib/routeError';
 import { requireAdmin } from '../middleware/auth';
 
@@ -20,27 +21,6 @@ const opSchema = z.object({
 }).refine(op => op.endsAt > op.startsAt, 'It has to end after it starts');
 const postSchema = z.object({ channelId: discordId, messageId: discordId, eventId: discordId.nullable() });
 const signupSchema = z.object({ name: z.string().trim().min(1).max(100), roleIndex: z.number().int().min(0) });
-
-async function loadOps(where: string, args: unknown[]) {
-  const ops = await db.all(`SELECT * FROM ops WHERE ${where} ORDER BY starts_at`, args);
-  return Promise.all(ops.map(async op => ({
-    id: op.id as string,
-    title: op.title as string,
-    description: op.description as string,
-    startsAt: op.starts_at as string,
-    endsAt: op.ends_at as string,
-    cancelled: Boolean(op.cancelled),
-    roles: JSON.parse(op.roles) as { name: string; slots: number | null }[],
-    channelId: op.channel_id as string | null,
-    messageId: op.message_id as string | null,
-    eventId: op.event_id as string | null,
-    // Linked members go by their member name.
-    signups: await db.all(`
-      SELECT s.discord_id AS discordId, COALESCE(m.username, s.name) AS name, s.role, s.ship
-        FROM op_signups s LEFT JOIN members m ON m.discord_id = s.discord_id AND m.status = 'approved'
-       WHERE s.op_id = ? ORDER BY s.signed_up_at, s.rowid`, [op.id]),
-  })));
-}
 
 const loadOp = async (id: string) => (await loadOps('id = ?', [id]))[0] ?? null;
 const isOpen = (op: { cancelled: boolean; endsAt: string }) => !op.cancelled && op.endsAt > new Date().toISOString();
@@ -64,8 +44,9 @@ router.post('/', async (req, res) => {
     // Stored in one format, so that comparing them as text works.
     const [start, end] = [startsAt, endsAt].map(t => new Date(t).toISOString());
     await db.run(
-      'INSERT INTO ops (id, title, description, starts_at, ends_at, roles) VALUES (?, ?, ?, ?, ?, ?)',
-      [id, title, description, start, end, JSON.stringify(roles)],
+      'INSERT INTO ops (id, title, description, starts_at, ends_at, roles, reminded) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      // Planned at the last minute: whoever signs up has only just seen it.
+      [id, title, description, start, end, JSON.stringify(roles), start <= reminderCutoff() ? 1 : 0],
     );
     res.status(201).json(await loadOp(id));
   } catch (e: unknown) { routeError(res, e); }
