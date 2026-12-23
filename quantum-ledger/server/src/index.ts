@@ -5,7 +5,7 @@ import fs from 'fs';
 import { initDb, db } from './db';
 import { startLogMonitor, stopLogMonitor } from './lib/logMonitor';
 import { applyTelemetrySettings, stopTelemetry } from './lib/telemetryMonitor';
-import { startHangarRetry, stopHangarRetry } from './lib/clanSync';
+import { startUploadRetry, stopUploadRetry } from './lib/clanSync';
 import { ownHostOnly } from './lib/ownHostOnly';
 
 import gamesRouter from './routes/games';
@@ -123,7 +123,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
     console.error('[server] Failed to start game telemetry:', err);
   }
 
-  startHangarRetry();
+  startUploadRetry();
 
   return new Promise((resolve, reject) => {
     const server = app.listen(listenPort, '127.0.0.1', () => {
@@ -134,7 +134,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
     server.on('close', () => {
       stopLogMonitor();
       stopTelemetry();
-      stopHangarRetry();
+      stopUploadRetry();
     });
   });
 }

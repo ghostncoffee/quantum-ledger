@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Fixed
+- Sessions you finish and blueprints you unlock while the org server is unreachable are now sent once it is back, including after an app restart. Before, they never reached it. Those missed in earlier versions aren't sent
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

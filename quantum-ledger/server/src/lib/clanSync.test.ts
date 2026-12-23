@@ -36,7 +36,7 @@ const org = http.createServer((req, res) => {
 async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
-  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, startHangarRetry, stopHangarRetry } = await import('./clanSync');
+  const { queueHangarSync, flushUploads, orgWipe, settleOrgWipe, startUploadRetry, stopUploadRetry } = await import('./clanSync');
   await initDb();
   await new Promise<void>(resolve => org.listen(0, '127.0.0.1', resolve));
 
@@ -64,8 +64,8 @@ async function main(): Promise<void> {
   assert.ok(await pending());
   await addShip('B');
   status = 200;
-  await flushHangar();
-  await flushHangar();
+  await flushUploads();
+  await flushUploads();
   assert.deepEqual(received, [['A', 'B']]);
   assert.equal(await pending(), null);
 
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   await db.run('DELETE FROM vehicles');
   await queueHangarSync(game.id);
   status = 200;
-  await flushHangar();
+  await flushUploads();
   assert.deepEqual(received, [[]]);
 
   // An invalid list is dropped instead of being resent forever.
@@ -120,10 +120,10 @@ async function main(): Promise<void> {
   const realNow = Date.now;
   Date.now = () => realNow() + 6 * 60_000; // the next check is due
   status = 503; // the server goes away in the middle
-  await flushHangar();
+  await flushUploads();
   assert.equal(await orgWipe(), null);
   status = 200;
-  await flushHangar();
+  await flushUploads();
   assert.deepEqual(received, [['Pledged', 'Not set', 'Bought after']]);
   assert.deepEqual(sentFields, ['name', 'nickname', 'scu_capacity', 'type']);
   assert.deepEqual(sentBlueprints, [{ product_name: 'Coil', mission_trigger: 'accept', discovered_at: '2026-12-20T10:00:00.000Z' }]);
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
 
   // Nothing is sent again while nothing changed.
   Date.now = () => realNow() + 20 * 60_000;
-  await flushHangar();
+  await flushUploads();
   assert.equal(received.length, 1);
 
   // Once the player says their list is right, every ship in it is shared.
@@ -154,9 +154,9 @@ async function main(): Promise<void> {
   const realInterval = global.setInterval;
   let tick = () => {};
   global.setInterval = ((run: () => void) => { tick = run; return realInterval(() => {}, 1e9); }) as any;
-  startHangarRetry();
+  startUploadRetry();
   global.setInterval = realInterval;
-  await flushHangar();
+  await flushUploads();
   const triedAt: number[] = [];
   for (let i = 1; i <= 60; i++) {
     minute++;
@@ -173,7 +173,7 @@ async function main(): Promise<void> {
   await queueHangarSync(game.id);
   assert.equal(received.length, 1);
   assert.equal(await pending(), null);
-  stopHangarRetry();
+  stopUploadRetry();
   Date.now = realNow;
 
   console.log('clanSync hangar retry: ok');

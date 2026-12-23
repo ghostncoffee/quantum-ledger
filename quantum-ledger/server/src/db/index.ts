@@ -375,6 +375,12 @@ CREATE TABLE IF NOT EXISTS wipes (
   removed TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS unsent_uploads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  payload TEXT NOT NULL
+);
 `;
 
 export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);

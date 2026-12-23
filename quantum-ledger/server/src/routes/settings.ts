@@ -2,7 +2,7 @@ import express from 'express';
 import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
 import { applyTelemetrySettings } from '../lib/telemetryMonitor';
-import { testClanConnection, syncBlueprintsBatch, queueHangarSync } from '../lib/clanSync';
+import { testClanConnection, syncBlueprintsBatch, queueHangarSync, forgetUnsentUploads } from '../lib/clanSync';
 
 const router = express.Router();
 
@@ -23,7 +23,7 @@ async function pushInitialData(serverUrl: string): Promise<void> {
 
       if (bpRows.length > 0) {
         await syncBlueprintsBatch(bpRows);
-        console.log(`[clan-sync] Initial push: ${bpRows.length} blueprint(s) sent to ${serverUrl}`);
+        console.log(`[clan-sync] Initial push: ${bpRows.length} blueprint(s) for ${serverUrl}`);
       }
 
       // Vehicles / hangar
@@ -85,6 +85,9 @@ router.put('/', async (req, res) => {
           return res.status(400).json({ error: test.error });
         }
       }
+
+      const previous = await db.get("SELECT value FROM settings WHERE key = 'clanServerId'");
+      if (previous && previous.value !== serverId) await forgetUnsentUploads();
 
       for (const [key, value] of [
         ['clanSyncEnabled', enabled ? 'true' : 'false'],
