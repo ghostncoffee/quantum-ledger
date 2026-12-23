@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Anonymous fleet:** hides who owns which ship, while everyone still sees how many of each the org has. Switch it on under **Settings**, or any member can turn it on for the whole org in version 2.1 of their app. It works with ships from older apps too. While it is on, `/ship` shows no owners, and `/me` and **Bring a ship** don't list anyone's ships. See [Anonymous fleet](README.md#anonymous-fleet)
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

@@ -284,3 +284,5 @@ a { color: var(--accent); }
 .form-group .hint { margin: 6px 0 0; }
 #bot-setup { margin-top: 20px; font-size: 14px; }
 .form-actions .btn-plain { padding: 8px 18px; background: none; color: var(--text); border: 1px solid var(--border); }
+
+.post-toggle + .hint { margin-top: 8px; }

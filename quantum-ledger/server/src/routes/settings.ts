@@ -2,7 +2,7 @@ import express from 'express';
 import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
 import { applyTelemetrySettings } from '../lib/telemetryMonitor';
-import { testClanConnection, syncBlueprintsBatch, queueHangarSync } from '../lib/clanSync';
+import { testClanConnection, syncBlueprintsBatch, queueHangarSync, usesFleetCode, leaveAnonymousFleet } from '../lib/clanSync';
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ async function pushInitialData(serverUrl: string): Promise<void> {
 
       // Vehicles / hangar
       const vehicle = await db.get('SELECT id FROM vehicles WHERE game_id = ? LIMIT 1', [scGame.id]);
-      if (vehicle) await queueHangarSync(scGame.id);
+      if (vehicle || await usesFleetCode()) await queueHangarSync(scGame.id);
     }
   } catch (err) {
     console.error('[clan-sync] Initial push failed', err);
@@ -46,6 +46,7 @@ router.get('/', async (_req, res) => {
     // Never return the raw clan-sync auth token — only whether one is set.
     settings.clanAuthTokenSet = settings.clanAuthToken ? 'true' : 'false';
     delete settings.clanAuthToken;
+    delete settings.clanFleetCode;
     settings.telemetryPassphraseSet = settings.telemetryPassphrase ? 'true' : 'false';
     delete settings.telemetryPassphrase;
 
@@ -56,7 +57,7 @@ router.get('/', async (_req, res) => {
   }
 });
 
-const CLAN_SYNC_BODY_KEYS = ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken'];
+const CLAN_SYNC_BODY_KEYS = ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken', 'clanAnonymousFleet'];
 
 router.put('/', async (req, res) => {
   try {
@@ -67,24 +68,27 @@ router.put('/', async (req, res) => {
       const serverUrl = String(body.clanServerUrl ?? '').trim().replace(/\/+$/, '');
       const serverId = String(body.clanServerId ?? '').trim();
       const enabled = Boolean(body.clanSyncEnabled);
+      const saved = async (key: string) => (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
+      const anonymousFleet = 'clanAnonymousFleet' in body ? Boolean(body.clanAnonymousFleet) : await saved('clanAnonymousFleet') === 'true';
 
       // The client never gets the real token back (see GET handler), so an
       // empty/omitted value here means "keep the existing token".
       let authToken = String(body.clanAuthToken ?? '').trim();
       if (!authToken) {
-        const existing = await db.get('SELECT value FROM settings WHERE key = ?', ['clanAuthToken']);
-        authToken = existing?.value ?? '';
+        authToken = await saved('clanAuthToken') ?? '';
       }
 
       if (enabled) {
         if (!handle || !serverUrl || !serverId || !authToken) {
           return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to turn on org sync' });
         }
-        const test = await testClanConnection(serverUrl, serverId, authToken);
+        const test = await testClanConnection(serverUrl, serverId, authToken, anonymousFleet);
         if (!test.ok) {
           return res.status(400).json({ error: test.error });
         }
       }
+
+      if (!enabled || serverId !== await saved('clanServerId')) await leaveAnonymousFleet();
 
       for (const [key, value] of [
         ['clanSyncEnabled', enabled ? 'true' : 'false'],
@@ -92,6 +96,7 @@ router.put('/', async (req, res) => {
         ['clanServerUrl', serverUrl],
         ['clanServerId', serverId],
         ['clanAuthToken', authToken],
+        ['clanAnonymousFleet', String(anonymousFleet)],
       ]) {
         await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
       }

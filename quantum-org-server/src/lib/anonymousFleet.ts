@@ -104,7 +104,7 @@ async function applyAnonymity(): Promise<void> {
       })),
       { sql: 'DELETE FROM member_ships', args: [] },
     ]);
-    logger.info('The fleet is anonymous now, so ship owners were removed');
+    // Not logged, because the lines around it would show whose app caused this.
     // SQLite leaves deleted rows readable in the file until it is rewritten.
     await db.run('VACUUM').catch(err => logger.warn('Removed the ship owners, but could not clean up the database file', err));
   } else if (await db.get('SELECT 1 AS yes FROM anonymous_ships LIMIT 1')) {
@@ -116,7 +116,6 @@ async function applyAnonymity(): Promise<void> {
       })),
       { sql: 'DELETE FROM anonymous_ships', args: [] },
     ]);
-    logger.info('The fleet is no longer anonymous, so ships have their owners again');
   }
 }
 
