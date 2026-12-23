@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import net from 'net';
 import path from 'path';
 import dotenv from 'dotenv';
 
@@ -43,6 +44,22 @@ function ensurePersisted(key: string, generate: () => string, opts: { reveal?: b
   return value;
 }
 
+// Addresses of the owner's own proxies, such as "127.0.0.1, 172.30.83.2", or the names Express knows:
+// loopback, linklocal and uniquelocal. Not "true" or a number of proxies, because those also believe
+// someone who reaches this server directly.
+function readTrustProxy(): string[] {
+  const proxies = (process.env.TRUST_PROXY ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  for (const proxy of proxies) {
+    const [address, bits, ...rest] = proxy.split('/');
+    const isRange = net.isIP(address) && rest.length === 0
+      && (bits === undefined || (/^\d+$/.test(bits) && Number(bits) > 0 && Number(bits) <= (net.isIPv4(address) ? 32 : 128)));
+    if (!isRange && !['loopback', 'linklocal', 'uniquelocal'].includes(proxy)) {
+      throw new Error(`TRUST_PROXY can't be "${proxy}". Set it to the IP address of your proxy, such as 127.0.0.1`);
+    }
+  }
+  return proxies;
+}
+
 export const config = {
   port: Number(process.env.SERVER_PORT ?? process.env.PORT ?? 3100),
   dataDir,
@@ -50,5 +67,6 @@ export const config = {
   authToken: ensurePersisted('AUTH_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
   // Approving members and changing settings needs this one instead of the shared token.
   adminToken: ensurePersisted('ADMIN_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
+  trustProxy: readTrustProxy(),
   dataRetentionDays: Number(process.env.DATA_RETENTION_DAYS ?? 90),
 };

@@ -6,6 +6,8 @@ import { initDb } from './db';
 import { requireAdmin, requireAuth } from './middleware/auth';
 import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit';
 import { logger } from './lib/logger';
+import { loadCertificate } from './lib/certificate';
+import { createServer } from './lib/listen';
 import { startCleanupJob } from './jobs/cleanupOldData';
 import { botProcess, getBotConfig } from './lib/botProcess';
 
@@ -21,15 +23,22 @@ import requestsRouter    from './routes/requests';
 import deletedMembersRouter from './routes/deletedMembers';
 import opsRouter         from './routes/ops';
 import wipeRouter        from './routes/wipe';
+import connectionRouter  from './routes/connection';
 
 async function main(): Promise<void> {
   await initDb();
 
+  const certificate = await loadCertificate();
+
   const app = express();
 
+  // Which proxies may say who a request is really from. Anyone else could make up addresses
+  // to get around the limits, so without this nobody is believed.
+  app.set('trust proxy', config.trustProxy);
+
   // Without this, browsers that open the dashboard over plain http:// try to load its
-  // script and styles over https://, which this server doesn't speak. Every URL it uses
-  // is relative, so behind an HTTPS proxy everything still loads over HTTPS.
+  // script and styles over https://, where they don't accept this server's own certificate. Every
+  // URL it uses is relative, so behind an HTTPS proxy everything still loads over HTTPS.
   app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
 
   app.use((req, _res, next) => {
@@ -41,26 +50,28 @@ async function main(): Promise<void> {
   app.use(express.static(path.join(__dirname, '../public')));
 
   // Reads the request only once its sender is known to have a token.
-  const signedIn = [requireAuth, express.json({ limit: '2mb' })];
+  const readBody = express.json({ limit: '2mb' });
+  const signedIn = [requireAuth, apiLimiter, readBody];
 
   // Unauthenticated
   app.use('/api/health', healthLimiter, healthRouter);
 
   // Authenticated + rate-limited
-  app.get('/api/session',     apiLimiter,    requireAuth, (_req, res) => {
+  app.get('/api/session',     requireAuth, apiLimiter, (_req, res) => {
     res.json({ isAdmin: res.locals.isAdmin });
   });
-  app.use('/api/upload',      uploadLimiter, signedIn, uploadRouter);
-  app.use('/api/members',     apiLimiter,    signedIn, membersRouter);
-  app.use('/api/stats',       apiLimiter,    signedIn, statsRouter);
-  app.use('/api/blueprints',  apiLimiter,    signedIn, blueprintsRouter);
-  app.use('/api/leaderboard', apiLimiter,    signedIn, leaderboardRouter);
-  app.use('/api/settings',   apiLimiter,    signedIn, settingsRouter);
-  app.use('/api/discord',    apiLimiter,    signedIn, requireAdmin, discordRouter);
-  app.use('/api/requests',   apiLimiter,    signedIn, requireAdmin, requestsRouter);
-  app.use('/api/deleted-members', apiLimiter, signedIn, requireAdmin, deletedMembersRouter);
-  app.use('/api/ops',        apiLimiter,    signedIn, opsRouter);
-  app.use('/api/wipe',       apiLimiter,    signedIn, requireAdmin, wipeRouter);
+  app.use('/api/upload',      requireAuth, uploadLimiter, readBody, uploadRouter);
+  app.use('/api/members',     signedIn, membersRouter);
+  app.use('/api/stats',       signedIn, statsRouter);
+  app.use('/api/blueprints',  signedIn, blueprintsRouter);
+  app.use('/api/leaderboard', signedIn, leaderboardRouter);
+  app.use('/api/settings',   signedIn, settingsRouter);
+  app.use('/api/discord',    signedIn, requireAdmin, discordRouter);
+  app.use('/api/requests',   signedIn, requireAdmin, requestsRouter);
+  app.use('/api/deleted-members', signedIn, requireAdmin, deletedMembersRouter);
+  app.use('/api/ops',        signedIn, opsRouter);
+  app.use('/api/wipe',       signedIn, requireAdmin, wipeRouter);
+  app.use('/api/connection', signedIn, requireAdmin, connectionRouter);
 
   // Global error handler — never leak internal details to the client
   app.use((err: any, _req: any, res: any, _next: any) => {
@@ -72,11 +83,12 @@ async function main(): Promise<void> {
     res.status(500).json({ error: 'Internal server error' });
   });
 
-  app.listen(config.port, () => {
+  createServer(app, certificate).listen(config.port, () => {
     logger.info(`Quantum Org Server listening on port ${config.port}`);
     logger.info(`Server ID: ${config.serverId}`);
     logger.info(`Auth token is AUTH_TOKEN in .env, or in the data folder's .env if it was generated — share it with org members so they can configure the desktop app.`);
     logger.info(`Admin token is ADMIN_TOKEN in the same place — it approves members and changes settings, so only give it to officers.`);
+    logger.info(`The fingerprint of this server's own certificate is ${certificate.fingerprint}`);
     if (config.adminToken === config.authToken) {
       logger.warn('ADMIN_TOKEN is the same as AUTH_TOKEN, so every member can approve people and change settings.');
     }

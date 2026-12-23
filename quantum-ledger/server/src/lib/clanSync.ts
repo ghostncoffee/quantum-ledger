@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto';
 import { db } from '../db';
 import { OLD_IN_GAME } from './wipe';
+// Replaces the global fetch in this file, so that no request can skip the check of the server's certificate.
+import { orgFetch as fetch, OrgAddressError } from './orgFetch';
 
 export interface ClanSyncConfig {
   handle: string;
@@ -57,6 +59,17 @@ async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
   return { handle, serverUrl, serverId, authToken };
 }
 
+/** Says why the server at the Server URL can't be used. */
+function connectionProblem(err: unknown): string {
+  if (err instanceof OrgAddressError) return err.message;
+  const code: string = (err as any)?.cause?.code ?? '';
+  if (/CERT|SIGNATURE|ALTNAME/.test(code)) {
+    return "The app can't tell whether this is really your org's server. If it has no domain name, its address "
+      + 'ends in a # and a long code. Ask your org leader for the full address';
+  }
+  return 'Could not reach the server — check the Server URL';
+}
+
 /**
  * Verifies a clan-data-server is reachable at serverUrl, that it identifies
  * itself with the expected serverId, and that authToken is accepted — before
@@ -72,8 +85,8 @@ export async function testClanConnection(
     const res = await fetch(`${serverUrl}/api/health`);
     if (!res.ok) return { ok: false, error: `Server responded with HTTP ${res.status} — check the Server URL` };
     health = await res.json();
-  } catch {
-    return { ok: false, error: 'Could not reach the server — check the Server URL' };
+  } catch (err) {
+    return { ok: false, error: connectionProblem(err) };
   }
 
   if (!health?.ok || health?.serverId !== serverId) {

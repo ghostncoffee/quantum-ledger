@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SettingsSection } from '@/components/SettingsSection';
+import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Notice } from '@/components/ui/Notice';
 import { settingsApi } from '@/lib/api';
@@ -27,6 +28,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   const [serverUrl, setServerUrl] = useState('');
   const [serverId, setServerId] = useState('');
   const [authToken, setAuthToken] = useState('');
+  const [askedAbout, setAskedAbout] = useState('');
 
   useEffect(() => {
     setEnabled(savedEnabled);
@@ -37,12 +39,13 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
 
   const save = useMutation({
     meta: { showsOwnError: true },
-    mutationFn: () => settingsApi.update({
+    mutationFn: ({ allowUnencrypted }: { allowUnencrypted: boolean }) => settingsApi.update({
       clanSyncEnabled: enabled,
       clanHandle: handle,
       clanServerUrl: serverUrl,
       clanServerId: serverId,
       clanAuthToken: authToken,
+      clanAllowUnencrypted: allowUnencrypted,
     }),
     onSuccess: (result: any) => {
       // The server trims what was typed, so show what it kept.
@@ -54,17 +57,25 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
     },
   });
 
+  const connect = (allowUnencrypted: boolean) => {
+    setAskedAbout(serverUrl);
+    save.mutate({ allowUnencrypted });
+  };
+  const problem = (save.error as any)?.response?.data;
+  // Until the address is changed, the answer is still about this one.
+  const refusedUnencrypted = problem?.unencrypted === true && enabled && serverUrl === askedAbout;
+
   return (
     <SettingsSection
       title="Org sync"
       description="Share completed sessions, blueprints and your ships with your org's Quantum Org Server. Your org leader can give you the server details."
       toggle={{ label: 'Share with my org', checked: enabled, onChange: setEnabled }}
-      onSave={() => save.mutate()}
+      onSave={() => connect(false)}
       saving={save.isPending}
       savingLabel={enabled ? 'Checking connection…' : undefined}
       changed={enabled !== savedEnabled || handle !== savedHandle || serverUrl !== savedUrl || serverId !== savedServerId || authToken !== ''}
       saved={save.isSuccess}
-      error={save.error && ((save.error as any).response?.data?.error ?? 'Failed to save org sync settings.')}
+      error={save.error && (problem?.unencrypted ? null : problem?.error ?? 'Failed to save org sync settings.')}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Your handle">
@@ -86,10 +97,23 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           />
         </Field>
       </div>
-      {isUnencrypted(serverUrl) && (
+      {refusedUnencrypted ? (
+        <Notice kind="error">
+          <p>
+            <strong>Not connected. Nothing was sent yet.</strong> This server is on the internet and its address starts
+            with http://, so anyone between you and the server can read your auth token. With it, they can see your
+            org's data and upload as a member. Ask your org leader for the https:// address. A server without a domain
+            name can have one too, from version 2.1.
+          </p>
+          <Button type="button" variant="danger" className="mt-3" disabled={save.isPending} onClick={() => connect(true)}>
+            Send my token unencrypted
+          </Button>
+        </Notice>
+      ) : isUnencrypted(serverUrl) && (
         <Notice kind="warning">
           This address starts with http://, so your auth token and what you share are sent unencrypted. Others on the
-          same network could read them. Ask your org leader whether there is an https:// address.
+          way to the server, or on the same network, could read them. Ask your org leader whether there is an https://
+          address.
         </Notice>
       )}
       <div className="space-y-2 text-xs text-slate-500">

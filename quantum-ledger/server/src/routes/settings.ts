@@ -3,6 +3,7 @@ import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
 import { applyTelemetrySettings } from '../lib/telemetryMonitor';
 import { testClanConnection, syncBlueprintsBatch, queueHangarSync } from '../lib/clanSync';
+import { isPublicHttp } from '../lib/publicHttp';
 
 const router = express.Router();
 
@@ -79,6 +80,14 @@ router.put('/', async (req, res) => {
       if (enabled) {
         if (!handle || !serverUrl || !serverId || !authToken) {
           return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to turn on org sync' });
+        }
+        // Asks once, before the token goes out. A connection that is already in use isn't asked about.
+        if (isPublicHttp(serverUrl) && body.clanAllowUnencrypted !== true) {
+          const saved = await db.all("SELECT key, value FROM settings WHERE key IN ('clanSyncEnabled', 'clanServerUrl')");
+          const value = (key: string) => saved.find((row: any) => row.key === key)?.value;
+          if (value('clanSyncEnabled') !== 'true' || value('clanServerUrl') !== serverUrl) {
+            return res.status(400).json({ error: "Not connected. This address isn't encrypted", unencrypted: true });
+          }
         }
         const test = await testClanConnection(serverUrl, serverId, authToken);
         if (!test.ok) {

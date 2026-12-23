@@ -4,6 +4,7 @@ import { config } from '../config/env';
 import { db } from '../db';
 import { findTokenOwner } from '../lib/memberTokens';
 import { routeError } from '../lib/routeError';
+import { refusedLimiter } from './rateLimit';
 
 const BEARER_PREFIX = 'Bearer ';
 const sharedToken = Buffer.from(config.authToken);
@@ -19,12 +20,14 @@ function readToken(req: Request): string | null {
   return header?.startsWith(BEARER_PREFIX) ? header.slice(BEARER_PREFIX.length).trim() : null;
 }
 
-export const isAdminRequest = (req: Request): boolean => matches(readToken(req) ?? '', adminToken);
-
 export async function personalTokensOnly(): Promise<boolean> {
   const row = await db.get("SELECT value FROM server_settings WHERE key = 'personalTokensOnly'");
   return row?.value === 'true';
 }
+
+/** Answers 401, or 429 to an address that keeps trying. */
+const refuse = (req: Request, res: Response, error: string) =>
+  refusedLimiter(req, res, () => { res.status(401).json({ error }); });
 
 /**
  * Accepts the admin token, a member's personal token, or the token all members share.
@@ -33,7 +36,7 @@ export async function personalTokensOnly(): Promise<boolean> {
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = readToken(req);
   if (!token) {
-    res.status(401).json({ error: 'Missing bearer token' });
+    refuse(req, res, 'Missing bearer token');
     return;
   }
 
@@ -43,11 +46,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       if (!matches(token, sharedToken)) {
         res.locals.member = await findTokenOwner(token);
         if (!res.locals.member) {
-          res.status(401).json({ error: 'Invalid auth token' });
+          refuse(req, res, 'Invalid auth token');
           return;
         }
       } else if (await personalTokensOnly()) {
-        res.status(401).json({ error: 'This server no longer accepts the shared token. Ask an officer for your own.' });
+        refuse(req, res, 'This server no longer accepts the shared token. Ask an officer for your own.');
         return;
       }
     }
