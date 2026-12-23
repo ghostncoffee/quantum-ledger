@@ -388,7 +388,10 @@ export class LogMonitor {
         const chunk = readBytes(fd, this.lastPosition, Math.min(size - this.lastPosition, READ_CHUNK_BYTES));
         const { lines, consumedBytes } = splitCompleteLines(chunk);
         if (consumedBytes === 0) break;
-        for (const line of lines) await processLineAndSync(line, this.state, this.gameId);
+        for (const line of lines) {
+          if (this.stopped) return;
+          await processLineAndSync(line, this.state, this.gameId);
+        }
         this.lastPosition += consumedBytes;
       }
     } finally {

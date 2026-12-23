@@ -6,14 +6,14 @@ import { backUpAndMigrate } from './backup';
 const DATA_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../../data'));
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
-const DB_PATH = path.join(DATA_DIR, 'game-ledger.db');
+export const DB_PATH = path.join(DATA_DIR, 'game-ledger.db');
 
-const client: Client = createClient({
+export const client: Client = createClient({
   url: `file:${DB_PATH}`,
 });
 
 // Thin wrapper matching the better-sqlite3 API style but async
-export const db = {
+export const wrap = (client: Client) => ({
   all: async (sql: string, args: unknown[] = []): Promise<any[]> => {
     const r = await client.execute({ sql, args: args as any });
     return r.rows as any[];
@@ -39,7 +39,9 @@ export const db = {
       await client.execute(stmt);
     }
   },
-};
+});
+
+export const db = wrap(client);
 
 const CREATE_TABLES = `
 PRAGMA foreign_keys = ON;
@@ -377,9 +379,10 @@ CREATE TABLE IF NOT EXISTS wipes (
 );
 `;
 
-export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+export const initDb = () => backUpAndMigrate(client, DB_PATH, () => migrate(db));
 
-async function migrate() {
+/** Brings a database up to this version of the app. Also used on a backup before it is restored. */
+export async function migrate(db: ReturnType<typeof wrap>) {
   await db.exec(CREATE_TABLES);
 
   const vehicleCols = (await db.all('PRAGMA table_info(vehicles)')).map((c: any) => c.name);

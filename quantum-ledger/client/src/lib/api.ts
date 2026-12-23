@@ -244,6 +244,36 @@ export const wipeApi = {
   settleOrg: (gameId: number) => post('/wipe/org/settle', { gameId }),
 };
 
+// Backups
+export interface BackupContents {
+  /** Null for a copy that the app made by itself. */
+  madeAt: string | null;
+  runs: number;
+  ledgerEntries: number;
+  ships: number;
+  blueprints: number;
+}
+
+export interface PickedBackup { id: string; backup: BackupContents; current: BackupContents }
+
+/** Requests that answer with a file get their errors as a file too. This reads the reason from it. */
+async function readBlobError(err: unknown): Promise<never> {
+  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+    err.response.data = await err.response.data.text().then(JSON.parse).catch(() => null);
+  }
+  throw err;
+}
+
+export const backupApi = {
+  status: (): Promise<{ lastRestore: string | null }> => get('/backup'),
+  file: (): Promise<Blob> => api.get('/backup/file', { responseType: 'blob' }).then(r => r.data, readBlobError),
+  pick: (file: File): Promise<PickedBackup> =>
+    api.post('/backup/picked', file, { headers: { 'Content-Type': 'application/octet-stream' } }).then(r => r.data),
+  drop: () => del('/backup/picked'),
+  restore: (id: string) => post('/backup/restore', { id }),
+  undo: () => post('/backup/undo'),
+};
+
 // Accounting / Ledger
 export const accountingApi = {
   list: (params?: Record<string, unknown>) => get('/accounting', params),

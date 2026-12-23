@@ -56,6 +56,17 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 >
 > Before an update that changes the database, the app saves a copy there, such as `backup-before-update-2.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
 
+### Back up and restore
+
+**Settings → Back up and restore → Back up** saves all your data to one file. Keep it on another disk or in cloud storage, so that you still have it if this disk breaks.
+
+To move to a new PC, install the app there, click **Restore…** and pick the file. The app shows what is in it before anything changes.
+
+- **Restoring replaces everything in the app.** It doesn't add to what is there. Your data from before is saved first as `backup-before-restore-….db` in the folder above, and **Undo last restore…** brings it back. Those copies stay until you undo the restore or delete them.
+- **Your org's auth token and the telemetry passphrase aren't in the file.** On a new PC, org sync and telemetry stay off until you enter them again. On a PC where they are already set up, those settings stay as they are.
+- **The file isn't encrypted.** Anyone who has it can read your runs, crew names and accounting.
+- A backup from an older version works in a newer one, but one from a newer version may need you to update first.
+
 ### New versions
 
 When a new version is out, the app shows a notice with a link to its download. It doesn't update itself: download the same kind of file as before, close the app and install or run the new one. Your data stays where it is.

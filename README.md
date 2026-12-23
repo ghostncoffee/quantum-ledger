@@ -57,6 +57,8 @@ Your data is stored locally:
 - **Linux**: `~/.config/Quantum Ledger/data/`
 - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 
+To move it to a new PC or keep a copy, [back it up to one file](quantum-ledger/README.md#back-up-and-restore).
+
 Nothing is uploaded unless you turn on org sync. It then sends your handle, completed sessions, blueprints and ships to your own org's server.
 
 The app asks GitHub when it starts and once a day whether a new version is out, without sending anything about you. You can [turn that off](quantum-ledger/README.md#new-versions).

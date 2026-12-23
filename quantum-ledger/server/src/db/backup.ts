@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 /** Raise this when a release changes existing data or tables, so that a copy is made before it does. */
-const DATA_VERSION = 2;
+export const DATA_VERSION = 2;
 
 export const backupPath = (dbPath: string) => path.join(path.dirname(dbPath), `backup-before-update-${DATA_VERSION}.db`);
 
