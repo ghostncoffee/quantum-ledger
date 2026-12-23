@@ -7,6 +7,9 @@ All notable changes to Quantum Ledger will be documented here.
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.
 
 ### Fixed
+- **Cargo amounts of ships are right.** A hangar import made up the SCU of most ships: every ship it didn't know got 8. Amounts now come from the game's files, or from what RSI announced for ships that aren't in the game yet. A ship the app doesn't know shows no amount. Ships you already imported are corrected when the app starts, also on your org's server, and amounts you typed in stay. Runs and profits never used these numbers
+- The type of imported ships was made up too, so a 400i or Liberator was listed as Other. It is corrected in the same way
+- When you add a ship by hand and leave **SCU capacity** empty, its cargo grid is filled in for you
 
 ## [2.1.0] — 2026-12-23
 
@@ -16,7 +19,7 @@ Never released for download on its own. Everything here is in 2.1.1.
 - **Update from 2.0 by hand this one time.** Download 2.1 and install it, or replace your portable file. Your data stays where it is. From 2.1 on, the app can update itself on Windows and with the Linux AppImage
 - **If you lost blueprints in an earlier game wipe,** enter that wipe in **Settings → Wipe…**. The app now reads the game's old logs by itself, and would otherwise add those blueprints again
 - **If your org hides ship owners or uses the new encrypted address,** its server needs version 2.1 too. Everything else works with a 2.0 server
-- The app first saves a copy of your data as `backup-before-update-3.db`, in case you want to [go back](README.md#download)
+- The app first saves a copy of your data as `backup-before-update-4.db`, in case you want to [go back](README.md#download)
 - **Only lightly tested so far:** linking missions to runs during real play, wiping by game version, and desktop notifications on Windows. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
 
 ### Added

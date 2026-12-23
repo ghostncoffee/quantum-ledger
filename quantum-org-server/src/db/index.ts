@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { config } from '../config/env';
 import { backUpAndMigrate, backupPaths } from './backup';
+import { correctCargo } from '../lib/cargo';
 
 if (!fs.existsSync(config.dataDir)) fs.mkdirSync(config.dataDir, { recursive: true });
 
@@ -221,4 +222,17 @@ async function migrate(): Promise<void> {
   await db.run('ALTER TABLE ops ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0')
     .catch(() => { /* column already exists — safe to ignore */ });
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_members_discord ON members(discord_id)');
+  await correctCargoOnce();
+}
+
+/** Apps before 2.1.1 sent made-up cargo amounts. */
+async function correctCargoOnce(): Promise<void> {
+  if (await db.get("SELECT 1 AS yes FROM server_settings WHERE key = 'cargoCorrected'")) return;
+  const members = await db.all('SELECT id, name, type, scu_capacity FROM member_ships');
+  const anonymous = await db.all('SELECT owner, position, name, type, scu_capacity FROM anonymous_ships');
+  await db.batch([
+    ...members.map(correctCargo).map(s => ({ sql: 'UPDATE member_ships SET type = ?, scu_capacity = ? WHERE id = ?', args: [s.type, s.scu_capacity, s.id] })),
+    ...anonymous.map(correctCargo).map(s => ({ sql: 'UPDATE anonymous_ships SET type = ?, scu_capacity = ? WHERE owner = ? AND position = ?', args: [s.type, s.scu_capacity, s.owner, s.position] })),
+    { sql: "INSERT INTO server_settings (key, value) VALUES ('cargoCorrected', 'true')", args: [] },
+  ]);
 }

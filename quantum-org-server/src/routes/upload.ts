@@ -9,6 +9,7 @@ import { MAX_AMOUNT } from '../lib/leaderboard';
 import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
 import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
+import { correctCargo } from '../lib/cargo';
 import { isFleetCode, looksLikeFleetCode, saveCodeShips, saveMemberShips } from '../lib/anonymousFleet';
 
 const blueprintsSchema = z.object({
@@ -29,6 +30,7 @@ const hangarSchema = z.object({
     scu_capacity: z.number().nullable().optional(),
   })).max(500),
   stop: z.boolean().default(false), // with a code: forget it
+  cargo_checked: z.boolean().default(false), // sent by apps from 2.1.1 on, which don't make amounts up
 });
 
 const router = Router();
@@ -221,7 +223,8 @@ router.post('/hangar', async (req, res) => {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { ships, stop } = parsed.data;
+  const { stop, cargo_checked } = parsed.data;
+  const ships = cargo_checked ? parsed.data.ships : parsed.data.ships.map(correctCargo);
 
   try {
     // Nothing here may point to the member: not the token's owner, last_seen, or the log.

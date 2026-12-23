@@ -47,7 +47,7 @@ The Server ID, Auth Token and Admin Token are generated on first start and saved
 
 **Data persistence:** the SQLite database and the generated Server ID and tokens are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
-Before an update that changes the database, the server saves a copy in the same folder, such as `backup-before-update-3.db`. To go back, stop the server, move `clan-data-server.db` away, rename the copy to `clan-data-server.db`, and start the version you had. The copy is as large as the database, and you can delete it once the update works.
+Before an update that changes the database, the server saves a copy in the same folder, such as `backup-before-update-4.db`. To go back, stop the server, move `clan-data-server.db` away, rename the copy to `clan-data-server.db`, and start the version you had. The copy is as large as the database, and you can delete it once the update works.
 
 **Updating to the latest image:**
 

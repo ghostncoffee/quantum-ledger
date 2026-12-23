@@ -88,7 +88,8 @@ function NewVehicleModal({ open, onClose, defaultGameId }: { open: boolean; onCl
               min="0"
               value={form.scuCapacity}
               onChange={e => set('scuCapacity', e.target.value)}
-              placeholder="SCU"
+              placeholder="Automatic"
+              title="Leave empty to use the ship's cargo grid"
             />
           </div>
         </div>
@@ -218,7 +219,7 @@ export function Vehicles() {
                 const matrix = matrixByName.get(String(v.name).toLowerCase());
                 const crewMin = matrix?.crewMin ?? v.crew_min ?? 1;
                 const crewMax = matrix?.crewMax ?? v.crew_max ?? 1;
-                const cargo = matrix?.cargo || v.scu_capacity || 0;
+                const cargo = v.scu_capacity ?? matrix?.cargo;
                 const foci = matrix?.foci?.length ? matrix.foci.join(', ') : '—';
                 return (
                   <Tr key={v.id}>

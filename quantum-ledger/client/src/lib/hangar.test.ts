@@ -11,7 +11,6 @@ const prospector = {
 const [ship] = parseHangarExport(JSON.stringify([prospector]));
 assert.equal(ship.name, 'Prospector');
 assert.equal(ship.nickname, 'Rocky');
-assert.equal(ship.type, 'mining');
 assert.equal(ship.origin, 'pledge');
 // What was paid stays in the file.
 assert.doesNotMatch(JSON.stringify(ship), /155|12345678|2024/);
