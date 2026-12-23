@@ -21,11 +21,13 @@ interface SettingsSectionProps {
   error?: string | null;
   /** Shown next to the Save button when there is no error to show. */
   status?: React.ReactNode;
+  /** Shown below the form, whether or not the toggle is ticked. */
+  footer?: React.ReactNode;
 }
 
 /** One card on the Settings page. Each section keeps and saves its own values. */
 export function SettingsSection({
-  id, title, isOn, description, toggle, children, onSave, saving, saveLabel = 'Save', savingLabel = 'Saving…', changed, saved, error, status,
+  id, title, isOn, description, toggle, children, onSave, saving, saveLabel = 'Save', savingLabel = 'Saving…', changed, saved, error, status, footer,
 }: SettingsSectionProps) {
   return (
     <Card id={id}>
@@ -56,6 +58,7 @@ export function SettingsSection({
               : status && <span className="text-slate-400">{status}</span>}
         </div>
       </form>
+      {footer && <div className="mt-5 border-t border-[#1e2d4f] pt-4">{footer}</div>}
     </Card>
   );
 }

@@ -16,6 +16,7 @@ import { startWithWindows } from './lib/startWithWindows';
 import healthRouter      from './routes/health';
 import uploadRouter      from './routes/upload';
 import membersRouter     from './routes/members';
+import membershipRouter  from './routes/membership';
 import statsRouter       from './routes/stats';
 import blueprintsRouter  from './routes/blueprints';
 import orgRouter         from './routes/org';
@@ -69,6 +70,7 @@ async function main(): Promise<void> {
   });
   app.use('/api/upload',      requireAuth, uploadLimiter, readBody, uploadRouter);
   app.use('/api/members',     signedIn, membersRouter);
+  app.use('/api/membership',  signedIn, membershipRouter);
   app.use('/api/stats',       signedIn, statsRouter);
   app.use('/api/blueprints',  signedIn, blueprintsRouter);
   app.use('/api/org',         signedIn, orgRouter);

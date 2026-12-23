@@ -17,6 +17,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Org page:** with org sync on, the app shows your org's ships and blueprints, who has them, and the same categories. If your org hides ship owners, they are hidden here too. The app only asks your org's server when you open the page or click **Refresh**, and opening it again within 5 minutes doesn't ask again. It needs version 2.2 of the org server, and an officer must have approved you
 - **Crafting fills itself in.** Pick a blueprint, and the materials it needs appear next to what is in your inventory. You can still type materials yourself, for example for items the wiki doesn't know
 - **Finishing a crafting job can update your inventory.** The app shows what would change first: materials taken out, and the crafted item added. **Undo** reverses it
+- **Leave your org:** **Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you, then disconnects the app. Your data in the app stays. It needs version 2.2 of the org server and a token of your own. Otherwise the app tells you to ask an officer, and can still disconnect
 
 ### Changed
 - **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet

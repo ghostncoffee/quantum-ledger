@@ -251,7 +251,7 @@ async function main(): Promise<void> {
   await sync();
   const thirdCode = await code();
   uploads = [];
-  await leaveAnonymousFleet();
+  await leaveAnonymousFleet({ forNewServer: false });
   await set('clanSyncEnabled', 'false');
   await flushUploads();
   assert.deepEqual(uploads, [`${thirdCode} stops: `]);

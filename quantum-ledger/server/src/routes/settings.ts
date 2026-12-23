@@ -101,8 +101,8 @@ router.put('/', async (req, res) => {
       }
 
       const previousServerId = await saved('clanServerId');
-      if (!enabled || serverId !== previousServerId) await leaveAnonymousFleet();
-      if (previousServerId && previousServerId !== serverId) await forgetUnsentUploads();
+      if (!enabled || serverId !== previousServerId) await leaveAnonymousFleet({ forNewServer: serverId !== previousServerId });
+      if (previousServerId !== serverId) await forgetUnsentUploads(); // also what came in while the last org was being left
 
       for (const [key, value] of [
         ['clanSyncEnabled', enabled ? 'true' : 'false'],
