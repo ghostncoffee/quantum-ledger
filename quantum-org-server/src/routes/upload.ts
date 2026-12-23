@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { noteApp } from '../lib/appVersions';
 import { queuePost } from '../lib/discordPosts';
 import { MAX_AMOUNT } from '../lib/leaderboard';
 import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
@@ -53,6 +54,7 @@ async function touchMember(username: string, res: Response): Promise<{ id: strin
       return null;
     }
     await db.run("UPDATE members SET last_seen = datetime('now') WHERE id = ?", [member.id]);
+    if (!res.locals.isAdmin) noteApp(member.id, res.req);
     return member;
   }
   if (await isDeletedName(username)) {

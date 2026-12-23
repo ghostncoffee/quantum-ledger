@@ -117,8 +117,9 @@
         </form>
         <p class="hint admin-only" id="add-hint" hidden>This approves them and creates their own token. With the Discord bot, people can also join with <code>/link</code>, and then get their token with <code>/token</code>.</p>
         <p class="err-text" id="add-error" role="alert"></p>
+        <p class="hint" id="old-apps" hidden></p>
         <table id="members-table">
-          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only">Actions</th></tr></thead>
+          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only" title="What each member's app last said since this server started">App</th><th class="admin-only">Actions</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="members-empty" hidden>No approved members yet.</div>

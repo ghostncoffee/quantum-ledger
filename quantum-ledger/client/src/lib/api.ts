@@ -323,6 +323,7 @@ export const clanApi = {
   members: () => get('/clan/members'),
   blueprints: () => get('/clan/blueprints'),
   org: () => get('/clan/org'),
+  versionNotice: (): Promise<{ blocked: boolean; text: string } | null> => get('/clan/version-notice'),
   membership: (): Promise<Membership> => get('/clan/membership'),
   leave: () => post('/clan/leave'),
   disconnect: () => post('/clan/disconnect'),

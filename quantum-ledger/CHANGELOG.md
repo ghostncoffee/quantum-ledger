@@ -19,6 +19,8 @@ All notable changes to Quantum Ledger will be documented here.
 - **Finishing a crafting job can update your inventory.** The app shows what would change first: materials taken out, and the crafted item added. **Undo** reverses it
 - **Leave your org:** **Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you, then disconnects the app. Your data in the app stays. It needs version 2.2 of the org server and a token of your own. Otherwise the app tells you to ask an officer, and can still disconnect
 
+- **The app tells you when its version and your org's server don't match,** under **Settings → Org sync**: which of the two to update, and what doesn't work until then. For this, the app and the server tell each other their version
+
 ### Changed
 - **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet
 - A ship that is newer than the app gets its type and cargo from the wiki. Amounts that came with the app, or that you typed in, stay
@@ -31,6 +33,9 @@ All notable changes to Quantum Ledger will be documented here.
 - **Refinery fees count as an expense,** in your totals and in the run that the ore came from. With ore from several runs in one job, each run pays for its part
 - What you marked as paid to crew now comes off a run's profit in **P&L by Run** and on the dashboard. The Crew column always showed 0. Your total net profit already counted it
 - Ships written without their "Mk", such as Constellation Andromeda or Zeus CL, are recognised and show their type and cargo
+- **An org server of another version can't make the app lose uploads.** What a server didn't accept was thrown away without a word. The app now keeps it and sends it once the app or the server is updated
+- If you hide which ships are yours and your org's server goes back to version 2.0, the app no longer sends them under your name. They wait until the server is updated
+- A sign-in page or another website at your org's address no longer counts as a server that received your uploads
 
 ## [2.1.1] — 2026-12-23
 

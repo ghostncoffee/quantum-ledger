@@ -1,5 +1,6 @@
 import { loadClanSyncConfig } from './clanSync';
 import { OrgAddressError, orgFetch } from './orgFetch';
+import { missingOnServer, olderSide } from './orgVersion';
 
 export interface OrgPage {
   orgName: string;
@@ -64,7 +65,10 @@ export async function fetchOrgPage(): Promise<OrgPage> {
   }
   if (res.status === 403) throw new OrgPageError(403, reason ?? "Your org's server doesn't let you see this. Ask an officer.");
   if (res.status === 404) {
-    throw new OrgPageError(501, "Your org's server is too old for this page. It needs version 2.2, so ask your org leader to update it. Everything else keeps working.");
+    throw new OrgPageError(501, missingOnServer(config.serverUrl, '2.2'));
+  }
+  if (olderSide(config.serverUrl) === 'app') {
+    throw new OrgPageError(501, "Your org's server is newer than this app, and gave an answer that the app doesn't understand. Update the app.");
   }
   throw new OrgPageError(502, `Your org's server gave an answer that this app doesn't understand (HTTP ${res.status}). Try again later.`);
 }

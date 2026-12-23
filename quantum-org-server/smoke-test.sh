@@ -39,6 +39,10 @@ wait_for "serves the dashboard" serves_dashboard
 curl -skf "${url/http:/https:}/api/health" >/dev/null || fail "serves HTTPS on the same port"
 echo "OK: serves HTTPS on the same port"
 
+# Apps find out the server's version this way. It is read from a file that has to be in the executable.
+curl -sf -D - -o /dev/null "$url/api/session" -H "Authorization: Bearer smoke-test" | grep -qi '^x-quantum-version: [0-9]' || fail "says its version"
+echo "OK: says its version"
+
 # A made-up token: getting as far as Discord, or failing to reach it, shows that the bot itself runs.
 curl -sf -X PATCH "$url/api/discord/bot" -H "Authorization: Bearer smoke-test" -H "Content-Type: application/json" \
   -d '{"token":"made.up.token","enabled":true}' >/dev/null || fail "accepts the bot settings"

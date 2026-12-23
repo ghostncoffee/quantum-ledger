@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
-import { fetchClanMembers, fetchClanBlueprints, membership, leaveOrg, disconnectOrg } from '../lib/clanSync';
+import { fetchClanMembers, fetchClanBlueprints, membership, leaveOrg, disconnectOrg, orgVersionNotice } from '../lib/clanSync';
 import { fetchOrgPage, OrgPageError } from '../lib/orgPage';
 
 const router = Router();
@@ -31,6 +31,13 @@ router.get('/org', async (_req, res) => {
     if (e instanceof OrgPageError) { res.status(e.status).json({ error: e.message }); return; }
     routeError(res, e);
   }
+});
+
+// GET /clan/version-notice — whether the app or the org server needs an update, and what doesn't work until then. Null if neither
+router.get('/version-notice', async (_req, res) => {
+  try {
+    res.json(await orgVersionNotice());
+  } catch (e: unknown) { routeError(res, e); }
 });
 
 // GET /clan/membership — whether this member can leave the org from here, and if not, why

@@ -294,6 +294,7 @@
       (isAdmin
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
           '<td>' + (m.has_token ? 'Yes' : '—') + '</td>' +
+          '<td>' + esc(m.app_version || '—') + '</td>' +
           '<td>' + button('pending', 'token', m.id, m.has_token ? 'Replace token' : 'Create token') +
             button('reject', 'remove', m.id, 'Remove') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
         : '')
@@ -301,6 +302,7 @@
     document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
 
     refreshTokenAdvice(members);
+    showOldApps(members.filter(m => m.status === 'approved' && m.app_is_old).map(m => m.username));
 
     const removed = members.filter(m => m.status === 'rejected');
     document.getElementById('removed-section').hidden = !removed.length;
@@ -309,6 +311,14 @@
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       '<td>' + button('approve', 'restore', m.id, 'Restore') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
     );
+  }
+
+  function showOldApps(names) {
+    const hint = document.getElementById('old-apps');
+    hint.hidden = !isAdmin || !names.length;
+    hint.textContent = 'Still on an older version of the app: ' +
+      names.slice(0, 10).join(', ') + (names.length > 10 ? ' and ' + (names.length - 10) + ' more' : '') +
+      '. What they share still arrives, but they miss what is new. Ask them to update.';
   }
 
   function renderDeleted({ count }) {

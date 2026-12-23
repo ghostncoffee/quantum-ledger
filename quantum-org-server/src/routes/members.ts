@@ -5,6 +5,7 @@ import { config } from '../config/env';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { appOf } from '../lib/appVersions';
 import { hasToken, issueToken, revokeToken } from '../lib/memberTokens';
 import { allowNameStatement, deleteMember } from '../lib/deleteMember';
 import { lookUpShips, shipCargo, shipType } from '../lib/catalogue';
@@ -51,7 +52,7 @@ router.get('/', async (req, res) => {
         LIMIT ? OFFSET ?`,
       params,
     );
-    res.json(rows);
+    res.json(res.locals.isAdmin ? rows.map(row => ({ ...row, ...appOf(row.id) })) : rows);
   } catch (e: unknown) { routeError(res, e); }
 });
 

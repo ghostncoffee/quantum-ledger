@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { LeaveOrgModal } from '@/components/LeaveOrgModal';
+import { OrgVersionNotice } from '@/components/OrgVersionNotice';
 import { SettingsSection } from '@/components/SettingsSection';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
@@ -63,6 +64,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       setAuthToken('');
       qc.invalidateQueries({ queryKey: ['settings'] });
       qc.invalidateQueries({ queryKey: ['crew'] });
+      qc.invalidateQueries({ queryKey: ['org-version'] });
       qc.removeQueries({ queryKey: ['org'] }); // it may be another org now, or another token
     },
   });
@@ -110,6 +112,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
         </div>
       )}
     >
+      {savedEnabled && <OrgVersionNotice />}
       {!savedEnabled && (
         <div className="rounded-lg border border-[#1e2d4f] bg-[#0f1629] p-3 text-sm text-slate-300">
           <p className="font-medium text-slate-200">Your org gives you what goes in here</p>
@@ -187,7 +190,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           <strong className="text-slate-400">What is shared:</strong> your handle, blueprints and ships, and
           your completed mining, salvage, refining, hauling and contract sessions with their materials, costs
           and payouts. That includes run names, labels, client names, and the places and notes you type on hauls. Your
-          balance and your check-in and refinery locations are never sent.
+          balance and your check-in and refinery locations are never sent. The app also tells the server which version it is.
         </p>
         <p>
           <strong className="text-slate-400">Who sees it:</strong> anyone with access to your org's server, and members on the <strong>Org</strong> page of their app. If

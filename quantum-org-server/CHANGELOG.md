@@ -4,6 +4,10 @@ All notable changes to Quantum Org Server will be documented here.
 
 ## [2.2.0] — Unreleased
 
+### Before you update
+- **Members can stay on version 2.0 or 2.1 of the app.** What they share still arrives. Ask those on 2.0 to update: that version loses sessions and blueprints it logs while the server is off, and can send ships marked Not set back after a game wipe
+- **Don't go back to a 2.0 server while members hide which ships are theirs.** Version 2.1 of the app then sends those ships under their name. Version 2.2 waits instead
+
 ### Added
 - **Categories for ships and blueprints in the dashboard:** buttons show one category at a time, and clicking a column heading sorts by it. This also works for what members uploaded before, and for members on version 2.1 of the app
 - Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
@@ -11,6 +15,7 @@ All notable changes to Quantum Org Server will be documented here.
 - **`/panel`** in Discord, for officers: posts a message with buttons for the fleet, blueprints, leaderboard and operations in the channel you use it in. Only the person who presses a button sees the answer. The bot needs no new permissions
 - **Members see the org's ships and blueprints in their app,** on its new Org page. It shows what the dashboard already shows them, only works for approved members, and leaves out ship owners while the fleet is anonymous. Apps ask only when a member opens the page or refreshes it, and get an empty answer if nothing changed. Members need version 2.2 of the app
 - **Members can leave by themselves:** version 2.2 of the app has **Leave org…** under **Settings → Org sync**. It deletes everything the server stores about them, like **Delete data** in the dashboard, and the ships they sent under a code. It needs a personal token, because the shared one doesn't show who is asking. Those members still have to ask an officer
+- **See who has an old app:** officers see each member's app version under **Members** in the dashboard, and who should update. The server doesn't save it, so after a restart it fills in again as members use their app. Apps before 2.2 show as "2.1 or older" once they upload something
 
 ### Changed
 - `/blueprint` without a name lists at most five members for each blueprint. `/blueprint <name>` shows everyone who has it

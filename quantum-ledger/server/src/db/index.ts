@@ -396,7 +396,8 @@ CREATE TABLE IF NOT EXISTS wipes (
 CREATE TABLE IF NOT EXISTS unsent_uploads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL,
-  payload TEXT NOT NULL
+  payload TEXT NOT NULL,
+  refused_by TEXT
 );
 `;
 
@@ -444,6 +445,7 @@ export async function migrate(db: ReturnType<typeof wrap>) {
     'ALTER TABLE missions ADD COLUMN ledger_entry_id INTEGER', // stays set when the entry is deleted
     'ALTER TABLE missions ADD COLUMN balance_change_id INTEGER',
     'ALTER TABLE missions ADD COLUMN run_id INTEGER REFERENCES runs(id)',
+    'ALTER TABLE unsent_uploads ADD COLUMN refused_by TEXT', // the versions of the app and the server that refused it, see orgVersion.ts
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }

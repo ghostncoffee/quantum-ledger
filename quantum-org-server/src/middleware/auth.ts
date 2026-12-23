@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { config } from '../config/env';
+import { noteApp, serverVersion, VERSION_HEADER } from '../lib/appVersions';
 import { db } from '../db';
 import { findTokenOwner } from '../lib/memberTokens';
 import { routeError } from '../lib/routeError';
@@ -59,6 +60,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       }
     }
   } catch (e: unknown) { routeError(res, e); return; }
+  res.set(VERSION_HEADER, serverVersion); // only for members, because it would tell others which weaknesses to try
+  // Without the header it can also be someone's browser. An older app is noticed when it uploads.
+  if (res.locals.member && req.get(VERSION_HEADER)) noteApp(res.locals.member.id, req);
   next();
 }
 

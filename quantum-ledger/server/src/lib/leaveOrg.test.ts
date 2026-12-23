@@ -11,6 +11,7 @@ let serverId = 'id';
 let username: string | null = 'Me';
 let membershipStatus = 200; // 404 is a server before 2.2
 let deleteStatus = 200; // 0 hangs up without an answer
+let confirms = true; // false is an answer from something else at this address
 let hangarStatus = 200;
 let sessionStatus = 200;
 let log: string[] = [];
@@ -20,14 +21,14 @@ const org = http.createServer((req, res) => {
   req.on('end', () => {
     const answer = (status: number, json: object = {}) => res.writeHead(status).end(JSON.stringify(json));
     if (req.url === '/api/health') { answer(200, { ok: true, serverId, clanName: 'Nine Tails' }); return; }
-    if (req.method === 'GET' && req.url !== '/api/membership') { answer(200); return; }
+    if (req.method === 'GET' && req.url !== '/api/membership') { answer(200, { anonymousFleet: 'false' }); return; }
     const sent = body ? JSON.parse(body) : {};
     log.push([req.method, req.url!.replace('/api/', ''), sent.username, sent.stop && 'stop'].filter(Boolean).join(' '));
     if (req.url === '/api/membership') {
       if (req.method === 'GET') answer(membershipStatus, { username });
-      else if (deleteStatus) answer(deleteStatus);
+      else if (deleteStatus) answer(deleteStatus, { ok: confirms });
       else req.socket.destroy();
-    } else answer(req.url === '/api/upload/hangar' ? hangarStatus : sessionStatus, { approved: true });
+    } else answer(req.url === '/api/upload/hangar' ? hangarStatus : sessionStatus, { ok: true, approved: true });
   });
 });
 
@@ -88,7 +89,7 @@ async function main(): Promise<void> {
     for (const key of ['clanSyncEnabled', 'clanServerUrl', 'clanAuthToken']) assert.equal(after[key], before[key]);
     assert.equal(await waiting(), 1);
   };
-  membershipStatus = 404; await refuses(/older than version 2\.2/);
+  membershipStatus = 404; await refuses(/needs version 2\.2/);
   membershipStatus = 401; await refuses(/doesn't accept your token/);
   membershipStatus = 500; await refuses(/HTTP 500/);
   membershipStatus = 200;
@@ -108,6 +109,8 @@ async function main(): Promise<void> {
   deleteStatus = 500; await refuses(/HTTP 500/, true);
   deleteStatus = 0; await refuses(/didn't confirm/, true);
   deleteStatus = 200;
+  confirms = false; await refuses(/didn't confirm/, true);
+  confirms = true;
 
   // ── Leaving ──
   await set(connection);

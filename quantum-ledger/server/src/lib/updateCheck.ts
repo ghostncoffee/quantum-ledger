@@ -1,6 +1,5 @@
-import fs from 'fs';
-import path from 'path';
 import { db } from '../db';
+import { isNewer, ownVersion } from './version';
 
 // GitHub leaves pre-releases and drafts out of this, so the rolling "latest"
 // development build never counts as a new version.
@@ -8,24 +7,12 @@ const NEWEST_RELEASE_URL = 'https://api.github.com/repos/ghostncoffee/quantum-le
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_MS = 60 * 60 * 1000;
 
-// Next to server-dist in the packaged app, and next to src or dist in development.
-const { version: ownVersion } = JSON.parse(
-  fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf-8'),
-) as { version: string };
-
 export interface ReleaseFile { name: string; size: number; sha256: string }
 export interface Release { version: string; files: ReleaseFile[] }
 
 let newest: Release | null = null;
 let nextCheckAt = 0;
 let running: Promise<void> | null = null;
-
-/** Whether released version a (2.10.0) comes after version b, which can be a test build of it (2.10.0-test.1). */
-export function isNewer(a: string, b: string): boolean {
-  const [x, y] = [a, b].map(v => v.split('-')[0].split('.').map(Number));
-  const i = x.findIndex((n, k) => n !== y[k]);
-  return i === -1 ? b.includes('-') : x[i] > y[i];
-}
 
 /** The files of a release that can be checked after downloading, because GitHub gives their SHA-256. */
 function filesOf(release: any): ReleaseFile[] {

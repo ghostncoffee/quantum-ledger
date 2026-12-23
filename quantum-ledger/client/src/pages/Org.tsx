@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CategoryFilter } from '@/components/CategoryFilter';
+import { OrgVersionNotice } from '@/components/OrgVersionNotice';
 import { Notice } from '@/components/ui/Notice';
 import { SortTh, Table, Td, Th, Tr } from '@/components/ui/Table';
 
@@ -31,13 +32,16 @@ const VIEWS = {
 } as const;
 type View = keyof typeof VIEWS;
 
+/** A newer server can have categories that this app doesn't know. Without this, no button would show those. */
+const category = (known: readonly string[], value: string) => (known.includes(value) ? value : 'other');
+
 const toRows = (org: OrgPage): Record<View, Row[]> => ({
   ships: org.ships.map(s => ({
-    name: s.name, category: s.type, count: s.count, scu: s.scu_capacity || null,
+    name: s.name, category: category(VEHICLE_TYPES, s.type), count: s.count, scu: s.scu_capacity || null,
     people: s.owners.map(o => (o.count > 1 ? `${o.username} ×${o.count}` : o.username)).join(', '),
   })),
   blueprints: org.blueprints.map(b => ({
-    name: b.product_name, category: b.category, count: b.members.length, scu: null, people: b.members.join(', '),
+    name: b.product_name, category: category(BLUEPRINT_CATEGORIES, b.category), count: b.members.length, scu: null, people: b.members.join(', '),
   })),
 });
 
@@ -146,6 +150,7 @@ export function Org() {
           <Link to="/settings#org-sync" className="text-blue-400 hover:underline">Settings → Org sync</Link> to see it.
         </Notice>
       )}
+      {connected && !error && <OrgVersionNotice />}
       {connected && error && !isFetching && (
         <Notice kind={org ? 'warning' : 'error'}>
           {errorMessage(error)}{org && ` This is what it showed on ${time}.`}

@@ -22,7 +22,7 @@ function freePort(): Promise<number> {
 /** Starts a server in a brand new app folder, like a replaced container, and stops it again. */
 async function startOnce(name: string, env: Record<string, string>, envFile = '') {
   const app = path.join(tmp, name);
-  for (const dir of ['src', 'public']) fs.cpSync(path.join(root, dir), path.join(app, dir), { recursive: true });
+  for (const part of ['src', 'public', 'package.json']) fs.cpSync(path.join(root, part), path.join(app, part), { recursive: true });
   fs.symlinkSync(path.join(root, 'node_modules'), path.join(app, 'node_modules'), 'junction');
   fs.writeFileSync(path.join(app, '.env'), envFile);
 
