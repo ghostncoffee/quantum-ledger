@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { DayTotals } from './profit';
+import type { SellPrices } from './sellPrices';
 
 // X-Quantum-Ledger marks requests as coming from the app itself — the server
 // rejects API requests without it (see server/src/index.ts) so a malicious
@@ -307,6 +308,11 @@ export const accountingApi = {
   create: (d: unknown) => post('/accounting', d),
   update: (id: number, d: unknown) => put(`/accounting/${id}`, d),
   remove: (id: number) => del(`/accounting/${id}`),
+};
+
+// Sell prices
+export const pricesApi = {
+  sell: (): Promise<SellPrices> => get('/prices/sell'),
 };
 
 // Clan server (proxied through local server — auth token never reaches the client)

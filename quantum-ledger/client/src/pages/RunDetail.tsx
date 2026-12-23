@@ -7,6 +7,7 @@ import {
   runsApi, miningApi, tradingApi, salesApi, craftingApi,
   contractsApi, haulingApi, expensesApi, crewApi, inventoryApi, salvageApi,
 } from '@/lib/api';
+import { SellPriceHint } from '@/components/SellPriceHint';
 import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -870,6 +871,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                           <Button size="sm" variant="secondary" onClick={() => setQuickSale(f => ({ ...f, [rj.id]: null }))}>Cancel</Button>
                         </div>
                       </div>
+                      <SellPriceHint className="mt-2" commodity={qs.commodity} currency={currency}
+                        onUse={o => setQuickSale(f => ({ ...f, [rj.id]: { ...f[rj.id]!, price: String(o.price), location: o.terminal } }))} />
                     </div>
                   )}
                 </div>
@@ -899,6 +902,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
             </div>
           )}
         </div>
+        <SellPriceHint className="mt-2" commodity={saleForm.commodity} currency={currency}
+          onUse={o => setSaleForm(f => ({ ...f, pricePerUnit: String(o.price), location: o.terminal }))} />
         <SubmitButton className="mt-2" size="sm" disabled={addSale.isPending} problem={formProblem({
           text: { commodity: saleForm.commodity },
           amount: { quantity: saleForm.quantitySold },
@@ -1023,6 +1028,8 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
             </div>
           )}
         </div>
+        <SellPriceHint className="mt-2" commodity={buyForm.commodity} currency={currency} useLabel="Plan to sell here"
+          onUse={o => setBuyForm(f => ({ ...f, sellLocation: o.terminal }))} />
         <SubmitButton className="mt-2" size="sm" disabled={addEntry.isPending} problem={formProblem({
           text: { commodity: buyForm.commodity },
           amount: { boxes: buyForm.boxQuantity, 'SCU each': buyForm.scuPerBox },
@@ -1085,6 +1092,8 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                         recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, quantitySold: Number(sf.qty), pricePerUnit: Number(sf.price), location: sf.location || undefined }, { onSuccess: () => setSellForm(f => ({ ...f, [e.id]: { qty: '', price: '', location: '' } })) });
                       }}><DollarSign size={12} /> Sell</SubmitButton>
                     </div>
+                    <SellPriceHint className="mt-2" commodity={e.commodity} currency={currency}
+                      onUse={o => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], price: String(o.price), location: o.terminal } }))} />
                   </div>
                 )}
               </Card>

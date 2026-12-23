@@ -1,6 +1,6 @@
 # Quantum Ledger
 
-> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details and checking for new versions.
+> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details, getting sell prices and checking for new versions.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
@@ -16,6 +16,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
+| **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
 | **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name |
@@ -273,6 +274,17 @@ What it doesn't do:
 **Compatibility:** built for the Star Citizen SDK release 5.0.4. The API can change between game releases, and manual entry works without it.
 
 This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. The telemetry schema is adapted from the Star Citizen SDK and covered by its [own licence](third_party/starcitizen-sdk/), which allows only free, non-commercial Star Citizen projects.
+
+---
+
+## Sell prices
+
+When you record a sale, or a purchase you want to sell on, the app shows where players got the best price for it, how long ago that was reported, and up to four other places. **Use** fills in the price and location. Nothing is filled in by itself, and you can always enter your own.
+
+- The prices come from [UEX](https://uexcorp.space), where players report them. They can be outdated or wrong. A price that is a week old or more is marked, and one that nobody has reported for 30 days comes after the newer ones. The app doesn't know how much a place still wants to buy.
+- The app suggests nothing for things UEX has no price for. Refined and unrefined ore have separate prices, so write `Gold (Ore)` for the unrefined one.
+- The app downloads the whole price list when you fill in a sale, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
+- It needs no account and sends nothing about you or what you sell. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Suggest sell prices from UEX**.
 
 ---
 

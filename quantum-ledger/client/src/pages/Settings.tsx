@@ -6,6 +6,7 @@ import { GameLogSettings } from '@/components/GameLogSettings';
 import { NameSettings } from '@/components/NameSettings';
 import { OrgSyncSettings } from '@/components/OrgSyncSettings';
 import { TelemetrySettings } from '@/components/TelemetrySettings';
+import { SellPriceSettings } from '@/components/SellPriceSettings';
 import { UpdateSettings } from '@/components/UpdateSettings';
 import { WipeSettings } from '@/components/WipeSettings';
 import { settingsApi } from '@/lib/api';
@@ -29,6 +30,7 @@ export function Settings() {
       <GameLogSettings settings={settings} />
       <OrgSyncSettings settings={settings} />
       <TelemetrySettings settings={settings} />
+      <SellPriceSettings settings={settings} />
       <WipeSettings />
       <BackupSettings />
       <UpdateSettings settings={settings} />

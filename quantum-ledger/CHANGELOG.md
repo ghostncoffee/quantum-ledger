@@ -10,6 +10,8 @@ All notable changes to Quantum Ledger will be documented here.
 ### Added
 - **Profit charts** on Accounting: your profit per day, week, month or year, and which activity and which ship earn the most per hour. Pick all time or a shorter period. The charts use the same totals as the rest of the app, including mission payouts linked to runs
 - **Export to CSV,** with **Export…** on Accounting and All Runs: open your runs, or everything that counts in your totals, in Excel or Google Sheets. The app writes the file the way your computer's Excel reads it, so it also opens in columns with Dutch or German settings
+- **Suggested sell prices:** when you record a sale, the app shows the best price players reported to [UEX](https://uexcorp.space), where that was and how long ago. **Use** fills in the price and location, and you can still enter your own. It also works without internet, with the last prices it got. To turn it off, go to **Settings → Sell prices**
+- Selling refined ore on the **Refining** page now has a field for the location
 
 ### Fixed
 - **Cargo you buy for trading counts as an expense,** in the run and in your totals. Before, selling for 100,000 what you bought for 90,000 counted as 100,000 profit. Cargo you haven't sold yet lowers your profit until you sell it
