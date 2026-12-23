@@ -24,7 +24,7 @@ export function UpdateSettings({ settings }: { settings: any }) {
     <SettingsSection
       title="New versions"
       isOn={savedEnabled}
-      description="Shows a notice with a link to the download. Nothing is installed by itself."
+      description="Shows a notice when there is one. It is only installed when you choose to."
       toggle={{ label: 'Tell me when a new version is out', checked: enabled, onChange: setEnabled }}
       onSave={() => save.mutate()}
       saving={save.isPending}

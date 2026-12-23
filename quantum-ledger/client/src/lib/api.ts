@@ -228,10 +228,19 @@ export interface UpdateStatus {
   /** The newer version, or null when there is none or the check is turned off. */
   version: string | null;
   skipped: boolean;
+  /** The right file for this computer, when it is known. */
+  downloadUrl: string | null;
+  /** Whether the app can download and install it by itself. */
+  canInstall: boolean;
+  state: 'idle' | 'downloading' | 'ready' | 'failed';
+  percent: number;
+  activeRun: boolean;
 }
 export const updatesApi = {
   status: (): Promise<UpdateStatus> => get('/updates'),
   skip: (version: string) => post('/updates/skip', { version }),
+  install: () => post('/updates/install', {}),
+  restart: () => post('/updates/restart', {}),
 };
 
 // Clearing data after a game wipe

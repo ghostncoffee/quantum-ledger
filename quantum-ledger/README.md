@@ -69,9 +69,21 @@ To move to a new PC, install the app there, click **Restore…** and pick the fi
 
 ### New versions
 
-When a new version is out, the app shows a notice with a link to its download. It doesn't update itself: download the same kind of file as before, close the app and install or run the new one. Your data stays where it is.
+When a new version is out, the app shows a notice. Nothing is downloaded or installed until you click **Update now**. Your data stays where it is.
 
-To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
+| You use | What happens |
+|---|---|
+| Windows installer | **Update now** downloads the new version, installs it and opens the app again. If you installed it for all users, Windows asks for permission first |
+| Windows portable, Linux AppImage | **Update now** replaces the file you open, so shortcuts keep working. It also keeps its name, even if that has the old version number in it. The version you have is on the **About** page |
+| Linux `.deb`, macOS | **Download** gets the right file for your computer. Close the app and install it as before. The app can't do this part itself: a `.deb` needs an administrator, and macOS only allows it for signed apps |
+
+After the download the app counts down 10 seconds before it restarts, and you can choose **Not now**. It doesn't restart by itself while a run is active or you are filling something in. An update you put off is installed when you close the app.
+
+The app only installs files from [this project's releases](https://github.com/ghostncoffee/quantum-ledger/releases), over an encrypted connection, and only if the file's SHA-256 matches the one GitHub lists for it. That protects against a damaged or swapped download. The files aren't signed, so it doesn't protect you if someone takes over the project's GitHub account and publishes a release there.
+
+Version 2.0 only links to the download, so update from it by hand once.
+
+To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data, also when it downloads an update. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
 
 ### Unsigned builds
 

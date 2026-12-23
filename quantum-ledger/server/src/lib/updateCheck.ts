@@ -13,15 +13,27 @@ const { version: ownVersion } = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf-8'),
 ) as { version: string };
 
-let newest: string | null = null;
+export interface ReleaseFile { name: string; size: number; sha256: string }
+export interface Release { version: string; files: ReleaseFile[] }
+
+let newest: Release | null = null;
 let nextCheckAt = 0;
 let running: Promise<void> | null = null;
 
-/** Whether version a comes after version b. Both look like 2.10.0. */
+/** Whether released version a (2.10.0) comes after version b, which can be a test build of it (2.10.0-test.1). */
 export function isNewer(a: string, b: string): boolean {
   const [x, y] = [a, b].map(v => v.split('-')[0].split('.').map(Number));
   const i = x.findIndex((n, k) => n !== y[k]);
-  return i !== -1 && x[i] > y[i];
+  return i === -1 ? b.includes('-') : x[i] > y[i];
+}
+
+/** The files of a release that can be checked after downloading, because GitHub gives their SHA-256. */
+function filesOf(release: any): ReleaseFile[] {
+  return (Array.isArray(release.assets) ? release.assets : []).flatMap((asset: any) => {
+    const sha256 = /^sha256:([0-9a-f]{64})$/.exec(String(asset?.digest))?.[1];
+    // The name becomes part of an address and of a file name, so it can't contain a path.
+    return sha256 && /^[\w-][\w.-]*$/.test(String(asset.name)) ? [{ name: asset.name, size: Number(asset.size), sha256 }] : [];
+  });
 }
 
 async function check(): Promise<void> {
@@ -33,8 +45,9 @@ async function check(): Promise<void> {
     });
     // 404 means that no version has been released yet.
     if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
-    const tag = res.ok ? ((await res.json()) as any)?.tag_name : null;
-    newest = /^v(\d+\.\d+\.\d+)$/.exec(String(tag))?.[1] ?? null;
+    const release = res.ok ? (await res.json()) as any : null;
+    const version = /^v(\d+\.\d+\.\d+)$/.exec(String(release?.tag_name))?.[1];
+    newest = version ? { version, files: filesOf(release) } : null;
     nextCheckAt = Date.now() + CHECK_EVERY_MS;
   } catch {
     // Offline, or GitHub is busy. Not worth telling the user about, so just try again later.
@@ -42,13 +55,13 @@ async function check(): Promise<void> {
   }
 }
 
-/** The newest released version if it is newer than this app. Null if not, or if the user turned the check off. */
-export async function availableUpdate(): Promise<string | null> {
+/** The newest release if it is newer than this app. Null if not, or if the user turned the check off. */
+export async function availableUpdate(): Promise<Release | null> {
   const setting = await db.get("SELECT value FROM settings WHERE key = 'updateCheckEnabled'");
   if (setting?.value === 'false') return null;
   if (Date.now() >= nextCheckAt) {
     running ??= check().finally(() => { running = null; });
     await running;
   }
-  return newest && isNewer(newest, ownVersion) ? newest : null;
+  return newest && isNewer(newest.version, ownVersion) ? newest : null;
 }

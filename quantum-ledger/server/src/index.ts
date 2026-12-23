@@ -6,6 +6,7 @@ import { initDb } from './db';
 import { startBackgroundWork, stopBackgroundWork } from './lib/backgroundWork';
 import { removeLeftovers } from './lib/dataBackup';
 import { stopLogMonitor } from './lib/logMonitor';
+import { prepareUpdates, type AppControl } from './lib/updateInstall';
 import { ownHostOnly } from './lib/ownHostOnly';
 import { updateOwnCrewEntry } from './lib/ownCrewEntry';
 
@@ -33,7 +34,10 @@ import wipeRouter from './routes/wipe';
 import updatesRouter from './routes/updates';
 import backupRouter from './routes/backup';
 
-export async function startServer(port?: number, clientDist?: string): Promise<void> {
+export { installOnClose } from './lib/updateInstall';
+
+/** `control` lets the packaged desktop app update itself. Without it, updates are only announced. */
+export async function startServer(port?: number, clientDist?: string, control?: AppControl): Promise<void> {
   const app = express();
   const listenPort = port ?? Number(process.env.PORT ?? 3001);
 
@@ -109,6 +113,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   await initDb();
   removeLeftovers();
   await updateOwnCrewEntry(); // for a name from before the app did this
+  if (control) await prepareUpdates(control);
 
   await startBackgroundWork();
 
