@@ -156,12 +156,9 @@ jobs:
         shell: pwsh
         run: scripts/uninstall-test.ps1 -Screenshots "$env:RUNNER_TEMP/uninstaller"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && runner.os == 'Windows'
-        with:
-          name: uninstaller-screens
-          path: ${{ runner.temp }}/uninstaller
-          if-no-files-found: ignore
+      - name: Show the uninstaller
+        if: runner.os == 'Windows'
+        run: for f in "$RUNNER_TEMP"/uninstaller/*.png; do echo "IMG $(basename "$f") $(base64 -w0 "$f")"; done
 
       # The app can't update itself on macOS, which only allows that for signed apps.
       - name: Check that the app can update itself
