@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { fetchClanMembers, fetchClanBlueprints } from '../lib/clanSync';
+import { fetchOrgPage, OrgPageError } from '../lib/orgPage';
 
 const router = Router();
 
@@ -19,6 +20,17 @@ router.get('/blueprints', async (_req, res) => {
     const blueprints = await fetchClanBlueprints();
     res.json(blueprints ?? []);
   } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /clan/org — the org's ships and blueprints for the Org page. Asks the org server every time, so
+// the page only calls it when it is opened or refreshed. 502 means that trying again later can help.
+router.get('/org', async (_req, res) => {
+  try {
+    res.json(await fetchOrgPage());
+  } catch (e: unknown) {
+    if (e instanceof OrgPageError) { res.status(e.status).json({ error: e.message }); return; }
+    routeError(res, e);
+  }
 });
 
 export default router;

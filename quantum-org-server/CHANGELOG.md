@@ -9,6 +9,7 @@ All notable changes to Quantum Org Server will be documented here.
 - Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
 - **Buttons in Discord:** `/fleet` and `/blueprint` have a button for each category, and **Previous** and **Next** instead of ending in "…and 40 more". `/leaderboard` has buttons for the board and the period. If you press a button on someone else's message, you get your own copy that only you see
 - **`/panel`** in Discord, for officers: posts a message with buttons for the fleet, blueprints, leaderboard and operations in the channel you use it in. Only the person who presses a button sees the answer. The bot needs no new permissions
+- **Members see the org's ships and blueprints in their app,** on its new Org page. It shows what the dashboard already shows them, only works for approved members, and leaves out ship owners while the fleet is anonymous. Apps ask only when a member opens the page or refreshes it, and get an empty answer if nothing changed. Members need version 2.2 of the app
 
 ### Changed
 - `/blueprint` without a name lists at most five members for each blueprint. `/blueprint <name>` shows everyone who has it

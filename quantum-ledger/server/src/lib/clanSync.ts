@@ -41,7 +41,7 @@ export interface HangarShip {
 
 const CLAN_SYNC_KEYS = ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken'] as const;
 
-async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
+export async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
   const rows = await db.all(
     `SELECT key, value FROM settings WHERE key IN (${CLAN_SYNC_KEYS.map(() => '?').join(',')})`,
     [...CLAN_SYNC_KEYS]

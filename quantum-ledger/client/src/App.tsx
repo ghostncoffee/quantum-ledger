@@ -18,6 +18,7 @@ import { Locations } from './pages/Locations';
 import { Refining } from './pages/Refining';
 import { Salvaging } from './pages/Salvaging';
 import { Settings } from './pages/Settings';
+import { Org } from './pages/Org';
 import { Blueprints } from './pages/Blueprints';
 import { About } from './pages/About';
 
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="crew/:id" element={<CrewDetail />} />
             <Route path="vehicles" element={<Vehicles />} />
             <Route path="blueprints" element={<Blueprints />} />
+            <Route path="org" element={<Org />} />
             <Route path="settings" element={<Settings />} />
             <Route path="about" element={<About />} />
           </Route>

@@ -14,6 +14,7 @@ All notable changes to Quantum Ledger will be documented here.
 - Selling refined ore on the **Refining** page now has a field for the location
 - **Categories for ships and blueprints:** buttons above **Vehicles** and **Blueprints** show one category at a time, and clicking a column heading sorts by it. Everything you already have gets its category by itself
 - Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
+- **Org page:** with org sync on, the app shows your org's ships and blueprints, who has them, and the same categories. If your org hides ship owners, they are hidden here too. The app only asks your org's server when you open the page or click **Refresh**, and opening it again within 5 minutes doesn't ask again. It needs version 2.2 of the org server, and an officer must have approved you
 
 ### Changed
 - **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet
