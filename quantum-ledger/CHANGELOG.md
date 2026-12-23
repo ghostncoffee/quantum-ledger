@@ -5,6 +5,7 @@ All notable changes to Quantum Ledger will be documented here.
 ## [2.1.0] — Unreleased
 
 ### Added
+- Before this update changes your database, the app saves a copy next to it as `backup-before-update-3.db`
 - **Get started** on the dashboard shows new users what to do first: log a run, check that the game was found, and connect to an org if they have one
 - Org sync can connect encrypted to an org server without a domain name. The address your org leader gives you then ends in a code, and the app only talks to the server that belongs to it. The org server needs version 2.1
 - **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
