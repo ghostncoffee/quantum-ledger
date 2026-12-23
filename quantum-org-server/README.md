@@ -46,7 +46,7 @@ The Server ID, Auth Token and Admin Token are generated on first start and saved
 
 **Data persistence:** the SQLite database and the generated Server ID and tokens are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
-Before an update that changes the database, the server saves a copy in the same folder, such as `backup-before-update-2.db`. To go back, stop the server, move `clan-data-server.db` away, rename the copy to `clan-data-server.db`, and start the version you had. The copy is as large as the database, and you can delete it once the update works.
+Before an update that changes the database, the server saves a copy in the same folder, such as `backup-before-update-3.db`. To go back, stop the server, move `clan-data-server.db` away, rename the copy to `clan-data-server.db`, and start the version you had. The copy is as large as the database, and you can delete it once the update works.
 
 **Updating to the latest image:**
 
@@ -120,7 +120,7 @@ When a member connects the desktop app for the first time their account is creat
 
 - Their app may still be syncing, so the server refuses uploads under that name from then on. It keeps only a hash of the name for this, not the name itself.
 - To let them back in, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
-- The copy the server saved before an update is deleted too, because it still holds their data.
+- The copies the server saved before updates are deleted too, because they still hold their data.
 - Some copies are out of the server's reach: messages already posted in Discord, your own backups of the data folder, and names in the server's log output. If they never linked their Discord account, operation sign-ups they made under their Discord name stay too.
 
 ### Game wipe
@@ -149,7 +149,7 @@ That member's app sends its ships under a random code, such as `anonymous#123456
 - An app repeats its code every day. After 30 days without, the server drops the code and its ships, so an uninstalled app doesn't keep the fleet anonymous forever.
 - **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days.
 
-**What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic or changes the server's code can see who sends a code. If only one member uses a code, they are also the only one without ships under their own name. The server keeps ship uploads out of its log by name, and clears deleted ship lists from the database file. Your own backups from before still name owners. The copy the server made before an update doesn't.
+**What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic or changes the server's code can see who sends a code. If only one member uses a code, they are also the only one without ships under their own name. The server keeps ship uploads out of its log by name, and clears deleted ship lists from the database file. Your own backups from before still name owners. The copies the server made before updates don't.
 
 ### Personal tokens
 

@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config/env';
-import { backUpAndMigrate, backupPath } from './backup';
+import { backUpAndMigrate, backupPaths } from './backup';
 
 if (!fs.existsSync(config.dataDir)) fs.mkdirSync(config.dataDir, { recursive: true });
 
@@ -199,10 +199,10 @@ async function cleanOnce(): Promise<void> {
   }
 }
 
-export const backupFile = () => backupPath(DB_PATH);
+export const backupFiles = () => backupPaths(DB_PATH);
 
-/** The copy from before an update still names members whose data is deleted later. */
-export const deleteBackup = () => fs.rmSync(backupFile(), { force: true });
+/** Copies from before updates still name members whose data is deleted later. */
+export const deleteBackups = () => backupFiles().forEach(file => fs.rmSync(file, { force: true }));
 
 async function migrate(): Promise<void> {
   await db.exec(CREATE_TABLES);

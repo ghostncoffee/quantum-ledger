@@ -3,9 +3,15 @@ import fs from 'fs';
 import path from 'path';
 
 /** Raise this when a release changes existing data or tables, so that a copy is made before it does. */
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 
 export const backupPath = (dbPath: string) => path.join(path.dirname(dbPath), `backup-before-update-${DATA_VERSION}.db`);
+
+/** The copies from before this update and earlier ones. */
+export function backupPaths(dbPath: string): string[] {
+  const dir = path.dirname(dbPath);
+  return fs.readdirSync(dir).filter(name => /^backup-before-update-\d+\.db$/.test(name)).map(name => path.join(dir, name));
+}
 
 /**
  * Runs `migrate`, after saving a copy of a database that an older version made. A copy that

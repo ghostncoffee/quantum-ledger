@@ -12,7 +12,7 @@ async function main(): Promise<void> {
   process.env.AUTH_TOKEN = 'shared-token';
   process.env.ADMIN_TOKEN = 'admin-token';
 
-  const { db, initDb, backupFile } = await import('../db');
+  const { db, initDb } = await import('../db');
   const { requireAuth, requireAdmin } = await import('../middleware/auth');
   const { dropOldCodes } = await import('../lib/anonymousFleet');
   await initDb();
@@ -54,7 +54,8 @@ async function main(): Promise<void> {
   await send('bob', ['Cutlass']);
   await db.run("UPDATE members SET status = 'approved' WHERE username = 'bob'");
   await send('eve', ['Idris']); // not approved
-  await db.run('VACUUM INTO ?', [backupFile()]);
+  const backups = ['backup-before-update-2.db', 'backup-before-update-3.db'];
+  for (const file of backups) await db.run('VACUUM INTO ?', [path.join(dataDir, file)]);
   const named = { Cutlass: [2, 'ana', 'bob'], Prospector: [1, 'ana'] };
   assert.deepEqual(await fleet(), named);
   assert.deepEqual(await settings(), ['false', false, 0]);
@@ -72,11 +73,11 @@ async function main(): Promise<void> {
   const linked = (await admin('GET', '/discord/members/1')).body;
   assert.deepEqual([linked.ships, linked.fleetIsAnonymous], [[], true]);
 
-  // Neither the database file nor the copy from before an update still links them.
-  for (const file of ['clan-data-server.db', path.basename(backupFile())]) {
+  // Neither the database file nor the copies from before updates still link them.
+  for (const file of ['clan-data-server.db', ...backups]) {
     assert.ok(!fs.readFileSync(path.join(dataDir, file)).includes('anas own'), `${file} still has ana's ships`);
   }
-  const copy = createClient({ url: `file:${backupFile()}` });
+  const copy = createClient({ url: `file:${path.join(dataDir, backups[0])}` });
   assert.equal((await copy.execute('SELECT COUNT(*) AS n FROM members')).rows[0].n, 3, 'the rest of the copy stays');
   copy.close();
 
