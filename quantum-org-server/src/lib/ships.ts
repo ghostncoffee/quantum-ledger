@@ -3,7 +3,7 @@
 export type ShipType = 'mining' | 'trading' | 'combat' | 'multi' | 'other';
 
 /**
- * Cargo grid in SCU, and type, of each ship without what is bought separately, such as modules.
+ * Cargo grid in SCU, and type, of each ship as it is sold, without other modules.
  * Ore, salvage in processing and personal storage don't count.
  *
  * Ships that are in the game are from its files (December 2026), as extracted in
@@ -53,10 +53,10 @@ const SHIPS: Record<string, [scu: number, type: ShipType]> = {
   'ATLS': [0, 'other'],
   'ATLS Cool Metal Color': [0, 'mining'],
   'ATLS GEO': [0, 'mining'],
-  'ATLS GEO IKTI': [0, 'other'],
-  'ATLS IKTI': [0, 'other'],
-  'ATLS IKTI Akuma': [0, 'other'],
-  'ATLS IKTI Rad': [0, 'other'],
+  'ATLS GEO IKTI': [0, 'combat'],
+  'ATLS IKTI': [0, 'combat'],
+  'ATLS IKTI Akuma': [0, 'combat'],
+  'ATLS IKTI Rad': [0, 'combat'],
   'ATLS Orange Line': [0, 'mining'],
   'ATLS Snowland Color': [0, 'mining'],
   'Aurora Mk I CL': [6, 'trading'],
@@ -131,7 +131,7 @@ const SHIPS: Record<string, [scu: number, type: ShipType]> = {
   'Expanse': [64, 'other'],
   'F7A Hornet Mk I': [0, 'combat'],
   'F7A Hornet Mk II': [0, 'combat'],
-  'F7C Hornet Mk I': [0, 'combat'],
+  'F7C Hornet Mk I': [2, 'combat'],
   'F7C Hornet Mk II': [2, 'combat'],
   'F7C Hornet Wildfire Mk I': [0, 'combat'],
   'F7C-M Hornet Heartseeker Mk I': [0, 'combat'],
@@ -161,8 +161,11 @@ const SHIPS: Record<string, [scu: number, type: ShipType]> = {
   'Fury LX': [0, 'other'],
   'Fury MX': [0, 'combat'],
   'G12': [2, 'multi'],
+  'G12a': [0, 'combat'],
+  'G12r': [0, 'other'],
   'Galaxy': [64, 'multi'],
   'Genesis': [0, 'other'],
+  'Genesis Starliner': [0, 'other'],
   'Gladiator': [0, 'combat'],
   'Gladius': [0, 'combat'],
   'Gladius Dunlevy': [0, 'combat'],
@@ -228,7 +231,7 @@ const SHIPS: Record<string, [scu: number, type: ShipType]> = {
   'Mantis': [0, 'combat'],
   'Marauder': [0, 'combat'],
   'Mauler Destroyer': [0, 'combat'],
-  'MDC': [0, 'other'],
+  'MDC': [0, 'combat'],
   'Merchantman': [2880, 'trading'],
   'Mercury': [114, 'trading'],
   'Mercury Star Runner': [114, 'trading'],
@@ -337,7 +340,7 @@ const SHIPS: Record<string, [scu: number, type: ShipType]> = {
   'Syulen PYAM Exec': [6, 'multi'],
   'Talon': [0, 'combat'],
   'Talon Shrike': [0, 'combat'],
-  'Terrapin': [0, 'other'],
+  'Terrapin': [0, 'multi'],
   'Terrapin Medic': [0, 'other'],
   'Terrapin Medic Wikelo Savior Special': [0, 'other'],
   'Tiburon': [64, 'combat'],
@@ -367,9 +370,9 @@ const SHIPS: Record<string, [scu: number, type: ShipType]> = {
 
 const MAKERS = /^(aegis|anvil|aopoa|argo|banu|c\.o\.|consolidated outland|crusader|drake|esperia|gatac|grey's|greycat|kruger|misc|mirai|origin|rsi|tumbril|vanduul)\s+/;
 
-/** Ignores the manufacturer, accents, spaces, punctuation and a final "Edition". */
+/** Ignores the manufacturer, accents, spaces, punctuation and a final "Edition" or "(replica)". */
 const toKey = (name: string) => name.trim().toLowerCase().replace(MAKERS, '')
-  .normalize('NFD').replace(/[^a-z0-9]/g, '').replace(/edition$/, '');
+  .normalize('NFD').replace(/[^a-z0-9]/g, '').replace(/(edition|replica)$/, '');
 
 const byKey = new Map(Object.entries(SHIPS).map(([name, [scu, type]]) => [toKey(name), { scu, type }]));
 
