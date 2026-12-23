@@ -10,6 +10,7 @@ The first full release of 2.1. If you come from 2.0, read **Before you update** 
 - **Cargo amounts of ships are right.** A hangar import made up the SCU of most ships: every ship it didn't know got 8. Amounts now come from the game's files, or from what RSI announced for ships that aren't in the game yet. A ship the app doesn't know shows no amount. Ships you already imported are corrected when the app starts, also on your org's server, and amounts you typed in stay. Runs and profits never used these numbers
 - The type of imported ships was made up too, so a 400i or Liberator was listed as Other. It is corrected in the same way
 - When you add a ship by hand and leave **SCU capacity** empty, its cargo grid is filled in for you
+- The Windows installer no longer sometimes closes right away without installing anything. This only happened on a first install, not when updating. The 2.0.0 installer can still do this, so start it again or use this version
 
 ## [2.1.0] — 2026-12-23
 
