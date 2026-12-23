@@ -1,15 +1,15 @@
 import {
-  AutocompleteInteraction, ChatInputCommandInteraction, EmbedBuilder, GuildScheduledEventEntityType,
+  AutocompleteInteraction, ChatInputCommandInteraction, GuildScheduledEventEntityType,
   GuildScheduledEventPrivacyLevel, MessageFlags, PermissionFlagsBits, SlashCommandBuilder,
 } from 'discord.js';
 import { config } from '../config';
 import { cancelOp, createOp, fetchOps, OpRole, saveOpPost } from '../lib/orgClient';
-import { joinWithLimit, plain, truncate } from '../lib/format';
-import { EMBED_COLOR } from '../lib/labels';
+import { plain, truncate } from '../lib/format';
 import { logger } from '../../lib/logger';
 import { officerProblem } from '../lib/officer';
 import { parseLocalTime } from '../lib/time';
 import { buildOp, discordTime } from '../ops';
+import { operationsView } from '../views';
 
 const DEFAULT_ROLES = 'Pilot, Gunner, Crew';
 const DEFAULT_HOURS = 2;
@@ -61,15 +61,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 
 async function list(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply();
-  const lines = (await fetchOps()).map((op) => {
-    const link = op.messageId ? `[${plain(op.title)}](https://discord.com/channels/${interaction.guildId}/${op.channelId}/${op.messageId})` : plain(op.title);
-    return `**${link}** — ${discordTime(op.startsAt, 'f')}, ${op.signups.length} signed up`;
-  });
-  const embed = new EmbedBuilder()
-    .setTitle('🎯 Upcoming Operations')
-    .setColor(EMBED_COLOR)
-    .setDescription(joinWithLimit(lines, 4096) || 'Nothing planned.');
-  await interaction.editReply({ embeds: [embed] });
+  await interaction.editReply(await operationsView(interaction.guildId));
 }
 
 /** Reads "Pilot:2, Gunner" into roles, or returns what's wrong with it. */

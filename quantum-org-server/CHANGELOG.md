@@ -7,8 +7,11 @@ All notable changes to Quantum Org Server will be documented here.
 ### Added
 - **Categories for ships and blueprints in the dashboard:** buttons show one category at a time, and clicking a column heading sorts by it. This also works for what members uploaded before, and for members on version 2.1 of the app
 - Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
+- **Buttons in Discord:** `/fleet` and `/blueprint` have a button for each category, and **Previous** and **Next** instead of ending in "…and 40 more". `/leaderboard` has buttons for the board and the period. If you press a button on someone else's message, you get your own copy that only you see
+- **`/panel`** in Discord, for officers: posts a message with buttons for the fleet, blueprints, leaderboard and operations in the channel you use it in. Only the person who presses a button sees the answer. The bot needs no new permissions
 
 ### Changed
+- `/blueprint` without a name lists at most five members for each blueprint. `/blueprint <name>` shows everyone who has it
 - The server now downloads lists of ships and blueprints from the [Star Citizen Wiki](https://api.star-citizen.wiki), at most once a week, and sooner when a member has one that isn't in them. It sends nothing about your org. Without internet access everything else works, but blueprints are all listed under Other
 
 ### Fixed

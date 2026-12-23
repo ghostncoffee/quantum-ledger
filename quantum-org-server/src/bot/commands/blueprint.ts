@@ -1,9 +1,9 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 import { fetchBlueprints, BlueprintEntry } from '../lib/orgClient';
-import { joinWithLimit, plain, truncate } from '../lib/format';
+import { plain, truncate } from '../lib/format';
 import { findClosest } from '../lib/match';
+import { blueprintsView } from '../views';
 
-const MAX_DESCRIPTION_LENGTH = 4096;
 const MAX_FIELD_LENGTH = 1024;
 
 export const data = new SlashCommandBuilder()
@@ -19,31 +19,18 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   await interaction.deferReply();
 
-  const blueprints = await fetchBlueprints();
+  const query = interaction.options.getString('name');
+  if (!query) {
+    await interaction.editReply(await blueprintsView());
+    return;
+  }
 
+  const blueprints = await fetchBlueprints();
   if (!blueprints.length) {
     await interaction.editReply('No blueprints discovered yet.');
     return;
   }
-
-  const query = interaction.options.getString('name');
-
-  const embed = query
-    ? buildMatchEmbed(query, findClosest(query, blueprints, (bp) => bp.product_name))
-    : buildListEmbed(blueprints);
-
-  await interaction.editReply({ embeds: [embed] });
-}
-
-function buildListEmbed(blueprints: BlueprintEntry[]): EmbedBuilder {
-  const lines = blueprints.map((bp) => `**${plain(bp.product_name)}** — ${plain(bp.members.join(', '))}`);
-
-  return new EmbedBuilder()
-    .setTitle(`📘 Org Blueprints — ${blueprints.length} unlocked`)
-    .setColor(0x5865f2)
-    .setDescription(joinWithLimit(lines, MAX_DESCRIPTION_LENGTH))
-    .setFooter({ text: 'Quantum Org Server' })
-    .setTimestamp();
+  await interaction.editReply({ embeds: [buildMatchEmbed(query, findClosest(query, blueprints, (bp) => bp.product_name))] });
 }
 
 function buildMatchEmbed(query: string, match: BlueprintEntry): EmbedBuilder {

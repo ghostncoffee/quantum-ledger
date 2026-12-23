@@ -40,10 +40,10 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | Command | Description |
 |---|---|
 | `/stats [period]` | Org-wide activity summary (sessions logged, active members, activity breakdown). `period` is `today`, `week` (default), `month`, or `all_time`. |
-| `/leaderboard [board] [period]` | Top 10 members by `sessions` (default), `payout`, `hauling`, `contract`, `mining`, `salvage` or `refining`, over the same periods as `/stats`. |
-| `/fleet` | List every ship type available across the org's hangars, with counts and SCU capacity. |
+| `/leaderboard [board] [period]` | Top 10 members by `sessions` (default), `payout`, `hauling`, `contract`, `mining`, `salvage` or `refining`, over the same periods as `/stats`. Buttons switch between them. |
+| `/fleet` | List every ship type available across the org's hangars, with counts and SCU capacity. Has [buttons](#buttons) for each category. |
 | `/ship <name>` | Who in the org owns the closest-matching ship. Shows no owners while the [fleet is anonymous](README.md#anonymous-fleet). |
-| `/blueprint [name]` | Without `name`, list every unlocked blueprint and who has it. With `name`, show who has unlocked the closest-matching blueprint. |
+| `/blueprint [name]` | Without `name`, list every unlocked blueprint and who has it, with [buttons](#buttons) for each category. With `name`, show who has unlocked the closest-matching blueprint. |
 | `/op list` | Upcoming operations. |
 | `/op create <title> <start> [roles] [description] [hours]` | Officers: post an operation with sign-up buttons in this channel. `start` is like `2026-12-27 20:00`, and `roles` like `Pilot:2, Gunner:4, Medic`. |
 | `/op cancel <operation>` | Officers: cancel an operation. |
@@ -58,11 +58,20 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | `/settings show` | Officers: the current settings. Only you see them. |
 | `/settings posts <post> <switch>` | Officers: switch an automatic post on in this channel, or off. |
 | `/settings anonymous-fleet <switch>` | Officers: hide or show who owns the org's ships. Switching it on says what changes and asks you to confirm. Owners stay hidden while any member has it on in their own app. |
+| `/panel` | Officers: post a [panel](#panel) in this channel. |
 | `/help` | List all available commands and what they do. |
+
+## Buttons
+
+`/fleet`, `/blueprint` and `/leaderboard` answer with buttons to pick a category or board, and long lists have **Previous** and **Next**. The buttons change the message for the person who used the command. Anyone else who presses one gets their own copy, which only they see. Buttons on old messages keep working, also after a restart, and show what the org has now.
+
+### Panel
+
+`/panel` posts a message that stays in the channel, with buttons for the fleet, blueprints, leaderboard and upcoming operations. Only the person who presses a button sees the answer, so the channel stays clean. A channel where only officers can write works well. To remove a panel, delete the message.
 
 ## Officers
 
-`/members`, `/op create`, `/op cancel`, `/wipe`, `/settings` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
+`/members`, `/op create`, `/op cancel`, `/wipe`, `/settings`, `/panel` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
 
 Before approving a `/link` request, check that the person really is that member. It lets them upload under that name.
 

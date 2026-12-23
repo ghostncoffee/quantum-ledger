@@ -1,9 +1,6 @@
-import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { fetchLeaderboard, StatsPeriod } from '../lib/orgClient';
-import { formatAmount, plain } from '../lib/format';
-import { BOARDS, EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS } from '../lib/labels';
-
-const MEDALS = ['🥇', '🥈', '🥉'];
+import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
+import { BOARDS, PERIOD_CHOICES } from '../lib/labels';
+import { leaderboardView } from '../views';
 
 export const data = new SlashCommandBuilder()
   .setName('leaderboard')
@@ -19,22 +16,9 @@ export const data = new SlashCommandBuilder()
   );
 
 export async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
-  const metric = interaction.options.getString('board') ?? 'sessions';
-  const period = (interaction.options.getString('period') ?? 'week') as StatsPeriod;
-
   await interaction.deferReply();
-
-  const { unit, entries } = await fetchLeaderboard(metric, period);
-  const lines = entries
-    .filter((entry) => entry.value > 0)
-    .map((entry, i) => `${MEDALS[i] ?? `**${i + 1}.**`} ${plain(entry.username)} — ${formatAmount(entry.value, unit)}`);
-
-  const embed = new EmbedBuilder()
-    .setTitle(`🏆 ${BOARDS[metric]} Leaderboard — ${PERIOD_LABELS[period]}`)
-    .setColor(EMBED_COLOR)
-    .setDescription(lines.join('\n') || 'Nothing logged for this period yet.')
-    .setFooter({ text: 'Quantum Org Server' })
-    .setTimestamp();
-
-  await interaction.editReply({ embeds: [embed] });
+  await interaction.editReply(await leaderboardView(
+    interaction.options.getString('board') ?? undefined,
+    interaction.options.getString('period') ?? undefined,
+  ));
 }
