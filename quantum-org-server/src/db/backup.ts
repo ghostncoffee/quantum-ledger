@@ -10,8 +10,9 @@ export const backupPath = (dbPath: string) => path.join(path.dirname(dbPath), `b
 /**
  * Runs `migrate`, after saving a copy of a database that an older version made. A copy that
  * can't be made, for example because the disk is full, doesn't stop the update.
+ * Returns whether the database is new.
  */
-export async function backUpAndMigrate(client: Client, dbPath: string, migrate: () => Promise<void>): Promise<void> {
+export async function backUpAndMigrate(client: Client, dbPath: string, migrate: () => Promise<void>): Promise<boolean> {
   const isOld = Number((await client.execute('PRAGMA user_version')).rows[0][0]) < DATA_VERSION;
   const isEmpty = Number((await client.execute('SELECT COUNT(*) FROM sqlite_master')).rows[0][0]) === 0;
   const backup = backupPath(dbPath);
@@ -31,4 +32,5 @@ export async function backUpAndMigrate(client: Client, dbPath: string, migrate: 
   }
   await migrate();
   if (isOld) await client.execute(`PRAGMA user_version = ${DATA_VERSION}`);
+  return isEmpty;
 }

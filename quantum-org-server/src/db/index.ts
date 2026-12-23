@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS server_settings (
 );
 `;
 
+/** Returns whether this server is new, so it has no data from an earlier start. */
 export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
 
 /** The copy from before an update still names members whose data is deleted later. */

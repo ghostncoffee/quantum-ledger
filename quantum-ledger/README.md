@@ -175,7 +175,7 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried until the server has them, first after a minute and then less often, up to every 15 minutes; session and blueprint uploads are not queued or retried.
 
-To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. If your org gave you a personal token, for example through `/token` in Discord, use that as the Auth Token. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
+To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. Most orgs give each member their own token, for example through `/token` in Discord. Use that as the Auth Token and don't share it. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
 

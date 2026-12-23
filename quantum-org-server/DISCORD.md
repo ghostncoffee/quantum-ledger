@@ -29,6 +29,12 @@ To run the bot on another machine than the server, start the server's program th
 
 ---
 
+## Joining through Discord
+
+A new member uses `/link` with their in-game handle, an officer approves it, and `/token` then gives them their own token for the app. They don't have to connect the app first. See [Adding members](README.md#adding-members).
+
+---
+
 ## Commands
 
 | Command | Description |

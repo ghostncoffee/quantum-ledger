@@ -2,6 +2,15 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Add member** in the dashboard approves someone and creates their own token in one step. It shows everything they have to fill in in the app, ready to send
+- The dashboard tells admins when members can still pose as each other, and **Settings** lists who has no token of their own yet
+
+### Security
+- **New servers only accept personal tokens**, so nobody can upload under someone else's name or fill the approval list. Servers you already run keep accepting the shared token after the update. Once everyone has their own token, switch it off with **Only accept personal tokens** under **Settings**
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

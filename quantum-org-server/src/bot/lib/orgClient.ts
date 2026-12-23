@@ -162,7 +162,7 @@ export const fetchLinkedMember = (discordId: string) =>
   request<LinkedMember>('GET', `/api/discord/members/${discordId}`).catch(nullOn(404));
 
 export const createToken = (memberId: string) =>
-  request<{ token: string; replaced: boolean }>('POST', `/api/members/${memberId}/token`);
+  request<{ token: string; replaced: boolean; serverId: string }>('POST', `/api/members/${memberId}/token`);
 
 export const fetchOps = () => get<Operation[]>('/api/ops');
 export const createOp = (op: NewOperation) => request<Operation>('POST', '/api/ops', op);

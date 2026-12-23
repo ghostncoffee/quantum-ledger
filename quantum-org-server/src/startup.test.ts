@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { createClient } from '@libsql/client';
 
 // Runs the real server from a copy of the app folder, so a developer's own .env isn't used.
 const root = path.join(__dirname, '..');
@@ -44,12 +45,16 @@ async function startOnce(name: string, env: Record<string, string>, envFile = ''
         const page = await fetch(`${base}/`);
         const isAdmin = async (token: string | null) => {
           const res = await fetch(`${base}/api/session`, { headers: { Authorization: `Bearer ${token}` } });
-          return ((await res.json()) as any).isAdmin;
+          return ((await res.json()) as any).isAdmin === true;
         };
         const generatedToken = output.match(/Generated AUTH_TOKEN: (\w+)/)?.[1] ?? null;
         const adminToken = output.match(/Generated ADMIN_TOKEN: (\w+)/)?.[1] ?? null;
-        const accepts = async (token: string) =>
-          (await fetch(`${base}/api/members`, { headers: { Authorization: `Bearer ${token}` } })).status === 200;
+        const answerTo = async (token: string) => {
+          const res = await fetch(`${base}/api/members`, { headers: { Authorization: `Bearer ${token}` } });
+          return { status: res.status, error: ((await res.json()) as any).error as string | undefined };
+        };
+        // A new server knows the shared token, but only accepts personal ones.
+        const accepts = async (token: string) => (await answerTo(token)).error !== 'Invalid auth token';
         return {
           serverId: health.serverId as string,
           generatedToken,
@@ -58,6 +63,7 @@ async function startOnce(name: string, env: Record<string, string>, envFile = ''
           csp: page.headers.get('content-security-policy') ?? '',
           acceptsConfigured: await accepts('configured'),
           acceptsFirst: first ? await accepts(first) : null,
+          sharedToken: await answerTo(first || generatedToken!),
         };
       } catch (err) {
         if (tries >= 100 || child.exitCode !== null) throw new Error(`Server didn't start: ${err}\n${output}`);
@@ -83,6 +89,10 @@ async function main(): Promise<void> {
   assert.notEqual(original.adminToken, original.generatedToken);
   assert.deepEqual(original.tokensAreAdmin, [false, true]);
 
+  // A new server starts with personal tokens only.
+  assert.equal(original.sharedToken.status, 401);
+  assert.match(original.sharedToken.error!, /only accepts personal tokens/);
+
   // Over plain http, this directive makes browsers request the script over https and fail.
   assert.match(original.csp, /script-src 'self'/);
   assert.doesNotMatch(original.csp, /upgrade-insecure-requests/);
@@ -93,7 +103,13 @@ async function main(): Promise<void> {
     fs.cpSync(DATA_DIR, copy, { recursive: true });
     return copy;
   };
-  const [replaced, blank, configured, fromFile] = await Promise.all([
+  // An org from before that was the default has a database without the setting.
+  const existing = copyData('existing');
+  const client = createClient({ url: `file:${path.join(existing, 'clan-data-server.db')}` });
+  await client.execute("DELETE FROM server_settings WHERE key = 'personalTokensOnly'");
+  client.close();
+  const [updated, replaced, blank, configured, fromFile] = await Promise.all([
+    startOnce('updated', { DATA_DIR: existing }),
     startOnce('replaced', { DATA_DIR: copyData('replaced') }),
     // Docker passes "AUTH_TOKEN=" from a copied .env.example as a blank variable.
     startOnce('blank', { DATA_DIR: copyData('blank'), SERVER_ID: '', AUTH_TOKEN: '' }),
@@ -101,7 +117,9 @@ async function main(): Promise<void> {
     startOnce('configured', { DATA_DIR: copyData('configured'), SERVER_ID: 'mine', AUTH_TOKEN: 'configured' }),
     startOnce('from-file', { DATA_DIR: copyData('from-file'), SERVER_ID: '', AUTH_TOKEN: '' }, 'SERVER_ID=mine\nAUTH_TOKEN=configured\n'),
   ]);
+  assert.equal(updated.sharedToken.status, 200); // updating must not cut anyone off
   for (const server of [replaced, blank]) {
+    assert.equal(server.sharedToken.status, 401);
     assert.equal(server.generatedToken, null);
     assert.equal(server.serverId, original.serverId);
     assert.equal(server.acceptsFirst, true);

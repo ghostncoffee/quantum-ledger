@@ -42,7 +42,7 @@ docker compose up -d
 
 The server is now running on port `3100`. Visit `http://<your-server>:3100/` to open the admin dashboard.
 
-The Server ID, Auth Token and Admin Token are generated on first start and saved in `./data/.env` (you may need `sudo` to read it). Share the Server ID and Auth Token with org members. Keep the Admin Token for officers.
+The Server ID, Auth Token and Admin Token are generated on first start and saved in `./data/.env` (you may need `sudo` to read it). Keep the Admin Token for officers: sign in to the dashboard with it and [add your members](#adding-members), which gives each of them their own token.
 
 **Data persistence:** the SQLite database and the generated Server ID and tokens are stored in `./data/` on the host, mounted into the container. They survive container restarts and image updates.
 
@@ -83,7 +83,7 @@ npm install
 npm run dev
 ```
 
-On first run the server auto-generates `SERVER_ID` (a UUID), `AUTH_TOKEN` and `ADMIN_TOKEN` (32-byte hex strings) and saves them to `.env` in the data folder. Values you set yourself in the main `.env` are used instead. Share the server URL, Server ID, and Auth Token with org members so they can configure the desktop app to sync.
+On first run the server auto-generates `SERVER_ID` (a UUID), `AUTH_TOKEN` and `ADMIN_TOKEN` (32-byte hex strings) and saves them to `.env` in the data folder. Values you set yourself in the main `.env` are used instead. Sign in to the dashboard with the Admin Token and [add your members](#adding-members), so they can configure the desktop app to sync.
 
 To compile and run in production mode:
 
@@ -96,7 +96,7 @@ npm start
 
 ## Admin dashboard
 
-Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open the dashboard. Sign in with the `ADMIN_TOKEN` from the data folder's `.env`; it is then stored in `localStorage` until you sign out. The shared `AUTH_TOKEN` also opens the dashboard, but view only: it can't approve members, see who is waiting, or change settings.
+Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open the dashboard. Sign in with the `ADMIN_TOKEN` from the data folder's `.env`; it is then stored in `localStorage` until you sign out. A member's personal token also opens the dashboard, and so does the shared `AUTH_TOKEN` where the server accepts it, but view only: it can't approve members, see who is waiting, or change settings.
 
 ### Tabs
 
@@ -104,17 +104,28 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 |---|---|
 | **Overview** | Org stats (last 7 days) + a leaderboard for sessions, payout, hauling, contracts, mining, salvage or refining |
 | **Activity** | Incoming activity feed (last 50 entries) |
-| **Members** | Approved members. Admins also see who is waiting and who was removed, and can approve, remove, restore, create personal tokens and delete someone's data |
+| **Members** | Approved members. Admins also see who is waiting and who was removed, and can add, approve, remove, restore, create personal tokens and delete someone's data |
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
 | **Settings** | Org name, member tokens, the Discord bot and its posts (admin only) |
 
+### Adding members
+
+Each member needs their own token. There are two ways to get one:
+
+- **In the dashboard:** type their in-game handle under **Members** and choose **Add member**. That approves them and shows their handle, the Server URL, the Server ID and their token. Send those to them privately. The token is only shown once.
+- **In Discord:** they use `/link` with their handle, an officer approves it, and `/token` gives them their token. They also need the Server URL and Server ID.
+
+They fill these in under **Settings → Org sync** in the app. If you opened the dashboard on the server itself, replace the `localhost` address with the one members use.
+
+Servers from before 2.1 also accept the shared token, until you [switch it off](#personal-tokens).
+
 ### Member approval
 
-When a member connects the desktop app for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
+This is for servers that accept the shared token. When a member connects the desktop app with it for the first time their account is created with status `pending`. Their sessions and data are stored but excluded from stats, member counts, leaderboards, the activity feed, and the org blueprint/hangar views until an admin approves them. The **Members** tab shows a **Pending Approvals** section (with a badge count on the tab) whenever unapproved members exist. Approve or reject with the buttons in that section.
 
-**Remove** hides a member and everything they uploaded, and stops their personal token. Nothing is deleted, so **Restore** brings it all back. A removed member still knows the shared token, so also switch on **Only accept personal tokens** to shut them out completely.
+**Remove** hides a member and everything they uploaded, and stops their personal token. Nothing is deleted, so **Restore** brings it all back. If your server still accepts the shared token, a removed member can keep using it, so also switch on **Only accept personal tokens** to shut them out completely.
 
 **Delete data** erases a member for good, for example when they ask you to. It deletes their sessions, activity, all-time totals, ships, blueprints, operation sign-ups, Discord link and personal token, and can't be undone.
 
@@ -136,7 +147,9 @@ When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe` in Di
 
 ### Personal tokens
 
-By default everyone uses the shared `AUTH_TOKEN`, so any member could upload under someone else's name. A personal token fixes that for one member at a time:
+A new server only accepts personal tokens. One that was first started before 2.1 also accepts the shared `AUTH_TOKEN`, and updating doesn't change that, because it would cut off everyone without their own token. With the shared token, any member can upload under the name of someone who has no personal token, and anyone who has it can fill the approval list. The dashboard reminds admins of this.
+
+A personal token fixes the first part for one member at a time:
 
 - It always uploads as its owner, whatever handle is set in the app.
 - Once a member has one, the shared token can no longer upload under their name.
@@ -144,7 +157,7 @@ By default everyone uses the shared `AUTH_TOKEN`, so any member could upload und
 
 Members get theirs with `/link` and `/token` in Discord, or an officer creates one with **Create token** in the **Members** tab and passes it on. It is only shown once, because the server keeps just a hash. The member pastes it into the app's **Settings** as the org's **Auth token**. Creating another one replaces it.
 
-When everyone has their own, switch on **Only accept personal tokens** under **Settings**. The shared token then stops working everywhere.
+When everyone has their own, switch on **Only accept personal tokens** under **Settings**, which lists who doesn't have one yet. The shared token then stops working everywhere. You can also switch it off on a new server, if you would rather share one token.
 
 ### Discord bot
 
@@ -181,7 +194,7 @@ Copy `.env.example` to `.env` and edit as needed. Most values are auto-generated
 SERVER_PORT=3100          # Port to listen on (default 3100)
 DATA_DIR=./data           # Directory for the SQLite database
 SERVER_ID=                # Auto-generated UUID — identifies this server instance
-AUTH_TOKEN=               # Auto-generated hex token — shared with members, syncs apps and reads org data
+AUTH_TOKEN=               # Auto-generated hex token — shared by all members. Refused while only personal tokens are accepted
 ADMIN_TOKEN=              # Auto-generated hex token — for officers, approves members and changes settings
 DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days); the activity feed always keeps 30
 ```
@@ -190,7 +203,7 @@ DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days); the activ
 
 ## API overview
 
-All routes except `GET /api/health` require `Authorization: Bearer <token>`, with the shared `AUTH_TOKEN` or a member's personal token. Routes marked *admin* need `ADMIN_TOKEN` instead, which works everywhere.
+All routes except `GET /api/health` require `Authorization: Bearer <token>`, with a member's personal token, or the shared `AUTH_TOKEN` unless only personal tokens are accepted. Routes marked *admin* need `ADMIN_TOKEN` instead, which works everywhere.
 
 ### Upload endpoints (`POST`)
 
@@ -265,6 +278,7 @@ Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also en
 | `DELETE /api/members/:id` | — | Deletes everything stored about a member, for good, and blocks their name |
 | `GET /api/deleted-members` | — | How many deleted names are blocked |
 | `POST /api/deleted-members/allow` | `{ username }` | Lets a deleted member's name upload again |
+| `POST /api/members` | `{ username }` | Adds an approved member and returns their personal token once. `409` if the name exists |
 | `POST /api/members/:id/token` | — | Creates a member's personal token and returns it once |
 | `POST /api/requests/member/:id` | `{ approve }` | Decides on a new member. `409` if someone already did |
 | `POST /api/requests/link/:discordId` | `{ approve }` | Decides on a Discord link. Approving also approves the member |
@@ -278,7 +292,7 @@ The bot plans operations and handles sign-ups through the *admin* routes under `
 - `AUTH_TOKEN` and `ADMIN_TOKEN` are generated using `crypto.randomBytes(32)` — 256 bits of entropy each.
 - Personal tokens are just as long. Only their SHA-256 hash is stored.
 - All API routes except `GET /api/health` require one of these as a Bearer header.
-- Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name that has no personal token. Approving members and changing settings needs `ADMIN_TOKEN`.
+- New servers refuse the shared `AUTH_TOKEN`. Where it is accepted, anyone who has it can read org data and upload under any name that has no personal token. Approving members and changing settings needs `ADMIN_TOKEN`.
 - The desktop app sends org API calls through its local backend, so the token never reaches the app's own window. The admin dashboard does store it, in the `localStorage` of the browser you sign in with.
 - For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
 - The Discord bot's token is stored in the database in the data folder, because the bot needs it to sign in. The dashboard and API never show it. Keep the data folder private, and reset the token in Discord if a copy of it gets out.
