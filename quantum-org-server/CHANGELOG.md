@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.2.0] — Unreleased
+
+### Added
+- **Members can leave by themselves:** version 2.2 of the app has **Leave org…** under **Settings → Org sync**. It deletes everything the server stores about them, like **Delete data** in the dashboard, and the ships they sent under a code. It needs a personal token, because the shared one doesn't show who is asking. Those members still have to ask an officer
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version. If you already run the 2.1.0 Docker image, update to this one.

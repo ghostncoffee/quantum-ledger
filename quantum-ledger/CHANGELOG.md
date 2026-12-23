@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.2.0] — Unreleased
+
+### Added
+- **Leave your org:** **Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you, then disconnects the app. Your data in the app stays. It needs version 2.2 of the org server and a token of your own. Otherwise the app tells you to ask an officer, and can still disconnect
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.

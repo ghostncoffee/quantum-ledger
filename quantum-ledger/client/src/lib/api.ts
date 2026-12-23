@@ -312,7 +312,12 @@ export const accountingApi = {
 export const clanApi = {
   members: () => get('/clan/members'),
   blueprints: () => get('/clan/blueprints'),
+  membership: (): Promise<Membership> => get('/clan/membership'),
+  leave: () => post('/clan/leave'),
+  disconnect: () => post('/clan/disconnect'),
 };
+/** Whether the org server can delete this member's data on request, and if not, why. */
+export type Membership = { canLeave: true; username: string; orgName: string } | { canLeave: false; error: string };
 
 // Game telemetry
 export const telemetryApi = {
