@@ -2,7 +2,7 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
-## [2.1.0] — Unreleased
+## [2.1.0] — 2026-12-23
 
 ### Before you update
 - **`/wipe` in Discord is now `/wipe clear`.** The new `/wipe undo` takes the last one back
