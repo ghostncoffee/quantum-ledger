@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Changed
+- The dashboard shows the server's uptime in hours, days, months and years, such as `15h 51m` or `2mo 5d`, instead of only minutes
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.
