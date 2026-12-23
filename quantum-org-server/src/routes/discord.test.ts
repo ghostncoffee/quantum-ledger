@@ -10,6 +10,10 @@ async function main(): Promise<void> {
   process.env.SERVER_ID = 'test';
   process.env.AUTH_TOKEN = 'member-token';
   process.env.ADMIN_TOKEN = 'admin-token';
+  process.env.DISCORD_BOT_TOKEN = 'unused';
+  process.env.ORG_SERVER_ADMIN_TOKEN = 'admin-token';
+  process.env.DISCORD_GUILD_ID = '1';
+  process.env.DISCORD_OFFICER_ROLE_ID = '2';
 
   const { db, initDb } = await import('../db');
   const { lastSummaryTime } = await import('../lib/discordPosts');
@@ -19,12 +23,15 @@ async function main(): Promise<void> {
   const app = express().use(express.json(), requireAuth);
   app.use('/upload', (await import('./upload')).default);
   app.use('/settings', (await import('./settings')).default);
+  app.use('/ops', (await import('./ops')).default);
   app.use('/discord', requireAdmin, (await import('./discord')).default);
-  const server = app.listen(0, '127.0.0.1');
+  const server = express().use('/api', app).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  process.env.ORG_SERVER_URL = url;
 
-  const call = async (method: string, url: string, body?: object, token = 'admin-token') => {
-    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${url}`, {
+  const call = async (method: string, path: string, body?: object, token = 'admin-token') => {
+    const res = await fetch(`${url}/api${path}`, {
       method,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: body && JSON.stringify(body),
@@ -106,11 +113,102 @@ async function main(): Promise<void> {
   await call('POST', '/discord/posted', { ids: posts[0].ids });
   assert.deepEqual(await poll(), []);
 
+  // Everyone who signed up for an operation is reminded once, half an hour before, with every other post off.
+  for (const category of ['summary', 'blueprints', 'approvals']) await call('PATCH', '/discord', { [category]: { enabled: false, channelId: null } });
+  const plan = async (minutes: number, ...signups: string[]) => {
+    const at = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+    const { id } = (await call('POST', '/ops', { title: 'Ore run', startsAt: at(minutes), endsAt: at(minutes + 60), roles: [{ name: 'Crew', slots: null }] })).body;
+    await call('PATCH', `/ops/${id}`, { channelId: '33', messageId: '44', eventId: null });
+    for (const user of signups) await signUp(id, user);
+    return id as string;
+  };
+  const signUp = (id: string, user: string) => call('PUT', `/ops/${id}/signups/${user}`, { name: `user${user}`, roleIndex: 0 });
+  const startIn = (id: string, minutes: number) =>
+    db.run('UPDATE ops SET starts_at = ? WHERE id = ?', [new Date(Date.now() + minutes * 60_000).toISOString(), id]);
+
+  const op = await plan(60, '5', '6');
+  await plan(20, '5'); // planned too late for a reminder
+  await startIn(op, 31);
+  assert.deepEqual(await poll(), []);
+  await startIn(op, 29);
+  posts = await poll();
+  assert.deepEqual(posts.map((p: any) => [p.category, p.channelId, p.items[0].signups.map((s: any) => s.discordId)]), [['reminders', '33', ['5', '6']]]);
+  await call('DELETE', `/ops/${op}/signups/6`);
+  posts = await poll(); // not confirmed yet, so it's offered again, without who left
+  assert.deepEqual(posts[0].items[0].signups.map((s: any) => s.discordId), ['5']);
+  await call('POST', '/discord/posted', { ids: posts[0].ids });
+  assert.deepEqual(await poll(), []);
+
+  const [cancelled, started, empty] = [await plan(60, '5'), await plan(60, '5'), await plan(60)];
+  for (const id of [cancelled, started, empty]) await startIn(id, 29);
+  assert.equal((await poll()).length, 2); // nobody signed up for the third
+  await call('POST', `/ops/${cancelled}/cancel`);
+  await startIn(started, -1); // the bot was offline until after the start
+  await signUp(empty, '5');
+  assert.deepEqual(await poll(), []);
+
   // The dashboard gets the bot's channels. Members don't see any of it in the org settings.
   const state = (await call('GET', '/discord')).body;
   assert.deepEqual(state.channels, channels);
   assert.equal(state.bot.state, 'separate'); // it reports in, but this server didn't start it
   assert.equal(state.bot.guilds[0].name, 'Org');
+
+  // ── /settings in Discord ──
+  await call('PATCH', '/discord', { approvals: { enabled: true, channelId: '22' } });
+  const { execute } = await import('../bot/commands/settings');
+  const { PermissionsBitField, ChannelType } = await import('discord.js');
+  const settings = async (options: Record<string, string>, changes: object = {}) => {
+    let reply: any;
+    const answer = async (r: any) => { reply = r; };
+    await execute({
+      guildId: '1', member: { roles: ['2'] }, memberPermissions: null,
+      channelId: '33', channel: { type: ChannelType.GuildText }, appPermissions: new PermissionsBitField(PermissionsBitField.All),
+      options: { getSubcommand: () => options.subcommand, getString: (name: string) => options[name] },
+      deferReply: async () => {}, reply: answer, editReply: answer, ...changes,
+    } as any);
+    return reply;
+  };
+  const savedPosts = async () => (await call('GET', '/discord')).body.posts;
+  const before = await savedPosts();
+  const turnOn = { subcommand: 'posts', post: 'blueprints', switch: 'on' };
+  assert.match((await settings(turnOn, { member: { roles: [] } })).content, /Only officers/);
+  assert.match((await settings({ subcommand: 'show' }, { guildId: '9' })).content, /own Discord server/);
+  assert.match(await settings(turnOn, { appPermissions: new PermissionsBitField() }), /can't post in this channel/);
+  assert.match(await settings(turnOn, { channel: { type: ChannelType.PublicThread } }), /ordinary text channels/);
+  assert.deepEqual(await savedPosts(), before);
+  assert.match(await settings(turnOn), /Blueprint unlocks\*\* is on/);
+  assert.deepEqual(await savedPosts(), { ...before, blueprints: { enabled: true, channelId: '33' } });
+  assert.match(await settings({ ...turnOn, post: 'summary' }), /first one comes <t:\d+:F>/);
+  assert.match(await settings({ ...turnOn, post: 'summary', switch: 'off' }), /is off/);
+  assert.deepEqual((await savedPosts()).summary, { enabled: false, channelId: '33' });
+  const shown = JSON.stringify((await settings({ subcommand: 'show' })).embeds[0]);
+  assert.match(shown, /Weekly summary: off\\nBlueprint unlocks: on, in <#33>\\nApproval requests: on, in <#22>/);
+  assert.match(shown, /Officer role: <@&2>/);
+
+  // Hiding ship owners asks first, and showing them doesn't.
+  const { handleSettingsButton } = await import('../bot/commands/settings');
+  const press = async (customId: string, roles = ['2']) => {
+    let reply: any;
+    const answer = async (r: any) => { reply = r; };
+    await handleSettingsButton({
+      guildId: '1', member: { roles }, memberPermissions: null, customId, deferUpdate: async () => {}, reply: answer, editReply: answer,
+    } as any);
+    return reply.content;
+  };
+  const anonymous = async () => (await call('GET', '/settings')).body.anonymousFleet;
+  const hide = { subcommand: 'anonymous-fleet', switch: 'on' };
+  const confirm = (await settings(hide)).components[0].components[0].data.custom_id;
+  assert.match(await press(confirm, []), /Only officers/);
+  assert.match(await press('settings:cancel'), /Nothing was changed/);
+  assert.equal(await anonymous(), 'false');
+  assert.match(await press(confirm), /is on/);
+  assert.equal(await anonymous(), 'true');
+  assert.match(await settings(hide), /already on/);
+  assert.match(await settings({ ...hide, switch: 'off' }), /show their owners/);
+  assert.equal(await anonymous(), 'false');
+  await call('POST', '/upload/hangar', { username: 'anonymous#123456789012#', ships: [] }); // a member asks for it too
+  assert.match(await settings({ ...hide, switch: 'off' }), /stay hidden because 1 member has/);
+  await db.run('DELETE FROM anonymous_codes');
 
   // The bot's own settings are checked, and its token is never sent back.
   assert.equal((await call('PATCH', '/discord/bot', { token: 'nonsense' })).status, 400);
@@ -119,7 +217,7 @@ async function main(): Promise<void> {
   assert.equal(saved.body.hasToken, true);
   assert.ok(!JSON.stringify([saved.body, (await call('GET', '/discord')).body]).includes('aa.bb.cc'));
   assert.equal((await call('PATCH', '/discord/bot', { enabled: false }, 'member-token')).status, 403);
-  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server', personalTokensOnly: 'false', wipe: null });
+  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server', personalTokensOnly: 'false', anonymousFleet: 'false', fleetIsAnonymous: false, wipe: null });
 
   console.log('discord posts: ok');
 }

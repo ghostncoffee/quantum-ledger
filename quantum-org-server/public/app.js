@@ -47,6 +47,21 @@
     );
   }
 
+  // The two largest units, e.g. "15h 51m", "3d 4h", "2mo 5d", "1y 3mo".
+  // A month is a twelfth of a year, so twelve of them always roll over into one.
+  function fmtUptime(seconds) {
+    const MIN = 60, HOUR = 60 * MIN, DAY = 24 * HOUR, YEAR = 365.25 * DAY, MONTH = YEAR / 12;
+    const units = [[YEAR, 'y'], [MONTH, 'mo'], [DAY, 'd'], [HOUR, 'h'], [MIN, 'm']];
+    const i = units.findIndex(([size]) => seconds >= size);
+    if (i === -1) return '0m';
+    const [size, label] = units[i];
+    const main = Math.floor(seconds / size) + label;
+    if (i === units.length - 1) return main;
+    const [nextSize, nextLabel] = units[i + 1];
+    const rest = Math.floor((seconds % size) / nextSize);
+    return rest ? main + ' ' + rest + nextLabel : main;
+  }
+
   function fmtUec(n) {
     if (n == null || n === 0) return '—';
     return Number(n).toLocaleString() + ' UEC';
@@ -108,16 +123,90 @@
     'restore':        id => change('/api/members/' + id + '/status', 'PATCH', { status: 'approved' }),
     'token': async id => {
       const created = await change('/api/members/' + id + '/token', 'POST');
-      if (!created) return;
-      document.getElementById('new-token-label').textContent =
-        'Token for ' + created.username + '. Copy it now, it is only shown once. They paste it into Settings in the app, as the org\'s Auth token.' +
-        (created.replaced ? ' Their earlier token has stopped working.' : '');
-      const value = document.getElementById('new-token-value');
-      value.value = created.token;
-      document.getElementById('new-token').hidden = false;
-      value.select();
+      if (created) showNewToken(created);
     },
   };
+
+  /** Shows everything the member has to fill in, named like the fields in the app. */
+  async function showNewToken({ username, token: memberToken, replaced, serverId }) {
+    // The address an officer saved for members, or else the one this page is open on.
+    const saved = await api('/api/connection').then(c => c.serverUrl, () => null);
+    const onlyHere = !saved && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    document.getElementById('new-token-label').textContent =
+      'For ' + username + '. Copy it now, the token is only shown once. Send it to them privately. In the app, they open Settings, Org sync, and paste all of it into any field there.' +
+      (onlyHere ? ' Replace the Server URL with the address members use, because this one only works on this computer.' : '') +
+      (replaced ? ' Their earlier token has stopped working.' : '');
+    const value = document.getElementById('new-token-value');
+    value.value = [
+      'Your handle: ' + username,
+      'Server URL: ' + (saved || location.origin),
+      'Server ID: ' + serverId,
+      'Auth token: ' + memberToken,
+    ].join('\n');
+    document.getElementById('new-token').hidden = false;
+    value.select();
+  }
+
+  document.getElementById('add-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = document.getElementById('add-name');
+    const error = document.getElementById('add-error');
+    const submit = e.target.querySelector('button');
+    submit.disabled = true;
+    error.textContent = '';
+    try {
+      showNewToken(await api('/api/members', { method: 'POST', body: JSON.stringify({ username: name.value }) }));
+      name.value = '';
+      refreshSlow();
+      refreshFast();
+    } catch (err) {
+      if (!handleAuthError(err)) error.textContent = err.message;
+    } finally { submit.disabled = false; }
+  });
+
+  // ── Personal tokens ────────────────────────────────────────────────────────
+
+  const NUDGE_KEY = 'org-token-nudge-hidden';
+  const nudge = document.getElementById('token-nudge');
+  let approved = [];
+  let personalOnly = true;
+
+  async function refreshTokenAdvice(members) {
+    if (!isAdmin) { nudge.hidden = true; return; }
+    approved = members.filter(m => m.status === 'approved');
+    try {
+      personalOnly = (await api('/api/settings')).personalTokensOnly === 'true';
+      showTokenAdvice();
+    } catch (e) { handleAuthError(e); }
+  }
+
+  function showTokenAdvice() {
+    const missing = approved.filter(m => !m.has_token).map(m => m.username);
+    const names = missing.slice(0, 10).join(', ') + (missing.length > 10 ? ' and ' + (missing.length - 10) + ' more' : '');
+    document.getElementById('personal-only-missing').textContent = !missing.length ? '' :
+      (personalOnly ? 'These members can\'t sync, because they have no token of their own: '
+        : 'Give these members their own token first, or they can\'t sync any more: ') + names +
+      '. Create one under Members, or have them use /token in Discord.';
+
+    // Hiding it lasts until everyone has a token, because then there is something new to say.
+    const state = missing.length ? 'missing' : 'ready';
+    nudge.dataset.state = state;
+    nudge.hidden = personalOnly || localStorage.getItem(NUDGE_KEY) === state;
+    document.getElementById('token-nudge-text').innerHTML = missing.length
+      ? '<strong>Members can pose as each other.</strong> With the shared token, anyone can upload under the name of a member who has no token of their own. That is ' +
+        missing.length + ' of ' + approved.length + ' now.'
+      : '<strong>You can switch off the shared token.</strong> ' + (approved.length ? 'Every member has their own token now. ' : '') +
+        'Until you do, anyone with the shared token can ask to join under any name.';
+  }
+
+  document.getElementById('token-nudge-open').addEventListener('click', () => {
+    document.getElementById('settings-tab').click();
+    document.getElementById('member-tokens').scrollIntoView();
+  });
+  document.getElementById('token-nudge-hide').addEventListener('click', () => {
+    localStorage.setItem(NUDGE_KEY, nudge.dataset.state);
+    nudge.hidden = true;
+  });
 
   // Deleting can't be undone, so it asks in a dialog that says what will be lost.
   const deleteDialog = document.getElementById('delete-dialog');
@@ -196,11 +285,11 @@
     );
   }
 
-  function renderMembers(members) {
+  function renderMembers(members, fleetIsAnonymous) {
     renderRows('members-table', 'members-empty', members.filter(m => m.status === 'approved'), m =>
       '<td>' + esc(m.username) + '</td>' +
       '<td>' + esc(m.session_count) + '</td>' +
-      '<td>' + esc(m.ship_count) + '</td>' +
+      '<td>' + (fleetIsAnonymous ? '—' : esc(m.ship_count)) + '</td>' +
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       (isAdmin
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
@@ -210,6 +299,8 @@
         : '')
     );
     document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
+
+    refreshTokenAdvice(members);
 
     const removed = members.filter(m => m.status === 'rejected');
     document.getElementById('removed-section').hidden = !removed.length;
@@ -253,9 +344,81 @@
       const settings = await api('/api/settings');
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
+      renderConnection(await api('/api/connection'));
+      renderAnonymousFleet(settings);
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
+      const windows = await api('/api/start-with-windows');
+      el('windows-section').hidden = !windows.supported;
+      el('windows-start').checked = windows.enabled;
     } catch (e) { handleAuthError(e); }
+  }
+
+  // ── Secure connection ──────────────────────────────────────────────────────
+
+  const connectionAddress = document.getElementById('connection-address');
+  const connectionStatus = document.getElementById('connection-saved');
+  const connectionKind = () => document.querySelector('[name=connection-kind]:checked').value;
+
+  const HOME_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[(::1\]|f[cd]|fe80)|[^.]+$)|\.(local|lan|home|internal)$/;
+
+  function showConnectionKind() {
+    const own = connectionKind() === 'own';
+    document.getElementById('connection-label').textContent = own ? 'Address members use' : 'Domain name';
+    connectionAddress.placeholder = own ? '203.0.113.7' : 'org.example.com';
+    document.getElementById('connection-hint').textContent = own
+      ? 'The IP address or name in the http:// address members use now. If they connect from outside your home, that is your public IP address, and your router has to forward the port.'
+      : 'Set up the proxy first. The server then checks whether the domain name leads here.';
+  }
+
+  function renderConnection(c) {
+    document.querySelector('[name=connection-kind][value=' + (c.ownCertificate ? 'own' : 'domain') + ']').checked = true;
+    // Before anything is saved, the address this page was opened at is a good guess, unless it only works on this computer.
+    const here = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? '' : location.host;
+    connectionAddress.value = c.address ? c.address.replace('https://', '') : here;
+    document.getElementById('connection-result').hidden = !c.serverUrl;
+    document.getElementById('connection-url').value = c.serverUrl || '';
+    document.getElementById('connection-url-hint').hidden = !c.ownCertificate;
+    document.getElementById('connection-proxy').hidden = !c.untrustedProxy;
+    document.getElementById('connection-proxy-setting').textContent = 'TRUST_PROXY=' + c.untrustedProxy;
+    showConnectionKind();
+  }
+
+  document.querySelectorAll('[name=connection-kind]').forEach(radio => radio.addEventListener('change', showConnectionKind));
+
+  document.getElementById('connection-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    connectionStatus.className = '';
+    connectionStatus.textContent = 'Saving…';
+    try {
+      const saved = await api('/api/connection', {
+        method: 'PATCH',
+        body: JSON.stringify({ address: connectionAddress.value, ownCertificate: connectionKind() === 'own' }),
+      });
+      renderConnection(saved);
+      connectionStatus.className = saved.reachable === false ? 'err-text' : 'ok-text';
+      connectionStatus.textContent = saved.reachable === false
+        ? 'Saved, but the server couldn\'t reach itself at this address. Open it in a browser from outside your network to check it.'
+        : saved.reachable ? 'Saved. The address works.' : 'Saved!';
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      connectionStatus.className = 'err-text';
+      connectionStatus.textContent = 'Not saved: ' + err.message;
+    }
+  });
+
+  document.getElementById('connection-copy').addEventListener('click', async () => {
+    const url = document.getElementById('connection-url');
+    url.select();
+    // Browsers only offer the clipboard to encrypted pages. Elsewhere, the older way still works.
+    try { await navigator.clipboard.writeText(url.value); } catch { document.execCommand('copy'); }
+    document.getElementById('connection-copy').textContent = 'Copied';
+    setTimeout(() => { document.getElementById('connection-copy').textContent = 'Copy'; }, 2000);
+  });
+
+  if (location.protocol === 'http:' && !HOME_HOST.test(location.hostname)) {
+    document.getElementById('auth-unencrypted').hidden = false;
+    document.getElementById('auth-encrypted-link').href = 'https://' + location.host + '/';
   }
 
   // ── Game wipe ──────────────────────────────────────────────────────────────
@@ -280,10 +443,12 @@
     }
   }
 
+  const wipedParts = ({ blueprints, ships }) => [blueprints && 'blueprints', ships && 'ships'].filter(Boolean).join(' and ');
+
   function renderLastWipe(last) {
     document.getElementById('wipe-undo').hidden = !last;
     document.getElementById('wipe-status').textContent = !last ? '' :
-      'Last wiped on ' + fmtTime(last.at) + '. Undo makes members\' apps send their blueprints and ships again.';
+      'Last wiped on ' + fmtTime(last.at) + ': ' + wipedParts(last) + '. Undo makes members\' apps send them again.';
   }
 
   document.getElementById('wipe-open').addEventListener('click', () => {
@@ -323,10 +488,10 @@
 
   document.getElementById('wipe-undo').addEventListener('click', async () => {
     try {
-      await api('/api/wipe/undo', { method: 'POST' });
+      const what = wipedParts(await api('/api/wipe/undo', { method: 'POST' }));
       renderLastWipe(null);
       document.getElementById('wipe-status').textContent =
-        'Undone. Blueprints and ships come back as members open their app, which needs version 2.0.';
+        'Undone. ' + what[0].toUpperCase() + what.slice(1) + ' come back as members open their app, which needs version 2.0.';
       refreshSlow();
     } catch (err) {
       if (!handleAuthError(err)) document.getElementById('wipe-status').textContent = err.message;
@@ -339,10 +504,72 @@
     try {
       await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ personalTokensOnly: on }) });
       status.textContent = on ? 'Saved. The shared token no longer works.' : 'Saved. The shared token works again.';
+      personalOnly = on;
+      showTokenAdvice();
     } catch (err) {
       e.target.checked = !on;
       if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
     }
+  });
+
+  // ── Anonymous fleet ────────────────────────────────────────────────────────
+
+  const anonymousFleet = document.getElementById('anonymous-fleet');
+  const anonymousStatus = document.getElementById('anonymous-fleet-status');
+  const anonymousDialog = document.getElementById('anonymous-dialog');
+
+  function renderAnonymousFleet({ anonymousFleet: on, anonymousFleetMembers: count }) {
+    anonymousFleet.checked = on === 'true';
+    const members = count === 1 ? '1 member has' : count + ' members have';
+    anonymousStatus.textContent = !count ? '' : on === 'true'
+      ? members + ' also asked for this in their own app, so the fleet stays anonymous if you turn this off.'
+      : 'The fleet is anonymous now, because ' + members + ' asked for this in their own app.';
+  }
+
+  async function saveAnonymousFleet(on) {
+    await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ anonymousFleet: on }) });
+    renderAnonymousFleet(await api('/api/settings'));
+    refreshSlow();
+  }
+
+  anonymousFleet.addEventListener('change', async () => {
+    if (anonymousFleet.checked) {
+      anonymousFleet.checked = false; // until it is confirmed
+      document.getElementById('anonymous-error').textContent = '';
+      anonymousDialog.showModal();
+      return;
+    }
+    try {
+      await saveAnonymousFleet(false);
+      if (!anonymousStatus.textContent) anonymousStatus.textContent = 'Saved. Ships have their owners again.';
+    } catch (err) {
+      anonymousFleet.checked = true;
+      if (!handleAuthError(err)) anonymousStatus.textContent = 'Could not save. Try again in a moment.';
+    }
+  });
+  document.getElementById('anonymous-cancel').addEventListener('click', () => anonymousDialog.close());
+  document.getElementById('anonymous-confirm').addEventListener('click', async e => {
+    e.target.disabled = true;
+    try {
+      await saveAnonymousFleet(true);
+      anonymousDialog.close();
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('anonymous-error').textContent = 'Not saved: ' + err.message;
+    } finally { e.target.disabled = false; }
+  });
+
+  // ── Start with Windows ─────────────────────────────────────────────────────
+
+  document.getElementById('windows-start').addEventListener('change', async e => {
+    const on = e.target.checked;
+    e.target.disabled = true;
+    try {
+      await api('/api/start-with-windows', { method: 'PATCH', body: JSON.stringify({ enabled: on }) });
+      el('windows-status').textContent = on ? 'Saved. The server starts the next time you sign in.' : 'Saved. The server no longer starts by itself.';
+    } catch (err) {
+      e.target.checked = !on;
+      if (!handleAuthError(err)) el('windows-status').textContent = 'Not saved: ' + err.message;
+    } finally { e.target.disabled = false; }
   });
 
   const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
@@ -511,7 +738,7 @@
 
   function handleAuthError(e) {
     if (e.status === 401) {
-      signOut('That token isn\'t valid.', 'error');
+      signOut(e.message, 'error');
       return true;
     }
     return false;
@@ -532,7 +759,7 @@
 
       document.getElementById('server-info').innerHTML =
         '<span>' + esc(health.serverId) + '</span> · uptime ' +
-        Math.floor(health.uptimeSeconds / 60) + 'm';
+        fmtUptime(health.uptimeSeconds);
 
       document.getElementById('stats-row').innerHTML = [
         ['Members',          health.memberCount],
@@ -582,27 +809,29 @@
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [members, requests, deleted, ships, blueprints, ops] = await Promise.all([
+      const [members, requests, deleted, ships, blueprints, ops, settings] = await Promise.all([
         api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
         isAdmin ? api('/api/requests') : [],
         isAdmin ? api('/api/deleted-members') : { count: 0 },
         api('/api/members/ships'),
         api('/api/blueprints'),
         api('/api/ops'),
+        api('/api/settings'),
         refreshLeaderboard(),
       ]);
 
       renderPending(requests);
-      renderMembers(members);
+      renderMembers(members, settings.fleetIsAnonymous);
       renderDeleted(deleted);
       renderOps(ops);
 
+      document.getElementById('ships-anonymous').hidden = !settings.fleetIsAnonymous;
       renderRows('ships-table', 'ships-empty', ships, s =>
         '<td>' + esc(s.name) + '</td>' +
         '<td>' + esc(s.type) + '</td>' +
         '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
         '<td>' + esc(s.count) + '</td>' +
-        '<td>' + esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) + '</td>'
+        '<td>' + (s.owners.length ? esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) : '—') + '</td>'
       );
 
       renderRows('blueprints-table', 'blueprints-empty', blueprints, b =>

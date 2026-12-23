@@ -13,8 +13,11 @@ export interface GameWipe {
   shipsBefore: string | null;
 }
 
+export interface WipedParts { blueprints: boolean; ships: boolean }
+
 interface SavedWipe extends GameWipe {
   at: string;
+  cleared?: WipedParts; // missing on wipes from version 2.0
   previous: Pick<GameWipe, 'blueprintsBefore' | 'shipsBefore'> | null; // null once undone
 }
 
@@ -36,12 +39,18 @@ export async function getGameWipe(): Promise<GameWipe | null> {
   return wipe && { id: wipe.id, blueprintsBefore: wipe.blueprintsBefore, shipsBefore: wipe.shipsBefore };
 }
 
-/** The wipe that can be undone, or null. */
-export async function lastGameWipe() {
+/** The wipe that can be undone and what it cleared, or null. */
+export async function lastGameWipe(): Promise<{ at: string } & WipedParts | null> {
   const wipe = await read();
   if (!wipe?.previous) return null;
-  const { at, blueprintsBefore, shipsBefore } = wipe;
-  return { at, blueprintsBefore, shipsBefore };
+  const { at, previous } = wipe;
+  return {
+    at,
+    ...(wipe.cleared ?? {
+      blueprints: wipe.blueprintsBefore !== previous.blueprintsBefore,
+      ships: wipe.shipsBefore !== previous.shipsBefore,
+    }),
+  };
 }
 
 /** A time without a zone comes from SQLite and is UTC. */
@@ -59,13 +68,13 @@ const OLD_BLUEPRINTS = 'FROM member_blueprints WHERE julianday(discovered_at) IS
 /** How much a wipe at this time would clear, over all members. */
 export async function countGameWipe(wipedAt: string) {
   const blueprints = await db.get(`SELECT COUNT(*) AS count ${OLD_BLUEPRINTS}`, [wipedAt]);
-  const ships = await db.get('SELECT COUNT(*) AS count FROM member_ships');
+  const ships = await db.get('SELECT (SELECT COUNT(*) FROM member_ships) + (SELECT COUNT(*) FROM anonymous_ships) AS count');
   return { blueprints: blueprints.count as number, ships: ships.count as number };
 }
 
 const later = (a: string | null, b: string) => (a && a > b ? a : b);
 
-export async function wipeGameData(wipedAt: string, choice: { blueprints: boolean; ships: boolean }) {
+export async function wipeGameData(wipedAt: string, choice: WipedParts) {
   const before = await read();
   const previous = { blueprintsBefore: before?.blueprintsBefore ?? null, shipsBefore: before?.shipsBefore ?? null };
   const cleared = await countGameWipe(wipedAt);
@@ -73,20 +82,22 @@ export async function wipeGameData(wipedAt: string, choice: { blueprints: boolea
     save({
       id: crypto.randomUUID(),
       at: new Date().toISOString(),
+      cleared: { blueprints: choice.blueprints, ships: choice.ships },
       blueprintsBefore: choice.blueprints ? later(previous.blueprintsBefore, wipedAt) : previous.blueprintsBefore,
       shipsBefore: choice.ships ? later(previous.shipsBefore, wipedAt) : previous.shipsBefore,
       previous,
     }),
     ...(choice.blueprints ? [{ sql: `DELETE ${OLD_BLUEPRINTS}`, args: [wipedAt] }] : []),
-    ...(choice.ships ? [{ sql: 'DELETE FROM member_ships', args: [] }] : []),
+    ...(choice.ships ? ['member_ships', 'anonymous_ships'].map(table => ({ sql: `DELETE FROM ${table}`, args: [] })) : []),
   ]);
   return { blueprints: choice.blueprints ? cleared.blueprints : 0, ships: choice.ships ? cleared.ships : 0 };
 }
 
-/** Accepts everything again, and has the apps send it. Returns false if there is nothing to undo. */
-export async function undoGameWipe(): Promise<boolean> {
+/** Accepts what the last wipe cleared again, and has the apps send it. Returns what that was, or null if there is nothing to undo. */
+export async function undoGameWipe(): Promise<WipedParts | null> {
   const wipe = await read();
-  if (!wipe?.previous) return false;
+  const last = await lastGameWipe();
+  if (!wipe?.previous || !last) return null;
   await db.batch([save({ ...wipe, ...wipe.previous, id: crypto.randomUUID(), previous: null })]);
-  return true;
+  return { blueprints: last.blueprints, ships: last.ships };
 }

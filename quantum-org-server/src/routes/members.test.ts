@@ -93,6 +93,27 @@ async function main(): Promise<void> {
   await admin('PATCH', '/settings', { personalTokensOnly: true });
   assert.equal((await shared('GET', '/members')).status, 401);
   assert.equal((await own('GET', '/members')).status, 200);
+
+  // Someone new can't upload then, so an officer adds them, which gives them a token right away.
+  assert.equal((await shared('POST', '/upload/hangar', hangar('Zed', 'Aurora'))).status, 401);
+  assert.equal(await member('Zed'), undefined);
+  assert.equal((await own('POST', '/members', { username: 'Zed' })).status, 403);
+  assert.equal((await admin('POST', '/members', { username: '  ' })).status, 400);
+  const added = await admin('POST', '/members', { username: ' Zed ' });
+  assert.equal(added.status, 201);
+  assert.equal(added.body.serverId, 'test');
+  assert.equal((await as(added.body.token)('POST', '/upload/hangar', hangar('Zed', 'Aurora'))).status, 200);
+  assert.equal((await member('Zed')).status, 'approved');
+  assert.equal((await member('Zed')).ship_count, 1);
+  // Adding an existing name never hands out a token for it.
+  for (const name of ['zed', 'Ana', 'Eve']) assert.equal((await admin('POST', '/members', { username: name })).status, 409);
+  assert.equal((await own('GET', '/members')).status, 200);
+  // A deleted member can be added again.
+  await admin('DELETE', `/members/${(await member('Zed')).id}`);
+  const again = await admin('POST', '/members', { username: 'Zed' });
+  assert.equal(again.status, 201);
+  assert.equal((await as(again.body.token)('POST', '/upload/hangar', hangar('Zed'))).status, 200);
+
   await admin('PATCH', '/settings', { personalTokensOnly: false });
   assert.equal((await shared('GET', '/members')).status, 200);
 

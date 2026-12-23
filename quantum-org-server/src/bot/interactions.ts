@@ -1,5 +1,6 @@
 import { Interaction } from 'discord.js';
 import { commands } from './commands';
+import { handleSettingsButton } from './commands/settings';
 import { handleWipeButton } from './commands/wipe';
 import { handleOpButton, handleShipPick } from './ops';
 import { handleRequestButton } from './requests';
@@ -15,6 +16,7 @@ export async function handleInteraction(interaction: Interaction): Promise<void>
     if (interaction.customId.startsWith('request:')) await handleRequestButton(interaction);
     if (interaction.customId.startsWith('op:')) await handleOpButton(interaction);
     if (interaction.customId.startsWith('wipe:')) await handleWipeButton(interaction);
+    if (interaction.customId.startsWith('settings:')) await handleSettingsButton(interaction);
   } else if (interaction.isStringSelectMenu() && interaction.customId.startsWith('op:pick:')) {
     await handleShipPick(interaction);
   }

@@ -1,8 +1,9 @@
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { BalancePrompts } from './BalancePrompts';
-import { OrgWipePrompt } from './OrgWipePrompt';
+import { OrgWipePrompt, UnsharedShips } from './OrgWipePrompt';
 import { ErrorMessages } from './ErrorMessages';
+import { RefineryAlerts } from './RefineryAlerts';
 import { UpdateNotice } from './UpdateNotice';
 
 export function Layout() {
@@ -13,6 +14,8 @@ export function Layout() {
         <div className="p-6 max-w-7xl mx-auto">
           <UpdateNotice />
           <OrgWipePrompt />
+          <UnsharedShips />
+          <RefineryAlerts />
           <BalancePrompts />
           <Outlet />
         </div>

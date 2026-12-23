@@ -32,7 +32,7 @@ export function GameLogSettings({ settings }: { settings: any }) {
   return (
     <SettingsSection
       title="Game log"
-      description="Quantum Ledger watches the Star Citizen Game.log file and saves your blueprints and missions as you play LIVE. Test versions such as PTU are left out."
+      description="This works by itself for most people. Quantum Ledger watches the Star Citizen Game.log file and saves your blueprints and missions as you play LIVE. It also adds blueprints from the old logs the game keeps. Test versions such as PTU are left out."
       onSave={() => save.mutate()}
       saving={save.isPending}
       changed={logPath !== savedPath}
@@ -42,7 +42,7 @@ export function GameLogSettings({ settings }: { settings: any }) {
     >
       <Field
         label="Location"
-        hint="The Star Citizen folder, the LIVE folder or Game.log itself. Leave it blank to check the usual install folder."
+        hint="The Star Citizen folder, the LIVE folder or Game.log itself. Leave it blank unless the app can't find your game."
       >
         <input
           type="text"

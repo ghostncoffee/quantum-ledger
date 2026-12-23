@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
+import { countAnonymousMembers, isFleetAnonymous, updateFleet } from '../lib/anonymousFleet';
 import { getGameWipe } from '../lib/gameWipe';
 import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
@@ -7,7 +8,7 @@ import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
-const ALLOWED_KEYS = ['clanName', 'personalTokensOnly'] as const;
+const ALLOWED_KEYS = ['clanName', 'personalTokensOnly', 'anonymousFleet'] as const;
 
 router.get('/', async (_req, res) => {
   try {
@@ -16,10 +17,15 @@ router.get('/', async (_req, res) => {
       `SELECT key, value FROM server_settings WHERE key IN (${ALLOWED_KEYS.map(() => '?').join(',')})`,
       [...ALLOWED_KEYS],
     );
-    const map: Record<string, string> = { personalTokensOnly: 'false' };
+    const map: Record<string, string> = { personalTokensOnly: 'false', anonymousFleet: 'false' };
     for (const r of rows as any[]) map[r.key] = r.value;
     map.clanName = orgName(map.clanName);
-    res.json({ ...map, wipe: await getGameWipe() }); // apps look here for a wipe
+    res.json({
+      ...map,
+      wipe: await getGameWipe(), // apps look here for a wipe
+      fleetIsAnonymous: await isFleetAnonymous(),
+      ...(res.locals.isAdmin && { anonymousFleetMembers: await countAnonymousMembers() }),
+    });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -35,6 +41,7 @@ router.patch('/', requireAdmin, async (req, res) => {
         );
       }
     }
+    await updateFleet();
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

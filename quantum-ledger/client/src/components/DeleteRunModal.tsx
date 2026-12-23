@@ -11,6 +11,7 @@ interface RunDeletion {
   sales: { count: number; total: number };
   totals: { income: number; expenses: number; crewPayouts: number };
   stock: { id: number; item: string; from: number; to: number }[];
+  missions: { count: number; total: number };
   ledgerEntries: number;
 }
 
@@ -91,6 +92,12 @@ export function DeleteRunModal({ run, onClose, onDeleted }: DeleteRunModalProps)
                   ))}
                 </ul>
               </div>
+            )}
+            {data.missions.count > 0 && (
+              <p>
+                {data.missions.count === 1 ? '1 mission payout' : `${data.missions.count} mission payouts`} from the game
+                log, worth {fmtCurrency(data.missions.total, run.currency)}, will stay in your totals without a run.
+              </p>
             )}
             {data.ledgerEntries > 0 && (
               <p>

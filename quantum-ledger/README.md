@@ -13,7 +13,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations |
-| **Refining** | Session queuing with timers, actual vs expected yield, auto-adds output to inventory |
+| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
@@ -22,7 +22,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking |
-| **Crew** | Members, roles, payout percentages, earnings history |
+| **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
@@ -54,13 +54,36 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 >
-> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-2.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-3.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+
+### Back up and restore
+
+**Settings → Back up and restore → Back up** saves all your data to one file. Keep it on another disk or in cloud storage, so that you still have it if this disk breaks.
+
+To move to a new PC, install the app there, click **Restore…** and pick the file. The app shows what is in it before anything changes.
+
+- **Restoring replaces everything in the app.** It doesn't add to what is there. Your data from before is saved first as `backup-before-restore-….db` in the folder above, and **Undo last restore…** brings it back. Those copies stay until you undo the restore or delete them.
+- **Your org's auth token and the telemetry passphrase aren't in the file.** On a new PC, org sync and telemetry stay off until you enter them again. On a PC where they are already set up, those settings stay as they are.
+- **The file isn't encrypted.** Anyone who has it can read your runs, crew names and accounting.
+- A backup from an older version works in a newer one, but one from a newer version may need you to update first.
 
 ### New versions
 
-When a new version is out, the app shows a notice with a link to its download. It doesn't update itself: download the same kind of file as before, close the app and install or run the new one. Your data stays where it is.
+When a new version is out, the app shows a notice. Nothing is downloaded or installed until you click **Update now**. Your data stays where it is.
 
-To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
+| You use | What happens |
+|---|---|
+| Windows installer | **Update now** downloads the new version, installs it and opens the app again. If you installed it for all users, Windows asks for permission first |
+| Windows portable, Linux AppImage | **Update now** replaces the file you open, so shortcuts keep working. It also keeps its name, even if that has the old version number in it. The version you have is on the **About** page |
+| Linux `.deb`, macOS | **Download** gets the right file for your computer. Close the app and install it as before. The app can't do this part itself: a `.deb` needs an administrator, and macOS only allows it for signed apps |
+
+After the download the app counts down 10 seconds before it restarts, and you can choose **Not now**. It doesn't restart by itself while a run is active or you are filling something in. An update you put off is installed when you close the app.
+
+The app only installs files from [this project's releases](https://github.com/ghostncoffee/quantum-ledger/releases), over an encrypted connection, and only if the file's SHA-256 matches the one GitHub lists for it. That protects against a damaged or swapped download. The files aren't signed, so it doesn't protect you if someone takes over the project's GitHub account and publishes a release there.
+
+Version 2.0 only links to the download, so update from it by hand once.
+
+To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data, also when it downloads an update. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
 
 ### Unsigned builds
 
@@ -119,12 +142,19 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
 - Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
 - A log that doesn't say which version wrote it is skipped too, and the app tells you.
-- To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
-- A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission. It isn't linked to a run, so it doesn't change a run's profit.
+- The game keeps its old logs in a `logbackups` folder. The app finds them when it starts and when you change the location in Settings, and adds the blueprints in them. Each log is read once.
+  - Only blueprints are added this way. Old missions can also add income to Accounting, so those are left for you to import.
+  - If you lost blueprints in a game wipe, enter it in **Settings → Wipe…** to clear the ones from before it.
+- To read old missions too, or logs you keep elsewhere, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- A blueprint you remove stays removed when the app reads logs by itself. Importing a log yourself brings it back.
+- A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission.
+  - A mission that finishes while one run is going on is linked to that run, and its payout counts in the run's profit. If several runs were going on, or none, you choose: use **Link to run** on Contracts, or the run's **Contracts** tab.
+  - A linked payout still counts once in your totals. If you delete the run, the mission and its payout stay.
+  - Missions that finished before you updated to 2.1 aren't linked until you link them.
   - The payout comes from the log's "Awarded … aUEC" line. Current versions of the game often don't write that line. With [Game Telemetry](#game-telemetry-optional) on, the app then uses a balance rise within seconds of the mission's end, and marks it "from your balance".
   - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
   - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
-  - Payouts from test versions or from before your last wipe are left out, and payouts from the log or your balance are never sent to the org server.
+  - Payouts from test versions or from before your last full wipe are left out, and payouts from the log or your balance are never sent to the org server.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
 
 ---
@@ -151,15 +181,19 @@ The origin stays on your computer. Org sync doesn't send it, and what you paid f
 
 ## After a game wipe
 
-**Settings → Wipe…** clears what you lost: blueprints, inventory items and in-game ships. Pick when the wipe was, and anything you got after it stays.
+**Settings → Wipe…** clears what you lost: blueprints, inventory items and in-game ships. Pick when the wipe was, and anything you got after it stays. If the wipe took only some of these, untick the rest.
+
+Instead of a date, you can pick the game version that brought the wipe. The list comes from the logs the game keeps, and only has versions you played on LIVE. The date then becomes the first time you started that version, so everything from older versions counts as wiped. If the game no longer has your first log of that version, check the date. On a new install, you can do this before there is anything to clear, to keep old blueprints out.
 
 - Pledged ships, runs, missions, crew, accounting and totals stay. Ships marked Not set stay too, so mark the ones you bought in game first.
 - Runs still show the ship you flew. Raw ore checked in at a station before the wipe disappears from Inventory, Refining and Locations, but stays on its run. Refinery jobs stay.
-- Reading older game logs doesn't bring the blueprints back.
+- Reading older game logs doesn't bring the blueprints back. After a wipe that didn't take blueprints, they are still added.
 - Ships and items saved before version 2.0 have no date, so they count as older than the wipe.
-- **Undo last wipe** brings everything back.
+- **Undo last wipe** brings back what that wipe cleared. If you wiped more than once, you can undo them one by one, the latest first.
 
-If your org's officers clear the org server after a wipe, the app asks whether to clear yours too. Until you answer, it leaves your in-game ships from before the wipe out of org sync.
+If your org's officers clear the org server after a wipe, the app asks whether to clear yours too, with the same parts ticked. Whatever you answer, the org doesn't get your old data back: its server leaves out blueprints from before its wipe, and the app doesn't send in-game ships from before it. Ships marked Not set from before the wipe aren't sent either, until you mark them as Pledge. If you got something after the wipe and it still isn't shared, ask an officer whether they entered the right date.
+
+Clearing only your own app removes the ships from your org's server too. Your blueprints stay there until an officer clears the server.
 
 ---
 
@@ -172,10 +206,23 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
 - Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
 - The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
+- **Hide who owns which ship** sends your ships under a random code instead of your handle, and without their nicknames. While you or anyone else in the org has it on, the server hides the owner of every ship, and only shows how many of each the org has. Whoever runs the server could still work out who sent what. The ships sent under the code are removed when you turn it or org sync off, or a month after the app last reached the server. It needs version 2.1 of the org server.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
-- If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried until the server has them, first after a minute and then less often, up to every 15 minutes; session and blueprint uploads are not queued or retried.
+- If the server is unreachable, the app continues working offline and the local record is always authoritative. Sessions, blueprints and ship changes it missed are kept and sent once it is back, also after an app restart. The app tries again after a minute and then less often, up to every 15 minutes. If you switch to another org's server, sessions the old one missed aren't sent to the new one.
 
-To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. If your org gave you a personal token, for example through `/token` in Discord, use that as the Auth Token. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
+To connect:
+
+1. Get your details from your org. If it has the Discord bot, type `/link` with your in-game name there, wait until an officer approves it, then type `/token`. Otherwise, ask an officer to send you them.
+2. In the app, open **Settings → Org sync** and tick **Share with my org**.
+3. Paste everything you got into any of the fields. That fills in all of them:
+   - **Server URL:** the address of your org's server. If it has a `#` and a long code at the end, that is how the app recognizes the server, so copy all of it
+   - **Auth token:** a long code that works like a password. Don't share it
+   - **Your handle:** your name in Star Citizen
+4. Choose **Connect**. If something is wrong, the app says what to check.
+
+The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
+
+An `https://` address is encrypted. Before the app sends your token to an `http://` address on the internet, it asks whether you want that, because others could read it on the way. A connection you already had keeps working.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
 

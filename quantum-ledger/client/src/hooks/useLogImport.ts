@@ -63,7 +63,7 @@ export function useLogImport(gameId: number | undefined) {
       if (testLogs) total.notes.push(`Skipped ${count(testLogs, 'log')} from test versions of the game (${[...testVersions].join(', ')}).`);
       if (unknownLogs) total.notes.push(`Skipped ${count(unknownLogs, 'log')} with no game version recorded.`);
       if (beforeWipe) total.notes.push(`Skipped ${count(beforeWipe, 'blueprint')} from before your last wipe.`);
-      if (payoutsBeforeWipe) total.notes.push(`Skipped ${count(payoutsBeforeWipe, 'payout')} from before your last wipe.`);
+      if (payoutsBeforeWipe) total.notes.push(`Skipped ${count(payoutsBeforeWipe, 'payout')} from before your last full wipe.`);
       if (payoutsAdded) total.notes.push(`Added ${count(payoutsAdded, 'mission payout')} to your income in Accounting.`);
       if (payoutsHeld) total.notes.push(`Left ${count(payoutsHeld, 'mission payout')} out of your income, because you may have logged the same money by hand. Check them on the Contracts page.`);
       setResult(total);
@@ -72,11 +72,7 @@ export function useLogImport(gameId: number | undefined) {
     } finally {
       setImporting(false);
       // Also after an error: the files before it were saved.
-      qc.invalidateQueries({ queryKey: ['missions'] });
-      qc.invalidateQueries({ queryKey: ['blueprints'] });
-      qc.invalidateQueries({ queryKey: ['blueprints-summary'] });
-      qc.invalidateQueries({ queryKey: ['ledger'] });
-      qc.invalidateQueries({ queryKey: ['accounting-summary'] });
+      qc.invalidateQueries();
     }
   };
 

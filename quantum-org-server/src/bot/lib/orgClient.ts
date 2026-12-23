@@ -46,10 +46,25 @@ export interface WeeklySummary extends ClanStats {
   leaders: { metric: string; unit: string; username: string; value: number }[];
 }
 
+export type PostCategory = 'summary' | 'blueprints' | 'approvals';
+
+export interface PostSetting {
+  enabled: boolean;
+  channelId: string | null;
+}
+
+export interface OrgSettings {
+  clanName: string;
+  personalTokensOnly: string; // 'true' or 'false', like the next one
+  anonymousFleet: string;
+  anonymousFleetMembers: number; // how many have it on themselves
+}
+
 export type AutomaticPost = { channelId: string; ids: number[] } & (
   | { category: 'summary'; items: WeeklySummary[] }
   | { category: 'blueprints'; items: { username: string; blueprints: string[] }[] }
   | { category: 'approvals'; items: MemberRequest[] }
+  | { category: 'reminders'; items: Operation[] }
 );
 
 export interface MemberRequest {
@@ -68,6 +83,8 @@ export interface LinkedMember {
   id: string;
   username: string;
   ships: { name: string; count: number }[];
+  /** `ships` is then empty. */
+  fleetIsAnonymous: boolean;
   blueprintCount: number;
   week: { metric: string; unit: string; rank: number; value: number }[];
 }
@@ -143,6 +160,13 @@ export async function confirmPosted(ids: number[]): Promise<void> {
   await request('POST', '/api/discord/posted', { ids });
 }
 
+export const fetchPostSettings = () =>
+  get<{ posts: Record<PostCategory, PostSetting>; nextSummaryAt: string }>('/api/discord');
+export const savePostSetting = (category: PostCategory, setting: PostSetting) =>
+  request('PATCH', '/api/discord', { [category]: setting });
+export const fetchOrgSettings = () => get<OrgSettings>('/api/settings');
+export const setAnonymousFleet = (anonymousFleet: boolean) => request('PATCH', '/api/settings', { anonymousFleet });
+
 export const fetchMembers = () => request<Member[]>('GET', '/api/members?status=all&limit=500');
 export const fetchRequests = () => request<MemberRequest[]>('GET', '/api/requests');
 
@@ -161,8 +185,17 @@ export const requestLink = (discordId: string, discordName: string, username: st
 export const fetchLinkedMember = (discordId: string) =>
   request<LinkedMember>('GET', `/api/discord/members/${discordId}`).catch(nullOn(404));
 
+/** What members fill in to connect their app. The address is null until an officer has set one. */
+export async function fetchServerDetails(): Promise<{ serverUrl: string | null; serverId: string }> {
+  const [connection, health] = await Promise.all([
+    get<{ serverUrl: string | null }>('/api/connection').catch(nullOn(404)),
+    get<{ serverId: string }>('/api/health'),
+  ]);
+  return { serverUrl: connection?.serverUrl ?? null, serverId: health.serverId };
+}
+
 export const createToken = (memberId: string) =>
-  request<{ token: string; replaced: boolean }>('POST', `/api/members/${memberId}/token`);
+  request<{ token: string; replaced: boolean; serverId: string }>('POST', `/api/members/${memberId}/token`);
 
 export const fetchOps = () => get<Operation[]>('/api/ops');
 export const createOp = (op: NewOperation) => request<Operation>('POST', '/api/ops', op);
@@ -180,6 +213,8 @@ export const fetchWipeCounts = (wipedAt: string) =>
   get<{ counts: { blueprints: number; ships: number } }>(`/api/wipe?wipedAt=${encodeURIComponent(wipedAt)}`);
 export const wipeGameData = (wipe: { wipedAt: string; blueprints: boolean; ships: boolean }) =>
   request<{ blueprints: number; ships: number }>('POST', '/api/wipe', wipe);
+/** Returns what comes back, or null if there is nothing to undo. */
+export const undoWipe = () => request<{ blueprints: boolean; ships: boolean }>('POST', '/api/wipe/undo').catch(nullOn(409));
 
 function nullOn(status: number) {
   return (err: unknown): null => {

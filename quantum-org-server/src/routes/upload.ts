@@ -9,6 +9,7 @@ import { MAX_AMOUNT } from '../lib/leaderboard';
 import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
 import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
+import { isFleetCode, looksLikeFleetCode, saveCodeShips, saveMemberShips } from '../lib/anonymousFleet';
 
 const blueprintsSchema = z.object({
   username: z.string().trim().min(1).max(64),
@@ -27,6 +28,7 @@ const hangarSchema = z.object({
     type: z.string().trim().min(1).max(64),
     scu_capacity: z.number().nullable().optional(),
   })).max(500),
+  stop: z.boolean().default(false), // with a code: forget it
 });
 
 const router = Router();
@@ -37,6 +39,10 @@ const router = Router();
  * owner's name. Returns null after refusing the request.
  */
 async function touchMember(username: string, res: Response): Promise<{ id: string; username: string; status: string } | null> {
+  if (looksLikeFleetCode(username)) {
+    res.status(400).json({ error: 'Names that start with anonymous# are reserved for anonymous ships' });
+    return null;
+  }
   const member = res.locals.member
     ?? await db.get('SELECT id, username, status FROM members WHERE username = ?', [username]);
   if (member) {
@@ -206,31 +212,30 @@ router.post('/blueprints', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// POST /hangar — replace a member's ship list wholesale
+// POST /hangar — replace a member's ship list wholesale. The username can also be a
+// code, see lib/anonymousFleet.ts. The server can't tell whose it is, so an app only sends one
+// after an upload under its own name was answered with `approved`.
 router.post('/hangar', async (req, res) => {
   const parsed = hangarSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
     return;
   }
-  const { ships } = parsed.data;
+  const { ships, stop } = parsed.data;
 
   try {
+    // Nothing here may point to the member: not the token's owner, last_seen, or the log.
+    if (isFleetCode(parsed.data.username)) {
+      await saveCodeShips(parsed.data.username, stop ? null : ships);
+      res.status(200).json({ ok: true, count: ships.length });
+      return;
+    }
+
     const member = await touchMember(parsed.data.username, res);
     if (!member) return;
-    const { username } = member;
-
-    await db.batch([
-      { sql: 'DELETE FROM member_ships WHERE member_id = ?', args: [member.id] },
-      ...ships.map(ship => ({
-        sql: `INSERT INTO member_ships (member_id, name, nickname, type, scu_capacity)
-              VALUES (?, ?, ?, ?, ?)`,
-        args: [member.id, ship.name, ship.nickname ?? null, ship.type, ship.scu_capacity ?? null],
-      })),
-    ]);
-
-    logger.info(`Hangar synced for ${username}: ${ships.length} ship(s)`);
-    res.status(200).json({ ok: true, count: ships.length });
+    await saveMemberShips(member.id, ships);
+    // Not logged by name: an app that uses a code sends an empty list first, so it would show whose code follows.
+    res.status(200).json({ ok: true, count: ships.length, approved: member.status === 'approved' });
   } catch (e: unknown) { routeError(res, e); }
 });
 

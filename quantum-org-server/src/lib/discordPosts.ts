@@ -1,6 +1,7 @@
 import { db } from '../db';
 import { getClanStats } from './clanStats';
 import { getLeaderboard } from './leaderboard';
+import { collectReminders } from './ops';
 
 // The server decides what to post and where. The Discord bot collects it from
 // here once a minute, so posts wait in the database while the bot is offline.
@@ -90,7 +91,7 @@ async function weeklySummary() {
   };
 }
 
-/** Everything waiting to be posted, grouped so that each category becomes one message. */
+/** Everything waiting to be posted, grouped so that each category becomes one message. Operation reminders are one each. */
 export async function collectPosts() {
   const settings = await getPostSettings();
 
@@ -105,7 +106,7 @@ export async function collectPosts() {
   await db.run(`DELETE FROM discord_posts WHERE category = 'approvals' AND json_extract(payload, '$.id')
                 NOT IN (SELECT id FROM members WHERE status = 'pending' UNION SELECT discord_id FROM link_requests)`);
 
-  const posts = [];
+  const posts: object[] = await collectReminders();
   for (const category of CATEGORIES) {
     const { enabled, channelId } = settings[category];
     if (!enabled || !channelId) continue;

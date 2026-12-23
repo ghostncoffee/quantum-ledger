@@ -9,10 +9,11 @@
 <body>
   <div id="auth-gate">
     <h1>Quantum Org Server</h1>
-    <p class="empty">Enter the admin token to manage the org, or the org's shared token to look around.</p>
-    <input type="password" id="token-input" placeholder="Admin or shared token" autocomplete="off" />
+    <p class="empty">Enter the admin token to manage the org, or a member's token to look around.</p>
+    <input type="password" id="token-input" placeholder="Admin or member token" autocomplete="off" />
     <div><button id="token-save">Connect</button></div>
     <div id="auth-status"></div>
+    <p class="hint err-text" id="auth-unencrypted" hidden>This page isn't encrypted, so others on the way to the server could read your token. <a id="auth-encrypted-link">Open it encrypted</a> instead. Your browser warns that it doesn't know the server's certificate. That is expected if you have no domain name.</p>
   </div>
 
   <div id="dashboard" hidden>
@@ -27,6 +28,14 @@
     <div id="view-only" class="notice" hidden>
       <span><strong>View only.</strong> You're signed in with a member token. Approving members and changing settings needs the admin token, which is <code>ADMIN_TOKEN</code> in the <code>.env</code> file in the server's data folder.</span>
       <button id="admin-sign-in" class="btn-plain">Use admin token</button>
+    </div>
+
+    <div id="token-nudge" class="notice" hidden>
+      <span id="token-nudge-text"></span>
+      <div>
+        <button id="token-nudge-open" class="btn-plain">Open settings</button>
+        <button id="token-nudge-hide" class="btn-plain">Hide</button>
+      </div>
     </div>
 
     <nav class="tab-bar">
@@ -100,8 +109,14 @@
         <h2>Approved Members</h2>
         <div id="new-token" class="token-box" hidden>
           <label for="new-token-value" id="new-token-label"></label>
-          <div><input type="text" id="new-token-value" readonly /><button id="new-token-done" class="btn-plain">Done</button></div>
+          <div><textarea id="new-token-value" rows="4" readonly></textarea><button id="new-token-done" class="btn-plain">Done</button></div>
         </div>
+        <form id="add-form" class="inline-form admin-only" hidden>
+          <input type="text" id="add-name" maxlength="64" placeholder="Their in-game handle" aria-label="In-game handle of the new member" required />
+          <button type="submit" class="btn-plain">Add member</button>
+        </form>
+        <p class="hint admin-only" id="add-hint" hidden>This approves them and creates their own token. With the Discord bot, people can also join with <code>/link</code>, and then get their token with <code>/token</code>.</p>
+        <p class="err-text" id="add-error" role="alert"></p>
         <table id="members-table">
           <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only">Actions</th></tr></thead>
           <tbody></tbody>
@@ -145,6 +160,7 @@
       <!-- Ships -->
       <section class="panel tab-content" id="tab-ships">
         <h2>Org Hangar</h2>
+        <p class="hint" id="ships-anonymous" hidden>The fleet is anonymous, so it doesn't show who owns which ship.</p>
         <table id="ships-table">
           <thead><tr><th>Ship</th><th>Type</th><th>SCU</th><th>Count</th><th>Owners</th></tr></thead>
           <tbody></tbody>
@@ -183,17 +199,77 @@
           </div>
         </form>
 
+        <div id="windows-section" hidden>
+          <div class="section-divider"></div>
+          <h2>Start with Windows</h2>
+          <label class="post-toggle">
+            <input type="checkbox" id="windows-start" />
+            <span><strong>Start this server when you sign in to Windows</strong><small>Brings the server and its Discord bot back after a restart, in a minimized window. It waits until the Windows user who runs the server has signed in.</small></span>
+          </label>
+          <p class="hint" id="windows-status" role="status"></p>
+        </div>
+
         <div class="section-divider"></div>
-        <h2>Member tokens</h2>
+        <h2>Secure connection</h2>
+        <p class="hint">Sets up the address members fill in as <strong>Server URL</strong>. With it, nobody in between can read what the app sends.</p>
+        <form id="connection-form" class="settings-form">
+          <label class="post-toggle">
+            <input type="radio" name="connection-kind" value="own" />
+            <span><strong>I don't have a domain name</strong><small>Uses this server's own certificate. Nothing to install. Members need version 2.1 of the app.</small></span>
+          </label>
+          <label class="post-toggle">
+            <input type="radio" name="connection-kind" value="domain" />
+            <span><strong>I have a domain name</strong><small>Works with every version of the app. Needs an HTTPS proxy in front of this server. <a href="https://github.com/ghostncoffee/quantum-ledger/blob/main/quantum-org-server/README.md#secure-connection" target="_blank" rel="noopener">How to set that up</a></small></span>
+          </label>
+          <div class="form-group">
+            <label for="connection-address" id="connection-label"></label>
+            <input type="text" id="connection-address" maxlength="300" required />
+            <p class="hint" id="connection-hint"></p>
+          </div>
+          <div class="form-actions">
+            <button type="submit">Save</button>
+            <span id="connection-saved" role="status"></span>
+          </div>
+        </form>
+        <div id="connection-result" class="token-box" hidden>
+          <label for="connection-url">Give members this Server URL. They need all of it.</label>
+          <div><input type="text" id="connection-url" readonly /><button type="button" id="connection-copy" class="btn-plain">Copy</button></div>
+          <p class="hint" id="connection-url-hint">The part after the # is how the app recognizes this server. Members who already use the http:// address stay connected, and are encrypted once they switch to this one.</p>
+        </div>
+        <p class="hint err-text" id="connection-proxy" hidden>This page came through a proxy that the server doesn't know, so members with the shared token all count as one person for the request limits. If it is your proxy, add <code id="connection-proxy-setting"></code> to the server's <code>.env</code> file and restart the server.</p>
+
+        <div class="section-divider"></div>
+        <h2 id="member-tokens">Member tokens</h2>
         <label class="post-toggle">
           <input type="checkbox" id="personal-only" />
-          <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first.</small></span>
+          <span><strong>Only accept personal tokens</strong><small>Stops members posing as each other, and strangers with the shared token asking to join. The shared token then stops working in every app and in this dashboard.</small></span>
         </label>
+        <p class="hint" id="personal-only-missing"></p>
         <p class="hint" id="personal-only-status"></p>
 
         <div class="section-divider"></div>
+        <h2>Anonymous fleet</h2>
+        <label class="post-toggle">
+          <input type="checkbox" id="anonymous-fleet" />
+          <span><strong>Hide who owns which ship</strong><small>Everyone still sees how many of each ship the org has. A member can also turn this on for the whole org in their own app.</small></span>
+        </label>
+        <p class="hint" id="anonymous-fleet-status" role="status"></p>
+
+        <dialog id="anonymous-dialog" aria-labelledby="anonymous-title">
+          <h2 id="anonymous-title">Make the fleet anonymous?</h2>
+          <p>The server removes the owner's name from every ship, and from ships that apps send from now on. <code>/ship</code> no longer shows owners, and <code>/me</code> and <strong>Bring a ship</strong> no longer list anyone's ships.</p>
+          <p>Ships people already added to an operation stay there.</p>
+          <p>You can turn it off again. Owners then come back, unless a member has turned this on in their own app. Whoever runs this server could still work out who owns what.</p>
+          <p class="err-text" id="anonymous-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="button" class="btn-reject" id="anonymous-confirm">Hide owners</button>
+            <button type="button" class="btn-plain" id="anonymous-cancel" autofocus>Cancel</button>
+          </div>
+        </dialog>
+
+        <div class="section-divider"></div>
         <h2>After a game wipe</h2>
-        <p class="hint">Clears the blueprints and in-game ships that a wipe took from everyone. Sessions, leaderboards, totals, members and operations stay.</p>
+        <p class="hint">Clears what a wipe took from everyone: blueprints, in-game ships or both. Sessions, leaderboards, totals, members and operations stay.</p>
         <div class="form-actions">
           <button type="button" class="btn-reject" id="wipe-open">Wipe…</button>
           <button type="button" class="btn-plain" id="wipe-undo" hidden>Undo</button>
@@ -208,15 +284,16 @@
               <input type="datetime-local" id="wipe-time" required />
               <p class="hint">Blueprints unlocked after this stay.</p>
             </div>
+            <p>What was wiped? Untick what everyone kept.</p>
             <label class="post-toggle">
               <input type="checkbox" id="wipe-blueprints" />
               <span><strong id="wipe-blueprints-label"></strong><small>Apps can't upload the older ones again.</small></span>
             </label>
             <label class="post-toggle">
               <input type="checkbox" id="wipe-ships" />
-              <span><strong id="wipe-ships-label"></strong><small>The server doesn't know which ships were pledged, so it clears them all. Members' apps send theirs again within a few minutes while they're open, without the in-game ships from before the wipe. That needs version 2.0 of the app.</small></span>
+              <span><strong id="wipe-ships-label"></strong><small>The server doesn't know which ships were pledged, so it clears them all. Members' apps send theirs again within a few minutes while they're open, without the in-game ships from before the wipe. That needs version 2.1 of the app. Older ones can send wiped ships back.</small></span>
             </label>
-            <p>This doesn't change what members have in their own app. The app asks them to clear that too.</p>
+            <p>This doesn't change what members have in their own app. The app asks them to clear that too. Inventory is only in their apps, so there is nothing to clear here if a wipe took just that.</p>
             <p class="err-text" id="wipe-error" role="alert"></p>
             <div class="form-actions">
               <button type="submit" class="btn-reject" id="wipe-confirm">Clear</button>

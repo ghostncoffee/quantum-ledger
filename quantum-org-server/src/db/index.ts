@@ -2,7 +2,7 @@ import { createClient, type Client } from '@libsql/client';
 import fs from 'fs';
 import path from 'path';
 import { config } from '../config/env';
-import { backUpAndMigrate, backupPath } from './backup';
+import { backUpAndMigrate, backupPaths } from './backup';
 
 if (!fs.existsSync(config.dataDir)) fs.mkdirSync(config.dataDir, { recursive: true });
 
@@ -92,6 +92,20 @@ CREATE TABLE IF NOT EXISTS member_ships (
 
 CREATE INDEX IF NOT EXISTS idx_ships_member ON member_ships(member_id);
 
+CREATE TABLE IF NOT EXISTS anonymous_codes (
+  code TEXT PRIMARY KEY,
+  seen_on TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS anonymous_ships (
+  owner TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  scu_capacity REAL,
+  PRIMARY KEY (owner, position)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS member_blueprints (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
@@ -167,10 +181,30 @@ CREATE TABLE IF NOT EXISTS server_settings (
 );
 `;
 
-export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+/** Returns whether this server is new, so it has no data from an earlier start. */
+export async function initDb(): Promise<boolean> {
+  // Without this, deleted rows stay readable in the file until something overwrites them.
+  await client.execute('PRAGMA secure_delete = ON');
+  const isNew = await backUpAndMigrate(client, DB_PATH, migrate);
+  await cleanOnce();
+  return isNew;
+}
 
-/** The copy from before an update still names members whose data is deleted later. */
-export const deleteBackup = () => fs.rmSync(backupPath(DB_PATH), { force: true });
+/** Clears what earlier versions deleted but left readable in the file, such as old ship lists. */
+async function cleanOnce(): Promise<void> {
+  if (await db.get("SELECT 1 AS yes FROM server_settings WHERE key = 'databaseCleaned'")) return;
+  try {
+    await db.run('VACUUM');
+    await db.run("INSERT INTO server_settings (key, value) VALUES ('databaseCleaned', 'true')");
+  } catch (err) {
+    console.error('[db] Could not clean up the database file. Trying again at the next start:', err);
+  }
+}
+
+export const backupFiles = () => backupPaths(DB_PATH);
+
+/** Copies from before updates still name members whose data is deleted later. */
+export const deleteBackups = () => backupFiles().forEach(file => fs.rmSync(file, { force: true }));
 
 async function migrate(): Promise<void> {
   await db.exec(CREATE_TABLES);
@@ -183,6 +217,8 @@ async function migrate(): Promise<void> {
   await db.run("ALTER TABLE members ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'")
     .catch(() => { /* column already exists — safe to ignore */ });
   await db.run('ALTER TABLE members ADD COLUMN discord_id TEXT')
+    .catch(() => { /* column already exists — safe to ignore */ });
+  await db.run('ALTER TABLE ops ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0')
     .catch(() => { /* column already exists — safe to ignore */ });
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_members_discord ON members(discord_id)');
 }

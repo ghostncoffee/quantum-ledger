@@ -19,13 +19,19 @@ The bot registers its commands itself. **Turn off** stops it and keeps the setti
 The server starts the bot along with itself, and starts it again if it stops. The bot is a separate process, so a problem in it doesn't affect the server.
 
 - **Docker:** the bot also comes back after a reboot, like the server.
-- **Windows .exe:** the bot is online while the program is running.
+- **Windows .exe:** the bot is online while the program is running. To have both come back after a restart, switch on [Start with Windows](README.md#option-b--windows-exe-no-docker--no-nodejs-required).
 
 ### If you already run the bot separately
 
 Earlier versions had the bot as its own project and Docker image, `quantum-discord-bot`. That image no longer gets updates. To switch, stop it first, then follow the setup from step 3 with the same token. Don't run both, because both would answer every command.
 
 To run the bot on another machine than the server, start the server's program there with `--bot` (`node dist/index.js --bot`) and set `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, `ORG_SERVER_URL` and `ORG_SERVER_ADMIN_TOKEN`, and optionally `DISCORD_OFFICER_ROLE_ID` and `ORG_TIMEZONE`. Leave the bot off in the dashboard then.
+
+---
+
+## Joining through Discord
+
+A new member uses `/link` with their in-game handle, an officer approves it, and `/token` then gives them everything to paste into the app, including their own token. `/servername` shows the server's address and these steps. They don't have to connect the app first. See [Adding members](README.md#adding-members).
 
 ---
 
@@ -36,31 +42,38 @@ To run the bot on another machine than the server, start the server's program th
 | `/stats [period]` | Org-wide activity summary (sessions logged, active members, activity breakdown). `period` is `today`, `week` (default), `month`, or `all_time`. |
 | `/leaderboard [board] [period]` | Top 10 members by `sessions` (default), `payout`, `hauling`, `contract`, `mining`, `salvage` or `refining`, over the same periods as `/stats`. |
 | `/fleet` | List every ship type available across the org's hangars, with counts and SCU capacity. |
-| `/ship <name>` | Who in the org owns the closest-matching ship. |
+| `/ship <name>` | Who in the org owns the closest-matching ship. Shows no owners while the [fleet is anonymous](README.md#anonymous-fleet). |
 | `/blueprint [name]` | Without `name`, list every unlocked blueprint and who has it. With `name`, show who has unlocked the closest-matching blueprint. |
 | `/op list` | Upcoming operations. |
 | `/op create <title> <start> [roles] [description] [hours]` | Officers: post an operation with sign-up buttons in this channel. `start` is like `2026-12-27 20:00`, and `roles` like `Pilot:2, Gunner:4, Medic`. |
 | `/op cancel <operation>` | Officers: cancel an operation. |
 | `/link <name>` | Say which Quantum Ledger member you are. An officer confirms it. |
 | `/me` | Your own week, ranks and ships. Only you see it. |
-| `/token` | Get your own token for the app, replacing the one you had. Only you see it. |
+| `/servername` | The org server's address, and how to connect the app to it. Only you see it. Anyone in the Discord server can use it, so it never shows a token. |
+| `/token` | Get everything to paste into the app, with your own new token, which replaces the one you had. Only you see it. |
 | `/members pending` | Officers: approve or reject who is waiting. |
 | `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. To erase someone's data for good, use the dashboard. |
-| `/wipe [clear] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |
+| `/wipe clear [what] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |
+| `/wipe undo` | Officers: undo the last wipe. |
+| `/settings show` | Officers: the current settings. Only you see them. |
+| `/settings posts <post> <switch>` | Officers: switch an automatic post on in this channel, or off. |
+| `/settings anonymous-fleet <switch>` | Officers: hide or show who owns the org's ships. Switching it on says what changes and asks you to confirm. Owners stay hidden while any member has it on in their own app. |
 | `/help` | List all available commands and what they do. |
 
 ## Officers
 
-`/members`, `/op create`, `/op cancel`, `/wipe` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
+`/members`, `/op create`, `/op cancel`, `/wipe`, `/settings` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
 
 Before approving a `/link` request, check that the person really is that member. It lets them upload under that name.
 
 ## Operations
 
-`/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar. Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
+`/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar, unless the [fleet is anonymous](README.md#anonymous-fleet). Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
+
+Half an hour before the start, the bot pings everyone who signed up, once, in the same channel. An operation planned less than half an hour ahead gets no reminder. If the bot is offline at that moment, the reminder comes when it is back, unless the operation has started by then.
 
 ## Automatic posts
 
-The bot can post a weekly summary, new blueprint unlocks, and requests from people waiting for approval. Each has its own on/off switch and channel under **Settings**, and all are off to begin with. See [Discord posts](README.md#discord-posts) for when each one is sent.
+The bot can post a weekly summary, new blueprint unlocks, and requests from people waiting for approval. Each has its own on/off switch and channel under **Settings**, or with `/settings posts` in the channel you want, and all are off to begin with. See [Discord posts](README.md#discord-posts) for when each one is sent.
 
 The bot needs **View Channel**, **Send Messages** and **Embed Links** in those channels. The dashboard marks channels where it can't post.

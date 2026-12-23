@@ -13,8 +13,9 @@ Quantum Ledger is a free desktop app for Windows, Linux and macOS that tracks wh
 - **Follow your money:** see income, expenses and profit per run, and add entries of your own.
 - **Know what you have and where:** ore, cargo and items go into your inventory as you log them. **Locations** shows what is stored, refining or due at each place.
 - **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have.
-- **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. A mission's payout is added to your income when it's clear which mission it was for. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
+- **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. A mission's payout is added to your income when it's clear which mission it was for, and counts in the run you did it on. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
 - **Start over after a game wipe:** clear the blueprints, items and in-game ships you lost with one button, and undo it if needed. Org servers have the same for everyone's blueprints and ships.
+- **Keep your data safe:** back everything up to one file, and restore it on a new PC.
 - **Connect to the running game (optional, off by default):** fills in your location, records your balance at the start and end of a run, and offers to log money you spend.
 
 The [desktop app's README](quantum-ledger/README.md) explains each part.
@@ -24,14 +25,15 @@ The [desktop app's README](quantum-ledger/README.md) explains each part.
 An org leader can run this so that members' apps share their activity in one place.
 
 - **Dashboard:** an activity feed, org stats, and leaderboards for sessions, payout, hauling, contracts, mining, salvage and refining.
-- **Ships and blueprints:** see what the org has, and who has it.
-- **Members:** nobody shows up until an admin approves them. Admins can also remove members, delete their data and give each one a personal token.
+- **Ships and blueprints:** see what the org has, and who has it. If you prefer, hide who owns which ship.
+- **Members:** nobody shows up until an admin adds or approves them. Each member has their own token, so nobody can pose as someone else. Admins can also remove members and delete their data.
+- **Encrypted connections,** with or without a domain name.
 
 ### Discord bot (optional, part of the org server)
 
 - **Commands** for stats, leaderboards, ships and blueprints.
-- **Operations** that members sign up for with buttons.
-- **Officer commands** to approve, remove and restore members.
+- **Operations** that members sign up for with buttons, with a reminder half an hour before the start.
+- **Officer commands** to manage members, clear data after a game wipe and change settings.
 - **Automatic posts** for a weekly summary, new blueprints and approval requests. Each has its own switch.
 
 ## Download
@@ -57,9 +59,11 @@ Your data is stored locally:
 - **Linux**: `~/.config/Quantum Ledger/data/`
 - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 
+To move it to a new PC or keep a copy, [back it up to one file](quantum-ledger/README.md#back-up-and-restore).
+
 Nothing is uploaded unless you turn on org sync. It then sends your handle, completed sessions, blueprints and ships to your own org's server.
 
-The app asks GitHub when it starts and once a day whether a new version is out, without sending anything about you. You can [turn that off](quantum-ledger/README.md#new-versions).
+The app asks GitHub when it starts and once a day whether a new version is out, without sending anything about you. On Windows and with the Linux AppImage, one click then installs it. You can [turn that off](quantum-ledger/README.md#new-versions).
 
 ## Quick start
 
@@ -89,17 +93,18 @@ docker compose up -d
 
 Then, for both:
 
-1. Open the `.env` file in the server's `data` folder. The server made it on its first start, and it holds your `SERVER_ID`, `AUTH_TOKEN` and `ADMIN_TOKEN`. On Linux, you may need `sudo` to read it.
+1. Open the `.env` file in the server's `data` folder. The server made it on its first start, and it holds your `ADMIN_TOKEN`. On Linux, you may need `sudo` to read it.
 2. Open the dashboard at `http://localhost:3100`, or `http://<your-server>:3100` from another computer, and sign in with the `ADMIN_TOKEN`. Give that token only to officers.
-3. Make sure members can reach the server from their own computers. If it is open to the internet, put it behind a reverse proxy with HTTPS.
+3. Make sure members can reach the server from their own computers. If they connect over the internet, open **Settings → Secure connection** in the dashboard. It gives you an encrypted address for them, [with or without a domain name](quantum-org-server/README.md#secure-connection).
 
 Updating from an earlier version? [Read this first](quantum-org-server/README.md#option-a--docker-recommended-for-vps--linux), or you can lose your token.
 
 ### 3. Connect the app to the org server
 
-1. The org leader gives each member the server's address, the `SERVER_ID` and the `AUTH_TOKEN`.
-2. Each member opens **Settings → Org sync** in the app, fills those in with their in-game handle, ticks **Share with my org** and saves. The app checks the connection.
-3. New members appear in the dashboard's **Members** tab after their app first uploads something. An admin approves them there.
+1. In the dashboard, an admin types each member's in-game handle under **Members** and chooses **Add member**. It shows the server's address, the Server ID and the member's own token. Send those to them privately. With the Discord bot, members can also [get their token there](quantum-org-server/README.md#adding-members).
+2. Each member opens **Settings → Org sync** in the app, ticks **Share with my org**, pastes all of it into any of the fields and chooses **Connect**. The app fills in the form and checks the connection.
+
+Servers first started before version 2.1 also accept one shared token, and then an admin approves each new member. [Personal tokens](quantum-org-server/README.md#personal-tokens) explains how to switch that off.
 
 [What the app shares](quantum-ledger/README.md#org-sync-optional) lists what is sent and who can see it.
 
@@ -138,7 +143,7 @@ Both projects share one version number, set with `node scripts/set-version.js <v
 
 ### Container images
 
-`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.0.0`):
+`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.1.0`):
 
 - `ghcr.io/ghostncoffee/quantum-org-server:<version>`
 

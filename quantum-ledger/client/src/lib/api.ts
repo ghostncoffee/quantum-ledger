@@ -160,12 +160,16 @@ export interface LogStatus {
   path: string | null;
   environment: string | null;
   skipped: { missions: number; blueprints: number };
+  /** The game's own old logs, which the app reads by itself. */
+  backups: { left: number; blueprints: number };
 }
 
 // Missions read from the game log
 export const missionsApi = {
   list: (params?: Record<string, unknown>) => get('/missions', params),
   logStatus: (): Promise<LogStatus> => get('/missions/log-status'),
+  getForRun: (runId: number): Promise<{ linked: any[]; during: any[] }> => get(`/missions/run/${runId}`),
+  linkRun: (id: number, runId: number | null) => put(`/missions/${id}/run`, { runId }),
   addIncome: (id: number) => post(`/missions/${id}/income`),
   removeIncome: (id: number) => del(`/missions/${id}/income`),
   unclearPayouts: (gameId: number) => get('/missions/unclear-payouts', { gameId }),
@@ -224,24 +228,65 @@ export interface UpdateStatus {
   /** The newer version, or null when there is none or the check is turned off. */
   version: string | null;
   skipped: boolean;
+  /** The right file for this computer, when it is known. */
+  downloadUrl: string | null;
+  /** Whether the app can download and install it by itself. */
+  canInstall: boolean;
+  state: 'idle' | 'downloading' | 'ready' | 'failed';
+  percent: number;
+  activeRun: boolean;
 }
 export const updatesApi = {
   status: (): Promise<UpdateStatus> => get('/updates'),
   skip: (version: string) => post('/updates/skip', { version }),
+  install: () => post('/updates/install', {}),
+  restart: () => post('/updates/restart', {}),
 };
 
 // Clearing data after a game wipe
 export interface WipeChoice { blueprints: boolean; items: boolean; ships: boolean }
 export interface WipePreview {
   counts: { blueprints: number; items: number; ships: number; shipsNotSet: number };
-  last: { id: number; wipedAt: string; createdAt: string; blueprints: number; items: number; ships: number } | null;
+  last: { id: number; wipedAt: string; createdAt: string; blueprints: number | null; items: number | null; ships: number | null } | null;
 }
 export const wipeApi = {
   preview: (gameId: number, wipedAt?: string): Promise<WipePreview> => get('/wipe', { gameId, wipedAt }),
+  versions: (): Promise<{ version: string; since: string }[]> => get('/wipe/versions'),
   wipe: (d: WipeChoice & { gameId: number; wipedAt?: string }) => post('/wipe', d),
   undo: (gameId: number, id: number) => post(`/wipe/${id}/undo`, { gameId }),
-  org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number } | null> => get('/wipe/org', { gameId }),
+  org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number; everything: boolean } | null> => get('/wipe/org', { gameId }),
+  unshared: (gameId: number): Promise<{ ships: number }> => get('/wipe/org/unshared', { gameId }),
   settleOrg: (gameId: number) => post('/wipe/org/settle', { gameId }),
+};
+
+// Backups
+export interface BackupContents {
+  /** Null for a copy that the app made by itself. */
+  madeAt: string | null;
+  runs: number;
+  ledgerEntries: number;
+  ships: number;
+  blueprints: number;
+}
+
+export interface PickedBackup { id: string; backup: BackupContents; current: BackupContents }
+
+/** Requests that answer with a file get their errors as a file too. This reads the reason from it. */
+async function readBlobError(err: unknown): Promise<never> {
+  if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+    err.response.data = await err.response.data.text().then(JSON.parse).catch(() => null);
+  }
+  throw err;
+}
+
+export const backupApi = {
+  status: (): Promise<{ lastRestore: string | null }> => get('/backup'),
+  file: (): Promise<Blob> => api.get('/backup/file', { responseType: 'blob' }).then(r => r.data, readBlobError),
+  pick: (file: File): Promise<PickedBackup> =>
+    api.post('/backup/picked', file, { headers: { 'Content-Type': 'application/octet-stream' } }).then(r => r.data),
+  drop: () => del('/backup/picked'),
+  restore: (id: string) => post('/backup/restore', { id }),
+  undo: () => post('/backup/undo'),
 };
 
 // Accounting / Ledger

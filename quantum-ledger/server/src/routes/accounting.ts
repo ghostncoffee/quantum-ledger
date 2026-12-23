@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { MISSION_INCOME } from '../lib/payouts';
 
 const router = Router();
 
@@ -30,8 +31,9 @@ router.get('/summary', async (req, res) => {
     const gId = gameId ? Number(gameId) : null;
 
     // Revenue and costs come from the operational tables, plus the ledger entries added by hand.
-    // Nothing is counted twice: the only automatic ledger entry is a sale to a player from
-    // inventory, and that sale has no run, so the sales query below leaves it out.
+    // Nothing is counted twice. Two kinds of ledger entry are automatic: a sale to a player from
+    // inventory, which has no run, so the sales query below leaves it out, and a mission payout
+    // from the game log, which only counts here, even when the mission is linked to a run.
     const games = await db.all(
       `SELECT id as game_id, name as game_name, currency FROM games ${gId ? 'WHERE id = ?' : ''}`,
       gId ? [gId] : []
@@ -138,6 +140,7 @@ router.get('/runs', async (req, res) => {
                 ELSE (agreed_payout + COALESCE(bonus_payout, 0))
               END)
               FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
+          + ${MISSION_INCOME('r.id')}
           as revenue,
         COALESCE((SELECT SUM(amount) FROM expenses WHERE run_id = r.id), 0) as expenses,
         COALESCE((SELECT SUM(amount) FROM ledger_entries WHERE run_id = r.id AND type = 'crew_payout'), 0) as crew_payouts,

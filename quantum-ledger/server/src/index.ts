@@ -2,11 +2,13 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
-import { initDb, db } from './db';
-import { startLogMonitor, stopLogMonitor } from './lib/logMonitor';
-import { applyTelemetrySettings, stopTelemetry } from './lib/telemetryMonitor';
-import { startHangarRetry, stopHangarRetry } from './lib/clanSync';
+import { initDb } from './db';
+import { startBackgroundWork, stopBackgroundWork } from './lib/backgroundWork';
+import { removeLeftovers } from './lib/dataBackup';
+import { stopLogMonitor } from './lib/logMonitor';
+import { prepareUpdates, type AppControl } from './lib/updateInstall';
 import { ownHostOnly } from './lib/ownHostOnly';
+import { updateOwnCrewEntry } from './lib/ownCrewEntry';
 
 import gamesRouter from './routes/games';
 import crewRouter from './routes/crew';
@@ -30,8 +32,12 @@ import clanRouter from './routes/clan';
 import telemetryRouter from './routes/telemetry';
 import wipeRouter from './routes/wipe';
 import updatesRouter from './routes/updates';
+import backupRouter from './routes/backup';
 
-export async function startServer(port?: number, clientDist?: string): Promise<void> {
+export { installOnClose } from './lib/updateInstall';
+
+/** `control` lets the packaged desktop app update itself. Without it, updates are only announced. */
+export async function startServer(port?: number, clientDist?: string, control?: AppControl): Promise<void> {
   const app = express();
   const listenPort = port ?? Number(process.env.PORT ?? 3001);
 
@@ -84,6 +90,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   app.use('/api/telemetry', telemetryRouter);
   app.use('/api/wipe', wipeRouter);
   app.use('/api/updates', updatesRouter);
+  app.use('/api/backup', backupRouter);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
@@ -104,26 +111,11 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   }
 
   await initDb();
+  removeLeftovers();
+  await updateOwnCrewEntry(); // for a name from before the app did this
+  if (control) await prepareUpdates(control);
 
-  // Start Game.log monitoring for the default Star Citizen game and path saved in settings
-  try {
-    const defaultGame = await db.get('SELECT id FROM games WHERE name = ? LIMIT 1', ['Star Citizen']);
-    const setting = await db.get('SELECT value FROM settings WHERE key = ?', ['logPath']);
-    const logPath = setting?.value ?? undefined;
-    if (defaultGame) {
-      await startLogMonitor(defaultGame.id, logPath);
-    }
-  } catch (err) {
-    console.error('[server] Failed to start log monitor:', err);
-  }
-
-  try {
-    await applyTelemetrySettings();
-  } catch (err) {
-    console.error('[server] Failed to start game telemetry:', err);
-  }
-
-  startHangarRetry();
+  await startBackgroundWork();
 
   return new Promise((resolve, reject) => {
     const server = app.listen(listenPort, '127.0.0.1', () => {
@@ -131,11 +123,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
       resolve();
     });
     server.on('error', reject);
-    server.on('close', () => {
-      stopLogMonitor();
-      stopTelemetry();
-      stopHangarRetry();
-    });
+    server.on('close', stopBackgroundWork);
   });
 }
 

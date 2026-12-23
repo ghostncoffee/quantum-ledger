@@ -1,6 +1,8 @@
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { db } from '../db';
-import { OLD_IN_GAME } from './wipe';
+import { MAYBE_WIPED } from './wipe';
+// Replaces the global fetch in this file, so that no request can skip the check of the server's certificate.
+import { orgFetch as fetch, OrgAddressError } from './orgFetch';
 
 export interface ClanSyncConfig {
   handle: string;
@@ -57,73 +59,106 @@ async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
   return { handle, serverUrl, serverId, authToken };
 }
 
+/** Says why the server at the Server URL can't be used. */
+function connectionProblem(err: unknown): string {
+  if (err instanceof OrgAddressError) return err.message;
+  const code: string = (err as any)?.cause?.code ?? '';
+  if (/CERT|SIGNATURE|ALTNAME/.test(code)) {
+    return "The app can't tell whether this is really your org's server. If it has no domain name, its address "
+      + 'ends in a # and a long code. Ask your org leader for the full address';
+  }
+  return 'Nothing answers at this Server URL. Check it for typing mistakes, or ask your org leader if the server is on';
+}
+
 /**
- * Verifies a clan-data-server is reachable at serverUrl, that it identifies
- * itself with the expected serverId, and that authToken is accepted — before
- * we persist credentials and start sending data to it.
+ * Checks that an org server answers at serverUrl and accepts authToken, before we save them and
+ * start sending data to it. The errors are for players, who mostly got both from someone else.
  */
 export async function testClanConnection(
   serverUrl: string,
-  serverId: string,
-  authToken: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  let health: any;
-  try {
-    const res = await fetch(`${serverUrl}/api/health`);
-    if (!res.ok) return { ok: false, error: `Server responded with HTTP ${res.status} — check the Server URL` };
-    health = await res.json();
-  } catch {
-    return { ok: false, error: 'Could not reach the server — check the Server URL' };
+  authToken: string,
+  anonymousFleet = false,
+): Promise<{ ok: true; serverId: string; orgName: string } | { ok: false; error: string }> {
+  if (!/^https?:\/\//i.test(serverUrl)) {
+    return { ok: false, error: 'The Server URL has to start with https:// or http://. Copy it exactly as your org gave it' };
   }
 
-  if (!health?.ok || health?.serverId !== serverId) {
-    return { ok: false, error: 'That server reported a different Server ID — double check the URL and ID match' };
+  let health: any;
+  try {
+    const res = await fetch(`${serverUrl}/api/health`, { signal: AbortSignal.timeout(15_000) });
+    health = await res.json().catch(() => null);
+  } catch (err) {
+    return { ok: false, error: connectionProblem(err) };
+  }
+  if (!health?.ok || typeof health.serverId !== 'string') {
+    return { ok: false, error: "Something answers at this Server URL, but it isn't an org server. Check it with your org leader" };
   }
 
   try {
     const res = await fetch(`${serverUrl}/api/members?limit=1`, {
       headers: { Authorization: `Bearer ${authToken}` },
+      signal: AbortSignal.timeout(15_000),
     });
-    if (res.status === 401) return { ok: false, error: 'The server rejected the Auth Token' };
-    if (!res.ok) return { ok: false, error: `Server responded with HTTP ${res.status} while checking the Auth Token` };
+    if (res.status === 401) {
+      const reason = ((await res.json().catch(() => null)) as any)?.error;
+      // Anything but the standard answer explains itself, such as an org that wants personal tokens.
+      return {
+        ok: false,
+        error: typeof reason === 'string' && reason !== 'Invalid auth token'
+          ? reason
+          : "The Server URL is right, but the server doesn't know this Auth token. Copy it again, or get a new one with /token in Discord",
+      };
+    }
+    if (!res.ok) return { ok: false, error: `The server is there, but couldn't check your token (HTTP ${res.status}). Try again in a minute` };
   } catch {
-    return { ok: false, error: 'Could not reach the server while checking the Auth Token' };
+    return { ok: false, error: 'The server stopped answering while checking your token. Try again in a minute' };
   }
 
-  return { ok: true };
+  // An older server would take the code for the name of a new member.
+  if (anonymousFleet) {
+    try {
+      const res = await fetch(`${serverUrl}/api/settings`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok || ((await res.json()) as any)?.anonymousFleet === undefined) {
+        return { ok: false, error: "Your org's server needs version 2.1 before you can hide who owns which ship" };
+      }
+    } catch {
+      return { ok: false, error: 'Could not reach the server while checking its version' };
+    }
+  }
+
+  return { ok: true, serverId: health.serverId, orgName: String(health.clanName ?? "your org's server") };
 }
 
-/**
- * Pushes one or more blueprints to the clan server's structured blueprint index.
- * No-ops silently when clan sync isn't enabled/configured.
- * Returns false when the server didn't get them.
- */
-export async function syncBlueprintsBatch(blueprints: BlueprintSyncEntry[]): Promise<boolean> {
-  const config = await loadClanSyncConfig();
-  if (!config || blueprints.length === 0) return true;
+/** 'invalid' means the server will never accept it, so sending it again can't help. */
+type UploadResult = 'sent' | 'invalid' | 'failed';
 
+async function upload(config: ClanSyncConfig, kind: 'session' | 'blueprints', body: object): Promise<UploadResult> {
   try {
-    const res = await fetch(`${config.serverUrl}/api/upload/blueprints`, {
+    const res = await fetch(`${config.serverUrl}/api/upload/${kind}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.authToken}`,
       },
-      body: JSON.stringify({
-        username: config.handle,
-        blueprints: blueprints.map(({ product_name, mission_trigger, discovered_at }) => ({ product_name, mission_trigger, discovered_at })),
-      }),
+      body: JSON.stringify({ username: config.handle, ...body }),
+      signal: AbortSignal.timeout(15_000),
     });
-
-    if (!res.ok) {
-      console.error(`[clan-sync] blueprint sync rejected (HTTP ${res.status})`);
-    }
-    return res.ok;
+    if (res.ok) return 'sent';
+    console.error(`[clan-sync] ${kind} upload rejected (HTTP ${res.status})`);
+    return res.status === 400 || res.status === 413 ? 'invalid' : 'failed';
   } catch (err) {
-    console.error('[clan-sync] blueprint sync failed', err);
-    return false;
+    console.error(`[clan-sync] ${kind} upload failed`, err);
+    return 'failed';
   }
 }
+
+const pushBlueprints = (config: ClanSyncConfig, blueprints: BlueprintSyncEntry[]) =>
+  upload(config, 'blueprints', {
+    blueprints: blueprints.map(({ product_name, mission_trigger, discovered_at }) => ({ product_name, mission_trigger, discovered_at })),
+  });
 
 const PROXY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes — matches client staleTime
 interface ProxyCache<T> { data: T; fetchedAt: number }
@@ -170,52 +205,75 @@ export async function fetchClanMembers(): Promise<any[] | null> {
   return Array.isArray(body) ? body : [];
 }
 
-/**
- * Uploads a completed activity session to the clan server.
- * Fire-and-forget — never throws. No-ops when clan sync isn't configured.
- */
-export async function syncSession(session: SessionUpload): Promise<void> {
-  const config = await loadClanSyncConfig();
-  if (!config) return;
+// ─── Sessions and blueprints that still have to be sent ──────────────────────
+// Each one is saved here first and removed once the server has it, so that it survives the
+// server being away and an app restart. The server ignores a session it already has.
 
+const BLUEPRINTS_PER_UPLOAD = 1000;
+
+/** Saves uploads and sends them with anything else that is waiting. Never throws. No-ops when clan sync isn't configured. */
+async function queueUploads(kind: 'session' | 'blueprint', payloads: object[]): Promise<void> {
   try {
-    const res = await fetch(`${config.serverUrl}/api/upload/session`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.authToken}`,
-      },
-      body: JSON.stringify({
-        username: config.handle,
-        session_type: session.session_type,
-        occurred_at: session.occurred_at,
-        data: session.data,
-      }),
-    });
-
-    if (!res.ok) {
-      console.error(`[clan-sync] session upload rejected (HTTP ${res.status})`);
-    }
+    if (payloads.length === 0 || !await loadClanSyncConfig()) return;
+    await db.batch(payloads.map(payload => ({
+      sql: 'INSERT INTO unsent_uploads (kind, payload) VALUES (?, ?)',
+      args: [kind, JSON.stringify(payload)],
+    })));
   } catch (err) {
-    console.error('[clan-sync] session upload failed', err);
+    console.error(`[clan-sync] could not queue ${kind} upload`, err);
+    return;
   }
+  await flushUploads();
 }
 
+/** Sends a completed activity session to the clan server, now or once it is reachable. */
+export const syncSession = (session: SessionUpload): Promise<void> => queueUploads('session', [session]);
+
+/** Sends blueprints to the clan server's blueprint index, now or once it is reachable. */
+export const syncBlueprintsBatch = (blueprints: BlueprintSyncEntry[]): Promise<void> =>
+  queueUploads('blueprint', blueprints.map(({ product_name, mission_trigger, discovered_at }) =>
+    ({ product_name, mission_trigger, discovered_at })));
+
 /** Single-discovery convenience wrapper used by the log monitor. */
-export async function syncBlueprintDiscovery(blueprint: BlueprintDiscovery): Promise<void> {
-  await syncBlueprintsBatch([{
+export const syncBlueprintDiscovery = (blueprint: BlueprintDiscovery): Promise<void> =>
+  syncBlueprintsBatch([{
     product_name: blueprint.productName,
     mission_trigger: blueprint.missionTrigger,
     discovered_at: blueprint.discoveredAt,
   }]);
+
+/** What is waiting was meant for the org that was set up at the time, so another org must not get it. */
+export const forgetUnsentUploads = () => db.run('DELETE FROM unsent_uploads');
+
+/** Stops at the first failure, so a server that is away gets one request per try. Returns false when it has to be tried again. */
+async function sendUnsentUploads(config: ClanSyncConfig): Promise<boolean> {
+  const rows = await db.all('SELECT id, kind, payload FROM unsent_uploads ORDER BY id');
+  const send = async (batch: any[], push: () => Promise<UploadResult>): Promise<boolean> => {
+    if (await push() === 'failed') return false;
+    await db.run('DELETE FROM unsent_uploads WHERE id IN (SELECT value FROM json_each(?))', [JSON.stringify(batch.map(r => r.id))]);
+    return true;
+  };
+
+  const blueprints = rows.filter(r => r.kind === 'blueprint');
+  for (let i = 0; i < blueprints.length; i += BLUEPRINTS_PER_UPLOAD) {
+    const batch = blueprints.slice(i, i + BLUEPRINTS_PER_UPLOAD);
+    if (!await send(batch, () => pushBlueprints(config, batch.map(r => JSON.parse(r.payload))))) return false;
+  }
+  for (const row of rows.filter(r => r.kind === 'session')) {
+    if (!await send([row], () => upload(config, 'session', JSON.parse(row.payload)))) return false;
+  }
+  return true;
 }
 
 /**
  * Pushes the full ship list to the clan server so it can show each member's
  * hangar. Replaces whatever was previously stored for this handle.
- * Returns false when the push should be tried again later.
+ * With a fleet code, sends that instead of the handle. `waiting` means that the server has the
+ * list, but no officer has approved this member yet.
  */
-async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<boolean> {
+async function pushHangar(
+  config: ClanSyncConfig, ships: HangarShip[], code?: string, stop?: boolean,
+): Promise<'sent' | 'waiting' | 'forbidden' | 'invalid' | 'failed'> {
   try {
     const res = await fetch(`${config.serverUrl}/api/upload/hangar`, {
       method: 'POST',
@@ -224,10 +282,11 @@ async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<
         Authorization: `Bearer ${config.authToken}`,
       },
       body: JSON.stringify({
-        username: config.handle,
+        username: code ?? config.handle,
+        ...(stop && { stop }),
         ships: ships.map(s => ({
           name: s.name,
-          nickname: s.nickname ?? null,
+          nickname: code ? null : s.nickname ?? null, // it can give away whose ship it is
           type: s.type,
           scu_capacity: s.scu_capacity ?? null,
         })),
@@ -235,20 +294,87 @@ async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<
       signal: AbortSignal.timeout(15_000),
     });
 
-    if (res.ok) return true;
+    if (res.ok) return ((await res.json().catch(() => null)) as any)?.approved === false ? 'waiting' : 'sent';
     console.error(`[clan-sync] hangar sync rejected (HTTP ${res.status})`);
+    if (res.status === 403) return 'forbidden';
     // 400 means the ship list itself is invalid, so resending it can't help.
-    return res.status === 400;
+    return res.status === 400 ? 'invalid' : 'failed';
   } catch (err) {
     console.error('[clan-sync] hangar sync failed', err);
-    return false;
+    return 'failed';
   }
+}
+
+// ─── Anonymous fleet ─────────────────────────────────────────────────────────
+// With this on, ships are sent under a random code instead of the handle. That also makes the org
+// server hide the owners of everyone else's ships, so apps without it have nothing to do.
+
+const ANONYMOUS_KEY = 'clanAnonymousFleet';
+const FLEET_CODE_KEY = 'clanFleetCode';
+/** The day the code was last sent. The server forgets codes that stay away for a month. */
+const FLEET_CODE_SENT_KEY = 'clanFleetCodeSent';
+
+const setting = async (key: string): Promise<string | undefined> =>
+  (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
+const saveSetting = (key: string, value: string) =>
+  db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+const today = () => new Date(Date.now()).toISOString().slice(0, 10);
+
+const wantsAnonymousFleet = async () => await setting(ANONYMOUS_KEY) === 'true';
+
+/** Has the server delete what it keeps under the code. The next code is a new one, so the two can't be connected. */
+async function withdrawFleetCode(config: ClanSyncConfig): Promise<boolean> {
+  const code = await setting(FLEET_CODE_KEY);
+  if (!code) return true;
+  if (await pushHangar(config, [], code, true) === 'failed') return false;
+  await db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]);
+  return true;
+}
+
+/** Returns false when it has to be tried again. */
+async function shareShips(config: ClanSyncConfig, ships: HangarShip[]): Promise<boolean> {
+  if (!await wantsAnonymousFleet()) {
+    // First, so that the ships don't count twice.
+    if (!await withdrawFleetCode(config)) return false;
+    return !['forbidden', 'failed'].includes(await pushHangar(config, ships));
+  }
+
+  // Clears the ships sent under the handle before. It also finds out whether an officer has
+  // approved this member, which the server can't check for a code.
+  const result = await pushHangar(config, []);
+  if (result === 'waiting' || result === 'forbidden') await withdrawFleetCode(config);
+  if (result !== 'sent') return false;
+
+  const code = await setting(FLEET_CODE_KEY) ?? `anonymous#${String(randomInt(1e12)).padStart(12, '0')}#`;
+  await saveSetting(FLEET_CODE_KEY, code); // before sending it, so that it can always be taken back
+  if (await pushHangar(config, ships, code) === 'failed') return false;
+  await saveSetting(FLEET_CODE_SENT_KEY, today());
+  return true;
+}
+
+/** Whether a code is in use, or should be. The org server then has to hear about it even without ships. */
+export const usesFleetCode = async (): Promise<boolean> =>
+  await wantsAnonymousFleet() || await setting(FLEET_CODE_KEY) !== undefined;
+
+/**
+ * Call when org sync is turned off or moves to another server, before saving that. If the server
+ * can't be reached now, it forgets the code by itself after a month.
+ */
+export async function leaveAnonymousFleet(): Promise<void> {
+  const config = await loadClanSyncConfig();
+  if (!config) return;
+  uploadQueue = uploadQueue
+    .then(() => withdrawFleetCode(config))
+    .catch(err => { console.error('[clan-sync] could not withdraw the fleet code', err); })
+    .then(() => db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]))
+    .then(() => {}, () => {});
 }
 
 // ─── The org's wipe ──────────────────────────────────────────────────────────
 // After a game wipe, an officer can clear the org server's blueprints and ships. It can't tell
 // which ships were bought in game, because that is never sent. So it clears them all, and every
-// app sends its own again, without the in-game ones from before the wipe.
+// app sends its own again, without those the wipe may have taken. That doesn't depend on what the
+// player clears here, or an app that wasn't wiped would put the old ones back.
 
 export interface OrgWipe {
   id: string;
@@ -257,27 +383,54 @@ export interface OrgWipe {
 }
 
 const ORG_WIPE_KEY = 'clanWipe';
-/** The id of the org wipe the player has dealt with here. Their ships are then complete again. */
+/** Up to which wipe times the player has cleared their blueprints and ships here, or said to keep them. */
 const ORG_WIPE_SETTLED_KEY = 'clanWipeSettled';
 const ORG_WIPE_CHECK_MS = 5 * 60_000;
 
-async function loadOrgWipe(): Promise<{ wipe: OrgWipe | null; settled: boolean }> {
+type OrgWipeParts = Pick<OrgWipe, 'blueprintsBefore' | 'shipsBefore'>;
+
+/** The org's last wipe, and the parts of it that the player hasn't dealt with. */
+async function loadOrgWipe(): Promise<{ wipe: OrgWipe | null; open: OrgWipeParts; settled: OrgWipeParts }> {
   const value = async (key: string) => (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
   const saved = await value(ORG_WIPE_KEY);
   const wipe: OrgWipe | null = saved ? JSON.parse(saved) : null;
-  return { wipe, settled: wipe === null || wipe.id === await value(ORG_WIPE_SETTLED_KEY) };
+  const dealtWith = await value(ORG_WIPE_SETTLED_KEY);
+  let settled: OrgWipeParts = { blueprintsBefore: null, shipsBefore: null };
+  if (dealtWith?.startsWith('{')) settled = JSON.parse(dealtWith);
+  else if (wipe && dealtWith === wipe.id) settled = wipe; // version 2.0 saved the wipe's id
+  // Every wipe on the server repeats the time of the earlier ones. So after one that only took
+  // blueprints, the ships from the wipe before it aren't up for clearing again.
+  const open = (part: keyof OrgWipeParts) => {
+    const before = wipe?.[part] ?? null;
+    return before && settled[part] && settled[part]! >= before ? null : before;
+  };
+  return { wipe, settled, open: { blueprintsBefore: open('blueprintsBefore'), shipsBefore: open('shipsBefore') } };
 }
 
-/** The org's wipe, until the player has cleared their own data or said that there is nothing to clear. */
-export async function orgWipe(): Promise<OrgWipe | null> {
+/** The org's wipe, without the parts the player has cleared here too or said to keep. Null when none are left. */
+export async function orgWipe(): Promise<OrgWipeParts | null> {
   if (!await loadClanSyncConfig()) return null;
-  const { wipe, settled } = await loadOrgWipe();
-  return settled ? null : wipe;
+  const { open } = await loadOrgWipe();
+  return open.blueprintsBefore || open.shipsBefore ? open : null;
 }
 
-export async function settleOrgWipe(): Promise<void> {
-  const { wipe } = await loadOrgWipe();
-  if (wipe) await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_SETTLED_KEY, wipe.id]);
+/** How many ships marked Not set the org doesn't get to see, because its wipe may have taken them. */
+export async function unsharedShips(gameId: number): Promise<number> {
+  const cutoff = await loadClanSyncConfig() && (await loadOrgWipe()).wipe?.shipsBefore;
+  if (!cutoff) return 0;
+  return Number((await db.get(
+    `SELECT COUNT(*) AS n FROM vehicles WHERE game_id = ? AND wipe_id IS NULL AND origin IS NULL AND ${MAYBE_WIPED}`,
+    [gameId, cutoff])).n);
+}
+
+/** The player has dealt with these parts of the org's wipe. */
+export async function settleOrgWipe(parts: { blueprints: boolean; ships: boolean }): Promise<void> {
+  const { wipe, settled } = await loadOrgWipe();
+  if (!wipe) return;
+  await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_SETTLED_KEY, JSON.stringify({
+    blueprintsBefore: parts.blueprints ? wipe.blueprintsBefore : settled.blueprintsBefore,
+    shipsBefore: parts.ships ? wipe.shipsBefore : settled.shipsBefore,
+  })]);
 }
 
 async function starCitizenId(): Promise<number | null> {
@@ -310,8 +463,8 @@ async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
   const blueprints = await db.all(
     'SELECT product_name, mission_trigger, MAX(discovered_at) AS discovered_at FROM blueprints WHERE game_id = ? GROUP BY product_name',
     [gameId]) as BlueprintSyncEntry[];
-  for (let i = 0; i < blueprints.length; i += 1000) {
-    if (!await syncBlueprintsBatch(blueprints.slice(i, i + 1000))) return false;
+  for (let i = 0; i < blueprints.length; i += BLUEPRINTS_PER_UPLOAD) {
+    if (await pushBlueprints(config, blueprints.slice(i, i + BLUEPRINTS_PER_UPLOAD)) !== 'sent') return false;
   }
   if (gameId) await markHangarPending(gameId);
   await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_KEY, wipe && JSON.stringify(wipe)]);
@@ -321,12 +474,12 @@ async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
 // Settings row holding "<gameId>:<unique suffix>" while the clan server is missing
 // a hangar change. Stored in the database so it survives an app restart.
 const HANGAR_PENDING_KEY = 'clanHangarPending';
-const HANGAR_RETRY_MS = 60_000;
+const RETRY_MS = 60_000;
 /** While the server is away or refuses this app, wait longer after each try, up to this. */
-const HANGAR_RETRY_MAX_MS = 15 * 60_000;
+const RETRY_MAX_MS = 15 * 60_000;
 
-let hangarQueue: Promise<void> = Promise.resolve();
-let hangarRetryTimer: NodeJS.Timeout | null = null;
+let uploadQueue: Promise<void> = Promise.resolve();
+let retryTimer: NodeJS.Timeout | null = null;
 let orgWipeCheckedAt = 0;
 let failedTries = 0;
 let retryAt = 0;
@@ -336,11 +489,22 @@ const markHangarPending = (gameId: number | string) => db.run(
   [HANGAR_PENDING_KEY, `${gameId}:${randomUUID()}`],
 );
 
+/** Returns false when something has to be tried again. */
+async function sendPending(): Promise<boolean> {
+  const config = await loadClanSyncConfig();
+  if (!config) return true;
+  return await sendUnsentUploads(config) && await sendPendingHangar();
+}
+
 /** Returns false when it has to be tried again. */
 async function sendPendingHangar(): Promise<boolean> {
   const config = await loadClanSyncConfig();
   if (!config) return true;
   const pending = () => db.get('SELECT value FROM settings WHERE key = ?', [HANGAR_PENDING_KEY]);
+  if (!await pending() && await wantsAnonymousFleet() && await setting(FLEET_CODE_SENT_KEY) !== today()) {
+    const gameId = await starCitizenId();
+    if (gameId) await markHangarPending(gameId);
+  }
   if (!await pending() && Date.now() - orgWipeCheckedAt < ORG_WIPE_CHECK_MS) return true;
 
   // First, so that ships from before a wipe aren't sent to a server that was just cleared.
@@ -349,31 +513,30 @@ async function sendPendingHangar(): Promise<boolean> {
   const row = await pending();
   if (!row) return true;
 
-  const { wipe, settled } = await loadOrgWipe();
-  const cutoff = settled ? null : wipe?.shipsBefore ?? null;
+  const cutoff = (await loadOrgWipe()).wipe?.shipsBefore;
   const ships = await db.all(
     `SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ? AND wipe_id IS NULL
-      ${cutoff ? `AND NOT (origin IS 'in_game' AND ${OLD_IN_GAME})` : ''}`,
+      ${cutoff ? `AND NOT (${MAYBE_WIPED})` : ''}`,
     [Number(String(row.value).split(':')[0]), ...(cutoff ? [cutoff] : [])],
   ) as HangarShip[];
 
-  if (!await pushHangar(config, ships)) return false;
+  if (!await shareShips(config, ships)) return false;
   // Matching the value keeps the marker if another change arrived mid-push.
   await db.run('DELETE FROM settings WHERE key = ? AND value = ?', [HANGAR_PENDING_KEY, row.value]);
   return true;
 }
 
-/** Sends the pending hangar, if any, and looks for a wipe on the org server. Runs one push at a time so an older list can't land last. */
-export function flushHangar(): Promise<void> {
-  hangarQueue = hangarQueue
-    .then(sendPendingHangar)
-    .catch(err => { console.error('[clan-sync] hangar sync failed', err); return false; })
+/** Sends whatever is waiting, and looks for a wipe on the org server. Runs one push at a time so an older ship list can't land last. */
+export function flushUploads(): Promise<void> {
+  uploadQueue = uploadQueue
+    .then(sendPending)
+    .catch(err => { console.error('[clan-sync] sync failed', err); return false; })
     .then(done => {
       failedTries = done ? 0 : failedTries + 1;
       // Half a minute early, so that the timer's own turn a minute later isn't just too soon.
-      retryAt = done ? 0 : Date.now() + Math.min(HANGAR_RETRY_MS * 2 ** (failedTries - 1), HANGAR_RETRY_MAX_MS) - HANGAR_RETRY_MS / 2;
+      retryAt = done ? 0 : Date.now() + Math.min(RETRY_MS * 2 ** (failedTries - 1), RETRY_MAX_MS) - RETRY_MS / 2;
     });
-  return hangarQueue;
+  return uploadQueue;
 }
 
 /**
@@ -389,18 +552,18 @@ export async function queueHangarSync(gameId: number | string | null | undefined
     console.error('[clan-sync] could not queue hangar sync', err);
     return;
   }
-  await flushHangar();
+  await flushUploads();
 }
 
 /** Sends anything left from the last session, then checks once a minute, or less often while that fails. */
-export function startHangarRetry(): void {
-  stopHangarRetry();
-  void flushHangar();
-  hangarRetryTimer = setInterval(() => { if (Date.now() >= retryAt) void flushHangar(); }, HANGAR_RETRY_MS);
-  hangarRetryTimer.unref();
+export function startUploadRetry(): void {
+  stopUploadRetry();
+  void flushUploads();
+  retryTimer = setInterval(() => { if (Date.now() >= retryAt) void flushUploads(); }, RETRY_MS);
+  retryTimer.unref();
 }
 
-export function stopHangarRetry(): void {
-  if (hangarRetryTimer) clearInterval(hangarRetryTimer);
-  hangarRetryTimer = null;
+export function stopUploadRetry(): void {
+  if (retryTimer) clearInterval(retryTimer);
+  retryTimer = null;
 }

@@ -1,15 +1,16 @@
-import { ChannelType, Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits } from 'discord.js';
+import { Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits } from 'discord.js';
 import { config } from './config';
 import { AutomaticPost, BotChannel, BotReport, confirmPosted, pollPosts } from './lib/orgClient';
 import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/format';
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from '../lib/logger';
+import { isPostChannel, POST_PERMISSIONS } from './lib/postChannel';
+import { buildReminder } from './ops';
 import { registerCommands } from './register';
 import { buildRequests } from './requests';
 
 const POLL_MS = 60_000;
 const MAX_DESCRIPTION_LENGTH = 4096;
-const NEEDED = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks];
 
 const LEADER_LABELS: Record<string, string> = {
   sessions: 'Most sessions',
@@ -83,7 +84,7 @@ const describeBot = (client: Client<true>, problem: string | null): BotReport =>
   problem,
   inviteUrl: client.generateInvite({
     scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
-    permissions: [...NEEDED, PermissionFlagsBits.CreateEvents],
+    permissions: [...POST_PERMISSIONS, PermissionFlagsBits.CreateEvents],
   }),
   guilds: client.guilds.cache.map((guild) => ({
     id: guild.id,
@@ -100,24 +101,28 @@ function listChannels(client: Client<true>): BotChannel[] {
   const guild = config.guildId ? client.guilds.cache.get(config.guildId) : undefined;
   if (!guild) return [];
   return [...guild.channels.cache.values()]
-    .filter((channel) => channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)
+    .filter(isPostChannel)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((channel) => ({
       id: channel.id,
       name: channel.name,
-      canPost: channel.permissionsFor(client.user)?.has(NEEDED) ?? false,
+      canPost: channel.permissionsFor(client.user)?.has(POST_PERMISSIONS) ?? false,
     }));
 }
 
 async function send(client: Client<true>, post: AutomaticPost): Promise<void> {
   const channel = client.channels.cache.get(post.channelId);
   if (!channel?.isSendable()) throw new Error('the channel is gone or the bot cannot see it');
+  if (post.category === 'reminders') {
+    for (const message of buildReminder(post.items[0])) await channel.send(message);
+    return;
+  }
   // Names come from members' apps, so never let one ping anybody.
   const content = post.category === 'approvals' ? buildRequests(post.items) : { embeds: [buildEmbed(post)] };
   await channel.send({ ...content, allowedMentions: { parse: [] } });
 }
 
-function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' }>): EmbedBuilder {
+function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' | 'reminders' }>): EmbedBuilder {
   const embed = new EmbedBuilder().setColor(EMBED_COLOR).setFooter({ text: 'Quantum Org Server' }).setTimestamp();
 
   switch (post.category) {

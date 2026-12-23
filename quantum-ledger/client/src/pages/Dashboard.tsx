@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
 import { Link } from 'react-router-dom';
+import { GetStarted } from '@/components/GetStarted';
 
 export function Dashboard() {
   const [typeFilter, setTypeFilter] = useState('');
@@ -19,7 +20,7 @@ export function Dashboard() {
     queryKey: ['runs-active', scGameId, typeFilter],
     queryFn: () => runsApi.list({ status: 'active', ...(typeFilter ? { type: typeFilter } : {}), gameId: scGameId }),
   });
-  const { data: allRuns = [] } = useQuery({
+  const { data: allRuns = [], isSuccess: runsLoaded } = useQuery({
     queryKey: ['runs-report', scGameId, typeFilter],
     queryFn: () => accountingApi.runsReport({ gameId: scGameId, ...(typeFilter ? { type: typeFilter } : {}) }),
   });
@@ -55,6 +56,8 @@ export function Dashboard() {
           </select>
         </div>
       </div>
+
+      {runsLoaded && !typeFilter && !(allRuns as any[]).length && <GetStarted />}
 
       {/* Summary stats — filtered when a type is selected */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

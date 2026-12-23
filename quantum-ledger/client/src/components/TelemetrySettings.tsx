@@ -40,6 +40,7 @@ export function TelemetrySettings({ settings }: { settings: any }) {
   return (
     <SettingsSection
       title="Game telemetry"
+      isOn={savedEnabled}
       description="Read your aUEC balance and location from Star Citizen while you play, to fill in locations and track what each run earns and spends."
       toggle={{ label: 'Read telemetry from the game', checked: enabled, onChange: setEnabled }}
       onSave={() => save.mutate()}

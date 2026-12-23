@@ -11,8 +11,14 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+// Windows only shows notifications from an app whose ID matches its Start menu
+// shortcut. The installer gives the shortcut the appId from package.json.
+app.setAppUserModelId('io.quantumledger.app');
+
 const PORT = 3001;
 let mainWindow = null;
+// Finishes an update that was downloaded but not installed yet. Set once the server runs.
+let installOnClose = null;
 
 // Disable any Google Safe Browsing or update pings — we want 100% offline
 app.commandLine.appendSwitch('disable-features', 'AutoupgradeMixedContent,CertificateTransparencyComponentUpdater');
@@ -100,8 +106,12 @@ app.whenReady().then(async () => {
       : path.join(__dirname, '..', 'server', 'dist', 'index.js');
 
     try {
-      const { startServer } = require(serverEntry);
-      await startServer(PORT, clientDist ?? undefined);
+      const server = require(serverEntry);
+      await server.startServer(PORT, clientDist ?? undefined, isPackaged ? {
+        quit: () => app.quit(),
+        openAfterQuit: (file) => app.relaunch({ execPath: file, args: process.argv.slice(1) }),
+      } : undefined);
+      installOnClose = server.installOnClose;
     } catch (err) {
       await dialog.showErrorBox('Startup error', String(err));
       app.quit();
@@ -158,6 +168,9 @@ app.whenReady().then(async () => {
     }
   });
 
+  // Windows is shutting down or signing out, which would cut an installation short.
+  mainWindow.on('session-end', () => { installOnClose = null; });
+
   mainWindow.on('closed', () => { mainWindow = null; });
 });
 
@@ -167,6 +180,8 @@ app.on('second-instance', () => {
     mainWindow.focus();
   }
 });
+
+app.on('will-quit', () => { installOnClose?.(); });
 
 app.on('window-all-closed', () => {
   app.quit();
