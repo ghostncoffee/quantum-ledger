@@ -1,14 +1,20 @@
+import { Badge } from '@/components/ui/Badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 
 interface SettingsSectionProps {
+  /** For links to this section, such as /settings#org-sync. */
+  id?: string;
   title: string;
+  /** Shown next to the title, for optional features: whether it is on now, not what is ticked. */
+  isOn?: boolean;
   description: string;
   /** For optional features. The fields only show while it is ticked. */
   toggle?: { label: string; checked: boolean; onChange: (checked: boolean) => void };
   children: React.ReactNode;
   onSave: () => void;
   saving: boolean;
+  saveLabel?: string;
   savingLabel?: string;
   changed: boolean;
   saved: boolean;
@@ -19,11 +25,14 @@ interface SettingsSectionProps {
 
 /** One card on the Settings page. Each section keeps and saves its own values. */
 export function SettingsSection({
-  title, description, toggle, children, onSave, saving, savingLabel = 'Saving…', changed, saved, error, status,
+  id, title, isOn, description, toggle, children, onSave, saving, saveLabel = 'Save', savingLabel = 'Saving…', changed, saved, error, status,
 }: SettingsSectionProps) {
   return (
-    <Card>
-      <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+    <Card id={id}>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {isOn !== undefined && <Badge label={isOn ? 'on' : 'off'} />}
+      </CardHeader>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); onSave(); }}>
         <p className="text-sm text-slate-400">{description}</p>
         {toggle && (
@@ -39,7 +48,7 @@ export function SettingsSection({
         )}
         {(!toggle || toggle.checked) && children}
         <div className="flex items-center gap-3 text-sm">
-          <Button type="submit" className="shrink-0" disabled={saving || !changed}>{saving ? savingLabel : 'Save'}</Button>
+          <Button type="submit" className="shrink-0" disabled={saving || !changed}>{saving ? savingLabel : saveLabel}</Button>
           {error
             ? <span role="alert" className="text-red-400">{error}</span>
             : saved && !changed

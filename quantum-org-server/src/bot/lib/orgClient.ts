@@ -161,6 +161,15 @@ export const requestLink = (discordId: string, discordName: string, username: st
 export const fetchLinkedMember = (discordId: string) =>
   request<LinkedMember>('GET', `/api/discord/members/${discordId}`).catch(nullOn(404));
 
+/** What members fill in to connect their app. The address is null until an officer has set one. */
+export async function fetchServerDetails(): Promise<{ serverUrl: string | null; serverId: string }> {
+  const [connection, health] = await Promise.all([
+    get<{ serverUrl: string | null }>('/api/connection').catch(nullOn(404)),
+    get<{ serverId: string }>('/api/health'),
+  ]);
+  return { serverUrl: connection?.serverUrl ?? null, serverId: health.serverId };
+}
+
 export const createToken = (memberId: string) =>
   request<{ token: string; replaced: boolean }>('POST', `/api/members/${memberId}/token`);
 

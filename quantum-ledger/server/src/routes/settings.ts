@@ -56,7 +56,7 @@ router.get('/', async (_req, res) => {
   }
 });
 
-const CLAN_SYNC_BODY_KEYS = ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken'];
+const CLAN_SYNC_BODY_KEYS = ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanAuthToken'];
 
 router.put('/', async (req, res) => {
   try {
@@ -65,7 +65,8 @@ router.put('/', async (req, res) => {
     if (CLAN_SYNC_BODY_KEYS.some(key => key in body)) {
       const handle = String(body.clanHandle ?? '').trim();
       const serverUrl = String(body.clanServerUrl ?? '').trim().replace(/\/+$/, '');
-      const serverId = String(body.clanServerId ?? '').trim();
+      let serverId: string = (await db.get("SELECT value FROM settings WHERE key = 'clanServerId'"))?.value ?? '';
+      let orgName: string | null = null;
       const enabled = Boolean(body.clanSyncEnabled);
 
       // The client never gets the real token back (see GET handler), so an
@@ -77,13 +78,15 @@ router.put('/', async (req, res) => {
       }
 
       if (enabled) {
-        if (!handle || !serverUrl || !serverId || !authToken) {
-          return res.status(400).json({ error: 'Handle, Server URL, Server ID and Auth Token are all required to turn on org sync' });
+        const missing = [!serverUrl && 'the Server URL', !authToken && 'the Auth token', !handle && 'your handle'].filter(Boolean);
+        if (missing.length) {
+          return res.status(400).json({ error: `Still missing: ${missing.join(', ')}` });
         }
-        const test = await testClanConnection(serverUrl, serverId, authToken);
+        const test = await testClanConnection(serverUrl, authToken);
         if (!test.ok) {
           return res.status(400).json({ error: test.error });
         }
+        ({ serverId, orgName } = test);
       }
 
       for (const [key, value] of [
@@ -106,7 +109,7 @@ router.put('/', async (req, res) => {
         clanSyncEnabled: enabled,
         clanHandle: handle,
         clanServerUrl: serverUrl,
-        clanServerId: serverId,
+        orgName,
         clanAuthTokenSet: Boolean(authToken),
       });
     }
@@ -134,6 +137,11 @@ router.put('/', async (req, res) => {
 
     if ('updateCheckEnabled' in body) {
       await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['updateCheckEnabled', String(Boolean(body.updateCheckEnabled))]);
+      return res.json({ success: true });
+    }
+
+    if ('getStartedHidden' in body) {
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['getStartedHidden', String(Boolean(body.getStartedHidden))]);
       return res.json({ success: true });
     }
 

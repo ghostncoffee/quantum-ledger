@@ -1,5 +1,5 @@
 import { ChatInputCommandInteraction, MessageFlags, SlashCommandBuilder } from 'discord.js';
-import { createToken, fetchLinkedMember } from '../lib/orgClient';
+import { createToken, fetchLinkedMember, fetchServerDetails } from '../lib/orgClient';
 import { memberProblem, NOT_LINKED } from '../lib/member';
 
 export const data = new SlashCommandBuilder()
@@ -19,11 +19,20 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     await interaction.editReply(NOT_LINKED);
     return;
   }
+  const { serverUrl, serverId } = await fetchServerDetails(); // first, because a new token ends the old one
   const { token, replaced } = await createToken(member.id);
+  // The app reads these lines when they are pasted into it. Version 2.0 has a field for each.
+  const lines = [
+    `Your handle: ${member.username}`,
+    serverUrl && `Server URL: ${serverUrl}`,
+    `Server ID: ${serverId}`,
+    `Auth token: ${token}`,
+  ].filter(Boolean).join('\n');
   await interaction.editReply(
-    `Your personal token:\n\`\`\`${token}\`\`\`\n` +
-      'Paste it into **Settings** in Quantum Ledger as the org\'s **Auth token**, and save. ' +
-      'Until you do, your app can\'t sync, because nobody can upload under your name without it.' +
+    `Copy these lines:\n\`\`\`\n${lines}\n\`\`\`\n` +
+      'In Quantum Ledger, open **Settings → Org sync**, tick **Share with my org**, paste them into any of the fields and save. ' +
+      (serverUrl ? '' : 'Ask an officer for the Server URL. ') +
+      'Until you do, your app can\'t sync, because nobody can upload under your name without this token.' +
       (replaced ? ' Your earlier token has stopped working.' : '') +
       '\n\nDon\'t share it. This message is only shown to you, and `/token` makes a new one if you lose it.',
   );

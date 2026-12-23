@@ -58,39 +58,49 @@ async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
 }
 
 /**
- * Verifies a clan-data-server is reachable at serverUrl, that it identifies
- * itself with the expected serverId, and that authToken is accepted — before
- * we persist credentials and start sending data to it.
+ * Checks that an org server answers at serverUrl and accepts authToken, before we save them and
+ * start sending data to it. The errors are for players, who mostly got both from someone else.
  */
 export async function testClanConnection(
   serverUrl: string,
-  serverId: string,
-  authToken: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  let health: any;
-  try {
-    const res = await fetch(`${serverUrl}/api/health`);
-    if (!res.ok) return { ok: false, error: `Server responded with HTTP ${res.status} — check the Server URL` };
-    health = await res.json();
-  } catch {
-    return { ok: false, error: 'Could not reach the server — check the Server URL' };
+  authToken: string,
+): Promise<{ ok: true; serverId: string; orgName: string } | { ok: false; error: string }> {
+  if (!/^https?:\/\//i.test(serverUrl)) {
+    return { ok: false, error: 'The Server URL has to start with https:// or http://. Copy it exactly as your org gave it' };
   }
 
-  if (!health?.ok || health?.serverId !== serverId) {
-    return { ok: false, error: 'That server reported a different Server ID — double check the URL and ID match' };
+  let health: any;
+  try {
+    const res = await fetch(`${serverUrl}/api/health`, { signal: AbortSignal.timeout(15_000) });
+    health = await res.json().catch(() => null);
+  } catch {
+    return { ok: false, error: "Nothing answers at this Server URL. Check it for typing mistakes, or ask your org leader if the server is on" };
+  }
+  if (!health?.ok || typeof health.serverId !== 'string') {
+    return { ok: false, error: "Something answers at this Server URL, but it isn't an org server. Check it with your org leader" };
   }
 
   try {
     const res = await fetch(`${serverUrl}/api/members?limit=1`, {
       headers: { Authorization: `Bearer ${authToken}` },
+      signal: AbortSignal.timeout(15_000),
     });
-    if (res.status === 401) return { ok: false, error: 'The server rejected the Auth Token' };
-    if (!res.ok) return { ok: false, error: `Server responded with HTTP ${res.status} while checking the Auth Token` };
+    if (res.status === 401) {
+      const reason = ((await res.json().catch(() => null)) as any)?.error;
+      // Anything but the standard answer explains itself, such as an org that wants personal tokens.
+      return {
+        ok: false,
+        error: typeof reason === 'string' && reason !== 'Invalid auth token'
+          ? reason
+          : "The Server URL is right, but the server doesn't know this Auth token. Copy it again, or get a new one with /token in Discord",
+      };
+    }
+    if (!res.ok) return { ok: false, error: `The server is there, but couldn't check your token (HTTP ${res.status}). Try again in a minute` };
   } catch {
-    return { ok: false, error: 'Could not reach the server while checking the Auth Token' };
+    return { ok: false, error: 'The server stopped answering while checking your token. Try again in a minute' };
   }
 
-  return { ok: true };
+  return { ok: true, serverId: health.serverId, orgName: String(health.clanName ?? "your org's server") };
 }
 
 /**

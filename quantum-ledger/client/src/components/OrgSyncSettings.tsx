@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import { SettingsSection } from '@/components/SettingsSection';
 import { Field } from '@/components/ui/Field';
 import { Notice } from '@/components/ui/Notice';
 import { settingsApi } from '@/lib/api';
+import { readOrgDetails } from '@/lib/orgDetails';
 
 /** Whether what is sent to this address can be read on the way. This computer itself is fine. */
 function isUnencrypted(address: string): boolean {
@@ -19,21 +21,22 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   const savedEnabled = settings?.clanSyncEnabled === 'true';
   const savedHandle: string = settings?.clanHandle ?? '';
   const savedUrl: string = settings?.clanServerUrl ?? '';
-  const savedServerId: string = settings?.clanServerId ?? '';
   const hasToken = settings?.clanAuthTokenSet === 'true';
 
   const [enabled, setEnabled] = useState(false);
   const [handle, setHandle] = useState('');
   const [serverUrl, setServerUrl] = useState('');
-  const [serverId, setServerId] = useState('');
   const [authToken, setAuthToken] = useState('');
 
   useEffect(() => {
     setEnabled(savedEnabled);
     setHandle(savedHandle);
     setServerUrl(savedUrl);
-    setServerId(savedServerId);
-  }, [savedEnabled, savedHandle, savedUrl, savedServerId]);
+  }, [savedEnabled, savedHandle, savedUrl]);
+
+  // Someone who comes here from "Get started" wants to connect, so show them how right away.
+  const { hash } = useLocation();
+  useEffect(() => { if (hash === '#org-sync') setEnabled(true); }, [hash]);
 
   const save = useMutation({
     meta: { showsOwnError: true },
@@ -41,51 +44,82 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       clanSyncEnabled: enabled,
       clanHandle: handle,
       clanServerUrl: serverUrl,
-      clanServerId: serverId,
       clanAuthToken: authToken,
     }),
     onSuccess: (result: any) => {
       // The server trims what was typed, so show what it kept.
       setHandle(result.clanHandle);
       setServerUrl(result.clanServerUrl);
-      setServerId(result.clanServerId);
       setAuthToken('');
       qc.invalidateQueries({ queryKey: ['settings'] });
     },
   });
 
+  /** The bot and the dashboard give all details in one piece. Pasting that in any field fills in the form. */
+  const pasteDetails = (e: React.ClipboardEvent) => {
+    const details = readOrgDetails(e.clipboardData.getData('text'));
+    if (!details) return;
+    e.preventDefault();
+    if (details.handle) setHandle(details.handle);
+    if (details.serverUrl) setServerUrl(details.serverUrl);
+    setAuthToken(details.authToken);
+  };
+
   return (
     <SettingsSection
+      id="org-sync"
       title="Org sync"
-      description="Share completed sessions, blueprints and your ships with your org's Quantum Org Server. Your org leader can give you the server details."
+      isOn={savedEnabled}
+      description="Only for orgs that run their own Quantum Org Server. It shows your org what you earn, own and unlock. If you play on your own, leave this off."
       toggle={{ label: 'Share with my org', checked: enabled, onChange: setEnabled }}
       onSave={() => save.mutate()}
       saving={save.isPending}
+      saveLabel={enabled && !savedEnabled ? 'Connect' : undefined}
       savingLabel={enabled ? 'Checking connection…' : undefined}
-      changed={enabled !== savedEnabled || handle !== savedHandle || serverUrl !== savedUrl || serverId !== savedServerId || authToken !== ''}
+      changed={enabled !== savedEnabled || handle !== savedHandle || serverUrl !== savedUrl || authToken !== ''}
       saved={save.isSuccess}
+      status={save.isSuccess && save.data.clanSyncEnabled && (
+        <>Connected to {save.data.orgName}. If you're new there, an officer has to approve you before your org sees anything.</>
+      )}
       error={save.error && ((save.error as any).response?.data?.error ?? 'Failed to save org sync settings.')}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Your handle">
-          <input type="text" value={handle} onChange={e => setHandle(e.target.value)} placeholder="In-game handle shown to your org" />
-        </Field>
-        <Field label="Server URL">
-          <input type="text" value={serverUrl} onChange={e => setServerUrl(e.target.value)} placeholder="https://org.example.com" />
-        </Field>
-        <Field label="Server ID">
-          <input type="text" value={serverId} onChange={e => setServerId(e.target.value)} placeholder="Shown on the server's dashboard" />
-        </Field>
-        <Field label="Auth token">
-          <input
-            type="password"
-            value={authToken}
-            onChange={e => setAuthToken(e.target.value)}
-            placeholder={hasToken ? 'Saved. Leave blank to keep it' : 'From your org leader'}
-            autoComplete="off"
-          />
-        </Field>
-      </div>
+      {!savedEnabled && (
+        <div className="rounded-lg border border-[#1e2d4f] bg-[#0f1629] p-3 text-sm text-slate-300">
+          <p className="font-medium text-slate-200">Your org gives you what goes in here</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>In your org's Discord, type <code>/link</code> with your in-game name, and wait until an officer approves it.</li>
+            <li>Type <code>/token</code> there. Only you see the answer.</li>
+            <li>Copy the lines it gives you, and paste them into any box below. That fills in all three.</li>
+            <li>Click <strong>Connect</strong>.</li>
+          </ol>
+          <p className="mt-2 text-slate-400">
+            No such commands in your Discord? Ask an officer to send you the Server URL and an Auth token for Quantum Ledger.
+          </p>
+        </div>
+      )}
+      <Field label="Server URL" hint="The address of your org's server. Copy it exactly as you got it.">
+        <input
+          type="text"
+          value={serverUrl}
+          onChange={e => setServerUrl(e.target.value)}
+          onPaste={pasteDetails}
+          placeholder="https://org.example.com"
+          spellCheck={false}
+        />
+      </Field>
+      <Field label="Auth token" hint="A long code that works like a password for your org's server. Don't share it.">
+        <input
+          type="password"
+          value={authToken}
+          onChange={e => setAuthToken(e.target.value)}
+          onPaste={pasteDetails}
+          placeholder={hasToken ? 'Saved. Leave blank to keep it' : 'Paste it here'}
+          autoComplete="off"
+        />
+      </Field>
+      <Field label="Your handle" hint="Your name in Star Citizen. Your org sees you under this name.">
+        <input type="text" value={handle} onChange={e => setHandle(e.target.value)} onPaste={pasteDetails} placeholder="Your in-game name" />
+      </Field>
       {isUnencrypted(serverUrl) && (
         <Notice kind="warning">
           This address starts with http://, so your auth token and what you share are sent unencrypted. Others on the

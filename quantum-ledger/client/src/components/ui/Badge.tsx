@@ -1,6 +1,7 @@
 import { cn, fmtLabel } from '@/lib/utils';
 
 const colorMap: Record<string, string> = {
+  on: 'bg-emerald-900/50 text-emerald-300 border-emerald-700',
   active: 'bg-blue-900/50 text-blue-300 border-blue-700',
   completed: 'bg-emerald-900/50 text-emerald-300 border-emerald-700',
   cancelled: 'bg-slate-800 text-slate-400 border-slate-600',
