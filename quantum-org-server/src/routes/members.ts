@@ -4,6 +4,7 @@ import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
 import { hasToken, issueToken, revokeToken } from '../lib/memberTokens';
 import { deleteMember } from '../lib/deleteMember';
+import { anonymousFleetShips, isFleetAnonymous } from '../lib/anonymousFleet';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
@@ -48,9 +49,14 @@ router.get('/', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// GET /api/members/ships — clan fleet aggregated by ship name, with who owns each (must be before /:username)
+// GET /api/members/ships — clan fleet aggregated by ship name, with who owns each (must be before /:username).
+// Nobody is listed as an owner while the fleet is anonymous.
 router.get('/ships', async (_req, res) => {
   try {
+    if (await isFleetAnonymous()) {
+      res.json((await anonymousFleetShips()).map(ship => ({ ...ship, owners: [] })));
+      return;
+    }
     const rows = await db.all(`
       SELECT sh.name, sh.type, m.username,
              COALESCE(MAX(sh.scu_capacity), 0) AS scu_capacity,

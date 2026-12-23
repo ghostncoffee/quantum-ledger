@@ -145,6 +145,7 @@
       <!-- Ships -->
       <section class="panel tab-content" id="tab-ships">
         <h2>Org Hangar</h2>
+        <p class="hint" id="ships-anonymous" hidden>The fleet is anonymous, so it doesn't show who owns which ship.</p>
         <table id="ships-table">
           <thead><tr><th>Ship</th><th>Type</th><th>SCU</th><th>Count</th><th>Owners</th></tr></thead>
           <tbody></tbody>
@@ -190,6 +191,26 @@
           <span><strong>Only accept personal tokens</strong><small>Stops the shared token working in every app and in this dashboard. Give each member their own token first.</small></span>
         </label>
         <p class="hint" id="personal-only-status"></p>
+
+        <div class="section-divider"></div>
+        <h2>Anonymous fleet</h2>
+        <label class="post-toggle">
+          <input type="checkbox" id="anonymous-fleet" />
+          <span><strong>Hide who owns which ship</strong><small>Everyone still sees how many of each ship the org has. A member can also turn this on for the whole org in their own app.</small></span>
+        </label>
+        <p class="hint" id="anonymous-fleet-status" role="status"></p>
+
+        <dialog id="anonymous-dialog" aria-labelledby="anonymous-title">
+          <h2 id="anonymous-title">Make the fleet anonymous?</h2>
+          <p>The server removes the owner's name from every ship, and from ships that apps send from now on. <code>/ship</code> no longer shows owners, and <code>/me</code> and <strong>Bring a ship</strong> no longer list anyone's ships.</p>
+          <p>Ships people already added to an operation stay there.</p>
+          <p>You can turn it off again. Owners then come back, unless a member has turned this on in their own app. Whoever runs this server could still work out who owns what.</p>
+          <p class="err-text" id="anonymous-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="button" class="btn-reject" id="anonymous-confirm">Hide owners</button>
+            <button type="button" class="btn-plain" id="anonymous-cancel" autofocus>Cancel</button>
+          </div>
+        </dialog>
 
         <div class="section-divider"></div>
         <h2>After a game wipe</h2>

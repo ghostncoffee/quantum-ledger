@@ -196,11 +196,11 @@
     );
   }
 
-  function renderMembers(members) {
+  function renderMembers(members, fleetIsAnonymous) {
     renderRows('members-table', 'members-empty', members.filter(m => m.status === 'approved'), m =>
       '<td>' + esc(m.username) + '</td>' +
       '<td>' + esc(m.session_count) + '</td>' +
-      '<td>' + esc(m.ship_count) + '</td>' +
+      '<td>' + (fleetIsAnonymous ? '—' : esc(m.ship_count)) + '</td>' +
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       (isAdmin
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
@@ -253,6 +253,7 @@
       const settings = await api('/api/settings');
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
+      renderAnonymousFleet(settings);
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
     } catch (e) { handleAuthError(e); }
@@ -343,6 +344,52 @@
       e.target.checked = !on;
       if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
     }
+  });
+
+  // ── Anonymous fleet ────────────────────────────────────────────────────────
+
+  const anonymousFleet = document.getElementById('anonymous-fleet');
+  const anonymousStatus = document.getElementById('anonymous-fleet-status');
+  const anonymousDialog = document.getElementById('anonymous-dialog');
+
+  function renderAnonymousFleet({ anonymousFleet: on, anonymousFleetMembers: count }) {
+    anonymousFleet.checked = on === 'true';
+    const members = count === 1 ? '1 member has' : count + ' members have';
+    anonymousStatus.textContent = !count ? '' : on === 'true'
+      ? members + ' also asked for this in their own app, so the fleet stays anonymous if you turn this off.'
+      : 'The fleet is anonymous now, because ' + members + ' asked for this in their own app.';
+  }
+
+  async function saveAnonymousFleet(on) {
+    await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ anonymousFleet: on }) });
+    renderAnonymousFleet(await api('/api/settings'));
+    refreshSlow();
+  }
+
+  anonymousFleet.addEventListener('change', async () => {
+    if (anonymousFleet.checked) {
+      anonymousFleet.checked = false; // until it is confirmed
+      document.getElementById('anonymous-error').textContent = '';
+      anonymousDialog.showModal();
+      return;
+    }
+    try {
+      await saveAnonymousFleet(false);
+      if (!anonymousStatus.textContent) anonymousStatus.textContent = 'Saved. Ships have their owners again.';
+    } catch (err) {
+      anonymousFleet.checked = true;
+      if (!handleAuthError(err)) anonymousStatus.textContent = 'Could not save. Try again in a moment.';
+    }
+  });
+  document.getElementById('anonymous-cancel').addEventListener('click', () => anonymousDialog.close());
+  document.getElementById('anonymous-confirm').addEventListener('click', async e => {
+    e.target.disabled = true;
+    try {
+      await saveAnonymousFleet(true);
+      anonymousDialog.close();
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('anonymous-error').textContent = 'Not saved: ' + err.message;
+    } finally { e.target.disabled = false; }
   });
 
   const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
@@ -582,27 +629,29 @@
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
-      const [members, requests, deleted, ships, blueprints, ops] = await Promise.all([
+      const [members, requests, deleted, ships, blueprints, ops, settings] = await Promise.all([
         api('/api/members?limit=500&status=' + (isAdmin ? 'all' : 'approved')),
         isAdmin ? api('/api/requests') : [],
         isAdmin ? api('/api/deleted-members') : { count: 0 },
         api('/api/members/ships'),
         api('/api/blueprints'),
         api('/api/ops'),
+        api('/api/settings'),
         refreshLeaderboard(),
       ]);
 
       renderPending(requests);
-      renderMembers(members);
+      renderMembers(members, settings.fleetIsAnonymous);
       renderDeleted(deleted);
       renderOps(ops);
 
+      document.getElementById('ships-anonymous').hidden = !settings.fleetIsAnonymous;
       renderRows('ships-table', 'ships-empty', ships, s =>
         '<td>' + esc(s.name) + '</td>' +
         '<td>' + esc(s.type) + '</td>' +
         '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
         '<td>' + esc(s.count) + '</td>' +
-        '<td>' + esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) + '</td>'
+        '<td>' + (s.owners.length ? esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) : '—') + '</td>'
       );
 
       renderRows('blueprints-table', 'blueprints-empty', blueprints, b =>

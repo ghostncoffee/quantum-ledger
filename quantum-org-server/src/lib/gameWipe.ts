@@ -59,7 +59,7 @@ const OLD_BLUEPRINTS = 'FROM member_blueprints WHERE julianday(discovered_at) IS
 /** How much a wipe at this time would clear, over all members. */
 export async function countGameWipe(wipedAt: string) {
   const blueprints = await db.get(`SELECT COUNT(*) AS count ${OLD_BLUEPRINTS}`, [wipedAt]);
-  const ships = await db.get('SELECT COUNT(*) AS count FROM member_ships');
+  const ships = await db.get('SELECT (SELECT COUNT(*) FROM member_ships) + (SELECT COUNT(*) FROM anonymous_ships) AS count');
   return { blueprints: blueprints.count as number, ships: ships.count as number };
 }
 
@@ -78,7 +78,7 @@ export async function wipeGameData(wipedAt: string, choice: { blueprints: boolea
       previous,
     }),
     ...(choice.blueprints ? [{ sql: `DELETE ${OLD_BLUEPRINTS}`, args: [wipedAt] }] : []),
-    ...(choice.ships ? [{ sql: 'DELETE FROM member_ships', args: [] }] : []),
+    ...(choice.ships ? ['member_ships', 'anonymous_ships'].map(table => ({ sql: `DELETE FROM ${table}`, args: [] })) : []),
   ]);
   return { blueprints: choice.blueprints ? cleared.blueprints : 0, ships: choice.ships ? cleared.ships : 0 };
 }
