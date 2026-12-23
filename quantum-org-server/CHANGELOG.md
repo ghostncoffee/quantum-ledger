@@ -2,7 +2,15 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.1.1] — Unreleased
+
+The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version. If you already run the 2.1.0 Docker image, update to this one.
+
+### Fixed
+
 ## [2.1.0] — 2026-12-23
+
+Only available as a Docker image. Everything here is in 2.1.1.
 
 ### Before you update
 - **`/wipe` in Discord is now `/wipe clear`.** The new `/wipe undo` takes the last one back

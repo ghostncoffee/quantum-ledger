@@ -2,7 +2,15 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.1.1] — Unreleased
+
+The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.
+
+### Fixed
+
 ## [2.1.0] — 2026-12-23
+
+Never released for download on its own. Everything here is in 2.1.1.
 
 ### Before you update
 - **Update from 2.0 by hand this one time.** Download 2.1 and install it, or replace your portable file. Your data stays where it is. From 2.1 on, the app can update itself on Windows and with the Linux AppImage
