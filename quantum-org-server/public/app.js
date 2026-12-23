@@ -47,6 +47,21 @@
     );
   }
 
+  // The two largest units, e.g. "15h 51m", "3d 4h", "2mo 5d", "1y 3mo".
+  // A month is a twelfth of a year, so twelve of them always roll over into one.
+  function fmtUptime(seconds) {
+    const MIN = 60, HOUR = 60 * MIN, DAY = 24 * HOUR, YEAR = 365.25 * DAY, MONTH = YEAR / 12;
+    const units = [[YEAR, 'y'], [MONTH, 'mo'], [DAY, 'd'], [HOUR, 'h'], [MIN, 'm']];
+    const i = units.findIndex(([size]) => seconds >= size);
+    if (i === -1) return '0m';
+    const [size, label] = units[i];
+    const main = Math.floor(seconds / size) + label;
+    if (i === units.length - 1) return main;
+    const [nextSize, nextLabel] = units[i + 1];
+    const rest = Math.floor((seconds % size) / nextSize);
+    return rest ? main + ' ' + rest + nextLabel : main;
+  }
+
   function fmtUec(n) {
     if (n == null || n === 0) return '—';
     return Number(n).toLocaleString() + ' UEC';
@@ -742,7 +757,7 @@
 
       document.getElementById('server-info').innerHTML =
         '<span>' + esc(health.serverId) + '</span> · uptime ' +
-        Math.floor(health.uptimeSeconds / 60) + 'm';
+        fmtUptime(health.uptimeSeconds);
 
       document.getElementById('stats-row').innerHTML = [
         ['Members',          health.memberCount],

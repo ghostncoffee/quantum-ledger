@@ -22,6 +22,7 @@ All notable changes to Quantum Org Server will be documented here.
 - `/wipe` in Discord is now `/wipe clear`
 - Request limits count each member with a personal token separately. Members with the shared token are still counted by IP address
 - **Behind an HTTPS proxy, set `TRUST_PROXY`** to its address, or members with the shared token share one limit. The dashboard tells you when it is missing
+- The dashboard shows the server's uptime in hours, days, months and years, such as `15h 51m` or `2mo 5d`, instead of only minutes
 
 ### Fixed
 - Someone who keeps trying wrong tokens no longer uses up the limit of members behind the same address or proxy
