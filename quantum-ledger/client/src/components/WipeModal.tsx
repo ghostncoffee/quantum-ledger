@@ -16,15 +16,17 @@ interface WipeModalProps {
   gameId: number;
   /** When the wipe was, if that is already known. */
   wipedAt?: string;
+  /** What starts ticked. Everything, unless it is known that the wipe took less. */
+  initial?: WipeChoice;
   onClose: () => void;
 }
 
 /** Mount only while open, so that it starts from the current time. */
-export function WipeModal({ gameId, wipedAt: known, onClose }: WipeModalProps) {
+export function WipeModal({ gameId, wipedAt: known, initial, onClose }: WipeModalProps) {
   const qc = useQueryClient();
   const [start] = useState(() => localMinute(known ? new Date(known) : new Date()));
   const [time, setTime] = useState(start);
-  const [choice, setChoice] = useState<WipeChoice>({ blueprints: true, items: true, ships: true });
+  const [choice, setChoice] = useState<WipeChoice>(initial ?? { blueprints: true, items: true, ships: true });
 
   // The field only holds minutes. Left alone, it means the exact time it started from.
   const wipedAt = time === start ? known : time ? new Date(time).toISOString() : undefined;
@@ -61,13 +63,14 @@ export function WipeModal({ gameId, wipedAt: known, onClose }: WipeModalProps) {
         <Field label="When was the wipe?" hint="What you got after this stays.">
           <input type="datetime-local" required max={localMinute(new Date())} value={time} onChange={e => setTime(e.target.value)} />
         </Field>
-        <div className="space-y-2.5">
+        <fieldset className="space-y-2.5">
+          <legend className="mb-2 text-sm text-slate-300">What was wiped? <span className="text-slate-500">Untick what you kept.</span></legend>
           {row('blueprints', counts ? plural(counts.blueprints, 'blueprint') : 'Blueprints', "Reading older game logs won't bring them back.")}
           {row('items', counts ? plural(counts.items, 'inventory item') : 'Inventory items', 'With their stock history. Raw ore checked in at a station is no longer listed there.')}
           {row('ships', counts ? plural(counts.ships, 'in-game ship') : 'In-game ships', 'Runs still show which ship you flew.')}
-        </div>
+        </fieldset>
         <div className="space-y-2 rounded-lg bg-[#141c35] px-3 py-2.5 text-xs text-slate-400">
-          <p><strong className="text-slate-300">What stays:</strong> pledged ships, runs, missions, crew, accounting and all your totals.</p>
+          <p><strong className="text-slate-300">What stays:</strong> what you untick, pledged ships, runs, missions, crew, accounting and all your totals.</p>
           {!!counts?.shipsNotSet && (
             <p>
               <strong className="text-amber-400">{plural(counts.shipsNotSet, 'ship')} marked Not set</strong>{' '}

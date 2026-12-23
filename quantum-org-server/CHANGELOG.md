@@ -12,6 +12,7 @@ All notable changes to Quantum Org Server will be documented here.
 
 ### Changed
 - `/wipe` in Discord is now `/wipe clear`
+- The game wipe is clearer about partial wipes: untick what everyone kept. The dashboard and `/wipe undo` say what the last wipe cleared
 
 ## [2.0.0] — 2026-12-22
 

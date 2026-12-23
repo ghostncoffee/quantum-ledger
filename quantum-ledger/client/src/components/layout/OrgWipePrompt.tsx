@@ -33,7 +33,14 @@ export function OrgWipePrompt() {
       </p>
       <Button size="sm" onClick={() => setOpen(true)}>Clear mine too…</Button>
       <Button size="sm" variant="secondary" disabled={settle.isPending} onClick={() => settle.mutate()}>Keep them</Button>
-      {open && <WipeModal gameId={gameId!} wipedAt={org.wipedAt} onClose={() => setOpen(false)} />}
+      {open && (
+        <WipeModal
+          gameId={gameId!}
+          wipedAt={org.wipedAt}
+          initial={{ blueprints: org.everything || org.blueprints > 0, items: org.everything, ships: org.everything || org.ships > 0 }}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </Card>
   );
 }

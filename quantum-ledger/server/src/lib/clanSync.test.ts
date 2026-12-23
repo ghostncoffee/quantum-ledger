@@ -130,7 +130,8 @@ async function main(): Promise<void> {
   assert.deepEqual(received, [['Pledged', 'Not set', 'Bought after']]);
   assert.deepEqual(sentFields, ['name', 'nickname', 'scu_capacity', 'type']);
   assert.deepEqual(sentBlueprints, [{ product_name: 'Coil', mission_trigger: 'accept', discovered_at: '2026-12-20T10:00:00.000Z' }]);
-  assert.deepEqual(await orgWipe(), wipe);
+  const { id: _, ...cutoffs } = wipe as any;
+  assert.deepEqual(await orgWipe(), cutoffs);
 
   // Nothing is sent again while nothing changed.
   Date.now = () => realNow() + 20 * 60_000;
@@ -138,10 +139,27 @@ async function main(): Promise<void> {
   assert.equal(received.length, 1);
 
   // Once the player says their list is right, every ship in it is shared.
-  await settleOrgWipe();
+  await settleOrgWipe({ blueprints: true, ships: true });
   assert.equal(await orgWipe(), null);
   await queueHangarSync(game.id);
   assert.equal(received[1].length, 5);
+
+  // A later wipe of only blueprints repeats the time for ships. Those were dealt with, so they stay shared.
+  wipe = { id: 'w1b', blueprintsBefore: '2026-12-19T00:00:00.000Z', shipsBefore: '2026-12-18T00:00:00.000Z' };
+  await queueHangarSync(game.id);
+  assert.equal(received[2].length, 5);
+  assert.deepEqual(await orgWipe(), { blueprintsBefore: '2026-12-19T00:00:00.000Z', shipsBefore: null });
+  // Dealing with one part leaves the other open.
+  wipe = { id: 'w1c', blueprintsBefore: '2026-12-19T00:00:00.000Z', shipsBefore: '2026-12-19T00:00:00.000Z' };
+  await queueHangarSync(game.id);
+  assert.equal(received[3].length, 3);
+  await settleOrgWipe({ blueprints: true, ships: false });
+  assert.deepEqual(await orgWipe(), { blueprintsBefore: null, shipsBefore: '2026-12-19T00:00:00.000Z' });
+  // Version 2.0 remembered the wipe by its id.
+  await db.run("UPDATE settings SET value = 'w1c' WHERE key = 'clanWipeSettled'");
+  assert.equal(await orgWipe(), null);
+  received.splice(2);
+  sentBlueprints.length = 1;
 
   // Undoing the org's wipe asks for everything once more.
   wipe = { id: 'w2', blueprintsBefore: null, shipsBefore: null };

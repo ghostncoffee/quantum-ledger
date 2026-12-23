@@ -234,13 +234,13 @@ export const updatesApi = {
 export interface WipeChoice { blueprints: boolean; items: boolean; ships: boolean }
 export interface WipePreview {
   counts: { blueprints: number; items: number; ships: number; shipsNotSet: number };
-  last: { id: number; wipedAt: string; createdAt: string; blueprints: number; items: number; ships: number } | null;
+  last: { id: number; wipedAt: string; createdAt: string; blueprints: number | null; items: number | null; ships: number | null } | null;
 }
 export const wipeApi = {
   preview: (gameId: number, wipedAt?: string): Promise<WipePreview> => get('/wipe', { gameId, wipedAt }),
   wipe: (d: WipeChoice & { gameId: number; wipedAt?: string }) => post('/wipe', d),
   undo: (gameId: number, id: number) => post(`/wipe/${id}/undo`, { gameId }),
-  org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number } | null> => get('/wipe/org', { gameId }),
+  org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number; everything: boolean } | null> => get('/wipe/org', { gameId }),
   settleOrg: (gameId: number) => post('/wipe/org/settle', { gameId }),
 };
 

@@ -7,10 +7,10 @@ import { officerProblem } from '../lib/officer';
 import { fetchWipeCounts, undoWipe, wipeGameData } from '../lib/orgClient';
 import { parseLocalTime } from '../lib/time';
 
-const CHOICES: Record<string, { name: string; blueprints: boolean; ships: boolean }> = {
-  both: { name: 'Blueprints and ships', blueprints: true, ships: true },
-  blueprints: { name: 'Only blueprints', blueprints: true, ships: false },
-  ships: { name: 'Only ships', blueprints: false, ships: true },
+const CHOICES: Record<string, { name: string; back: string; blueprints: boolean; ships: boolean }> = {
+  both: { name: 'Blueprints and ships', back: 'Blueprints and ships', blueprints: true, ships: true },
+  blueprints: { name: 'Only blueprints', back: 'Blueprints', blueprints: true, ships: false },
+  ships: { name: 'Only ships', back: 'Ships', blueprints: false, ships: true },
 };
 
 export const data = new SlashCommandBuilder()
@@ -21,7 +21,7 @@ export const data = new SlashCommandBuilder()
       .setName('clear')
       .setDescription('Clear what the wipe took. It shows what goes and asks you to confirm')
       .addStringOption((o) =>
-        o.setName('what').setDescription('What to clear (default: blueprints and ships)')
+        o.setName('what').setDescription('What the wipe took, if not everything (default: blueprints and ships)')
           .addChoices(...Object.entries(CHOICES).map(([value, { name }]) => ({ name, value }))))
       .addStringOption((o) =>
         o.setName('date').setDescription(`When the wipe was, like 2026-12-20 18:00, in ${config.timeZone} time (default: now)`)),
@@ -43,8 +43,10 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 }
 
 async function undo(interaction: ChatInputCommandInteraction): Promise<void> {
-  await interaction.editReply(await undoWipe()
-    ? 'The last wipe is undone. Blueprints and ships come back as members open their app, which needs version 2.0.'
+  const undone = await undoWipe();
+  const what = undone && CHOICES[undone.blueprints && undone.ships ? 'both' : undone.blueprints ? 'blueprints' : 'ships'].back;
+  await interaction.editReply(what
+    ? `The last wipe is undone. ${what} come back as members open their app, which needs version 2.0.`
     : 'There is no wipe to undo. Only the last one can be undone.');
 }
 

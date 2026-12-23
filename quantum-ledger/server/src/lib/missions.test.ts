@@ -91,6 +91,14 @@ async function main() {
   assert.equal((await importLive([notice('01:00:00', 'Received Blueprint: After Wipe')])).blueprints, 1);
   await db.run("DELETE FROM settings WHERE key = 'lastWipeAt'");
   await db.run('DELETE FROM blueprints');
+  // A wipe that left blueprints alone doesn't keep them out.
+  const { undoWipe, wipe } = await import('./wipe');
+  await wipe(1, '2026-07-24T12:00:00.000Z', { blueprints: false, items: true, ships: true });
+  const partial = await importLive(log);
+  assert.ok(partial.blueprints > 0);
+  assert.equal(partial.beforeWipe, 0);
+  await undoWipe(1, (await db.get('SELECT MAX(id) AS id FROM wipes')).id);
+  await db.run('DELETE FROM blueprints');
 
   // The watcher reads the log at startup, then new lines as they arrive.
   const install = path.join(dir, 'StarCitizen');

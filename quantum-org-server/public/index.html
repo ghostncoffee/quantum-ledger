@@ -214,7 +214,7 @@
 
         <div class="section-divider"></div>
         <h2>After a game wipe</h2>
-        <p class="hint">Clears the blueprints and in-game ships that a wipe took from everyone. Sessions, leaderboards, totals, members and operations stay.</p>
+        <p class="hint">Clears what a wipe took from everyone: blueprints, in-game ships or both. Sessions, leaderboards, totals, members and operations stay.</p>
         <div class="form-actions">
           <button type="button" class="btn-reject" id="wipe-open">Wipe…</button>
           <button type="button" class="btn-plain" id="wipe-undo" hidden>Undo</button>
@@ -229,6 +229,7 @@
               <input type="datetime-local" id="wipe-time" required />
               <p class="hint">Blueprints unlocked after this stay.</p>
             </div>
+            <p>What was wiped? Untick what everyone kept.</p>
             <label class="post-toggle">
               <input type="checkbox" id="wipe-blueprints" />
               <span><strong id="wipe-blueprints-label"></strong><small>Apps can't upload the older ones again.</small></span>
@@ -237,7 +238,7 @@
               <input type="checkbox" id="wipe-ships" />
               <span><strong id="wipe-ships-label"></strong><small>The server doesn't know which ships were pledged, so it clears them all. Members' apps send theirs again within a few minutes while they're open, without the in-game ships from before the wipe. That needs version 2.0 of the app.</small></span>
             </label>
-            <p>This doesn't change what members have in their own app. The app asks them to clear that too.</p>
+            <p>This doesn't change what members have in their own app. The app asks them to clear that too. Inventory is only in their apps, so there is nothing to clear here if a wipe took just that.</p>
             <p class="err-text" id="wipe-error" role="alert"></p>
             <div class="form-actions">
               <button type="submit" class="btn-reject" id="wipe-confirm">Clear</button>

@@ -7,6 +7,14 @@ All notable changes to Quantum Ledger will be documented here.
 ### Added
 - **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
 
+### Changed
+- **Wipe** is clearer about partial wipes: untick what the wipe didn't take. Settings lists only what the last wipe was meant to clear, and undo brings back exactly that
+- If your org's server was cleared of only blueprints or only ships, the question to clear yours too has only that ticked
+
+### Fixed
+- After a wipe of only blueprints, importing older logs no longer leaves out payouts from before it. A wipe of everything still does
+- After your org clears only blueprints, the app no longer asks again about ships you already chose to keep, or stops sharing them
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

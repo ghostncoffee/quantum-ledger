@@ -123,6 +123,12 @@ function correlateBlueprint(state: WatcherState, ts: number): (typeof state.rece
   return best;
 }
 
+/** Money only goes in a full wipe. One that took just blueprints, items or ships leaves old payouts valid. */
+async function isBeforeFullWipe(ts: number): Promise<boolean> {
+  const wipe = await db.get('SELECT MAX(wiped_at) AS at FROM wipes WHERE blueprints = 1 AND items = 1 AND ships = 1');
+  return wipe?.at != null && ts * 1000 < Date.parse(wipe.at);
+}
+
 /** Without this, reading Game.log again would bring back what is from before a wipe. */
 async function isBeforeWipe(ts: number): Promise<boolean> {
   const wipe = await db.get("SELECT value FROM settings WHERE key = 'lastWipeAt'");
@@ -180,7 +186,7 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
 
   const awardedMatch = PATTERN_AWARDED.exec(line);
   if (awardedMatch) {
-    if (await isBeforeWipe(ts)) state.payoutsBeforeWipe++;
+    if (await isBeforeFullWipe(ts)) state.payoutsBeforeWipe++;
     else await savePayout(gameId, ts, Number(awardedMatch[2]), Number(awardedMatch[1].replace(/,/g, '')));
     return null;
   }

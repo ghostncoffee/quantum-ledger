@@ -36,12 +36,13 @@ router.post('/', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// POST /api/wipe/undo
+// POST /api/wipe/undo — answers with what comes back: { blueprints, ships }
 router.post('/undo', async (_req, res) => {
   try {
-    if (!await undoGameWipe()) { res.status(409).json({ error: 'There is no wipe to undo' }); return; }
+    const undone = await undoGameWipe();
+    if (!undone) { res.status(409).json({ error: 'There is no wipe to undo' }); return; }
     logger.info('The last game wipe was undone');
-    res.json({ ok: true });
+    res.json(undone);
   } catch (e: unknown) { routeError(res, e); }
 });
 

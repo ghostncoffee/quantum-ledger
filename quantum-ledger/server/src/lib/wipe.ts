@@ -85,7 +85,7 @@ export async function wipe(gameId: number, wipedAt: string, choice: WipeChoice):
   return { blueprints: blueprints.length, items: inventory.length, ships: ships.length };
 }
 
-/** The latest wipe, which is the one that can be undone. */
+/** The latest wipe, which is the one that can be undone. What it wasn't meant to clear is null. */
 export async function lastWipe(gameId: number) {
   const row = await db.get('SELECT * FROM wipes WHERE game_id = ? ORDER BY id DESC LIMIT 1', [gameId]);
   if (!row) return null;
@@ -94,9 +94,9 @@ export async function lastWipe(gameId: number) {
     id: row.id as number,
     wipedAt: row.wiped_at as string,
     createdAt: row.created_at as string,
-    blueprints: removed.blueprints.length,
-    items: removed.inventory.length,
-    ships: removed.ships,
+    blueprints: row.blueprints ? removed.blueprints.length : null,
+    items: row.items ? removed.inventory.length : null,
+    ships: row.ships ? removed.ships : null,
   };
 }
 
