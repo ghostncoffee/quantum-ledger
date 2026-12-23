@@ -29,7 +29,7 @@ export const RUN_SALES = (runId: string) => `sales s WHERE ${SALE_RUN} = CAST(${
  * SQL for what each refining job cost. A session has one fee for ore that can come from several
  * runs, so each job gets a part of it by how much went in.
  */
-const REFINERY_FEES = `(
+export const REFINERY_FEES = `(
   SELECT rj.id, COALESCE(me.run_id, mb.run_id) AS run_id, rs.game_id, rj.session_id, rj.output_material,
     COALESCE(rj.started_at, rs.started_at, rs.created_at) AS time,
     COALESCE(rs.total_cost, 0) * CASE WHEN t.input > 0 THEN rj.input_quantity / t.input ELSE 1.0 / t.jobs END AS session_part,
