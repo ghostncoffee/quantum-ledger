@@ -15,11 +15,14 @@ All notable changes to Quantum Ledger will be documented here.
 - **Categories for ships and blueprints:** buttons above **Vehicles** and **Blueprints** show one category at a time, and clicking a column heading sorts by it. Everything you already have gets its category by itself
 - Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
 - **Org page:** with org sync on, the app shows your org's ships and blueprints, who has them, and the same categories. If your org hides ship owners, they are hidden here too. The app only asks your org's server when you open the page or click **Refresh**, and opening it again within 5 minutes doesn't ask again. It needs version 2.2 of the org server, and an officer must have approved you
+- **Crafting fills itself in.** Pick a blueprint, and the materials it needs appear next to what is in your inventory. You can still type materials yourself, for example for items the wiki doesn't know
+- **Finishing a crafting job can update your inventory.** The app shows what would change first: materials taken out, and the crafted item added. **Undo** reverses it
 
 ### Changed
 - **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet
 - A ship that is newer than the app gets its type and cargo from the wiki. Amounts that came with the app, or that you typed in, stay
 - **Add Vehicle** finds out the type by itself, unless you pick one
+- The database changes, so the app first saves a copy of your data as `backup-before-update-5.db`, in case you want to [go back](README.md#download)
 
 ### Fixed
 - **Cargo you buy for trading counts as an expense,** in the run and in your totals. Before, selling for 100,000 what you bought for 90,000 counted as 100,000 profit. Cargo you haven't sold yet lowers your profit until you sell it

@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  runsApi, miningApi, tradingApi, salesApi, craftingApi,
+  blueprintsApi, runsApi, miningApi, tradingApi, salesApi, craftingApi,
   contractsApi, haulingApi, expensesApi, crewApi, inventoryApi, salvageApi,
 } from '@/lib/api';
 import { SellPriceHint } from '@/components/SellPriceHint';
 import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { FinishJobModal, fmtAmount, InStock, MATERIAL_LIST, MaterialNames, MaterialsPreview, UndoFinishButton, UndoneNotice, useRefreshCrafting } from '@/components/CraftingJob';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
 import { RunMissions } from '@/components/RunMissions';
@@ -1699,27 +1700,19 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
   const [jobForm, setJobForm] = useState({ outputItem: '', outputQuantity: '', estimatedValue: '' });
   const [inputForms, setInputForms] = useState<Record<number, InputForm>>({});
   const [expandedJobs, setExpandedJobs] = useState<Record<number, boolean>>({});
-  const [pushOutput, setPushOutput] = useState<Record<number, boolean>>({});
+  const [finishing, setFinishing] = useState<any>(null);
+  const [undone, setUndone] = useState<any>(null);
+  const { data: blueprints = [] } = useQuery({ queryKey: ['blueprints-matrix'], queryFn: blueprintsApi.matrix, staleTime: 60 * 60 * 1000 });
+  const blueprintNames = [...new Set((blueprints as any[]).map(b => String(b.output_name)))].sort();
 
-  const refreshCrafting = () => qc.invalidateQueries({ queryKey: ['crafting', runId] });
+  const refreshCrafting = useRefreshCrafting();
   const invAll = () => {
     refreshCrafting();
     qc.invalidateQueries({ queryKey: ['run', runId] });
-    qc.invalidateQueries({ queryKey: ['inventory', gameId] });
-    qc.invalidateQueries({ queryKey: ['inventory'] });
   };
 
   const addJob = useMutation({ mutationFn: (d: unknown) => craftingApi.createJob(d), onSuccess: refreshCrafting });
   const removeJob = useMutation({ mutationFn: (id: number) => craftingApi.removeJob(id), onSuccess: invAll });
-  const completeJob = useMutation({
-    mutationFn: async ({ job, pushToInv }: { job: any; pushToInv: boolean }) => {
-      await craftingApi.updateJob(job.id, { status: 'complete', completedAt: new Date().toISOString() });
-      if (pushToInv && job.output_item && job.output_quantity) {
-        await inventoryApi.create({ gameId, item: job.output_item, quantity: Number(job.output_quantity) });
-      }
-    },
-    onSuccess: invAll,
-  });
   const addInput = useMutation({
     mutationFn: ({ jobId, d }: { jobId: number; d: unknown }) => craftingApi.addInput(jobId, d),
     onSuccess: refreshCrafting,
@@ -1753,18 +1746,24 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
       <Card>
         <CardHeader><CardTitle>New Crafting Job</CardTitle></CardHeader>
         <div className="grid grid-cols-3 gap-2">
-          <input placeholder="Output item *" value={jobForm.outputItem} onChange={e => setJobForm(f => ({ ...f, outputItem: e.target.value }))} />
+          <input placeholder="Output item *" list="crafting-blueprints" value={jobForm.outputItem} onChange={e => setJobForm(f => ({ ...f, outputItem: e.target.value }))} />
           <MathInput placeholder="Output quantity *" value={jobForm.outputQuantity} onChange={e => setJobForm(f => ({ ...f, outputQuantity: e.target.value }))} />
           <MathInput placeholder="Est. sell value" value={jobForm.estimatedValue} onChange={e => setJobForm(f => ({ ...f, estimatedValue: e.target.value }))} />
         </div>
+        <datalist id="crafting-blueprints">{blueprintNames.map(name => <option key={name} value={name} />)}</datalist>
+        <MaterialsPreview gameId={gameId} item={jobForm.outputItem} quantity={jobForm.outputQuantity} currency={currency} />
         <SubmitButton className="mt-2" size="sm" disabled={addJob.isPending} problem={formProblem({
           text: { 'output item': jobForm.outputItem },
           amount: { 'output quantity': jobForm.outputQuantity },
           optional: { 'estimated sell value': jobForm.estimatedValue },
         })} onSubmit={() => {
-          addJob.mutate({ runId, outputItem: jobForm.outputItem, outputQuantity: Number(jobForm.outputQuantity), estimatedValue: jobForm.estimatedValue ? Number(jobForm.estimatedValue) : undefined }, { onSuccess: () => setJobForm({ outputItem: '', outputQuantity: '', estimatedValue: '' }) });
+          addJob.mutate({ runId, fillMaterials: true, outputItem: jobForm.outputItem, outputQuantity: Number(jobForm.outputQuantity), estimatedValue: jobForm.estimatedValue ? Number(jobForm.estimatedValue) : undefined }, { onSuccess: () => setJobForm({ outputItem: '', outputQuantity: '', estimatedValue: '' }) });
         }}><Plus size={13} /> Create Job</SubmitButton>
       </Card>
+
+      <MaterialNames />
+      {finishing && <FinishJobModal job={finishing} onClose={() => setFinishing(null)} />}
+      {undone && <UndoneNotice undone={undone} />}
 
       {(jobs as any[]).length === 0 && (
         <p className="text-sm text-slate-500">No crafting jobs yet — create one above.</p>
@@ -1779,7 +1778,6 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
             const totalInputCost = (job.inputs || []).reduce((s: number, i: any) => s + (i.total_cost ?? 0), 0);
             const margin = job.estimated_value != null ? job.estimated_value - totalInputCost : null;
             const expanded = expandedJobs[job.id] ?? true;
-            const isPushingOutput = pushOutput[job.id] ?? false;
             return (
               <Card key={job.id}>
                 {/* Header */}
@@ -1796,17 +1794,8 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                   </button>
                   <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                     <Badge label={job.status} />
-                    <label className="flex items-center gap-1 text-xs text-slate-400 cursor-pointer select-none" title="Add crafted item to inventory on complete">
-                      <input
-                        type="checkbox"
-                        className="w-3 h-3 accent-blue-500"
-                        checked={isPushingOutput}
-                        onChange={e => setPushOutput(f => ({ ...f, [job.id]: e.target.checked }))}
-                      />
-                      → inv
-                    </label>
-                    <Button size="sm" variant="secondary" onClick={() => completeJob.mutate({ job, pushToInv: isPushingOutput })}>
-                      <CheckCircle size={12} /> Complete
+                    <Button size="sm" variant="secondary" onClick={() => { setUndone(null); setFinishing(job); }}>
+                      <CheckCircle size={12} /> Finish…
                     </Button>
                     <Button variant="danger" size="sm" onClick={() => removeJob.mutate(job.id)}><Trash2 size={12} /></Button>
                   </div>
@@ -1824,12 +1813,13 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                     {/* Inputs table */}
                     {(job.inputs || []).length > 0 && (
                       <Table>
-                        <thead><tr><Th>Material</Th><Th>Qty</Th><Th>Cost/unit</Th><Th>Total</Th><Th /></tr></thead>
+                        <thead><tr><Th>Material</Th><Th>Needed</Th><Th>In inventory</Th><Th>Cost/unit</Th><Th>Total</Th><Th /></tr></thead>
                         <tbody>
                           {(job.inputs as any[]).map((inp: any) => (
                             <Tr key={inp.id}>
                               <Td className="text-slate-200">{inp.material}</Td>
-                              <Td>{inp.quantity_required}</Td>
+                              <Td>{fmtAmount(inp.quantity_required, inp.unit)}</Td>
+                              <Td><InStock needed={inp.quantity_required} inStock={inp.in_stock} unit={inp.unit} /></Td>
                               <Td className="text-slate-400">{inp.cost_per_unit != null ? fmtCurrency(inp.cost_per_unit, currency) : '—'}</Td>
                               <Td className="text-red-400">{inp.total_cost != null ? fmtCurrency(inp.total_cost, currency) : '—'}</Td>
                               <Td><Button variant="danger" size="sm" onClick={() => removeInput.mutate(inp.id)}><Trash2 size={12} /></Button></Td>
@@ -1864,6 +1854,7 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                           <p className="text-xs text-slate-400 mb-0.5">Material</p>
                           <input
                             placeholder="Name"
+                            list={MATERIAL_LIST}
                             value={inf.material}
                             onChange={e => setInputForms(f => ({ ...f, [job.id]: { ...(f[job.id] ?? DEFAULT_INPUT), material: e.target.value, invItemId: '' } }))}
                           />
@@ -1911,7 +1902,7 @@ function CraftingPanel({ runId, currency, gameId }: { runId: number; currency: s
                       <Td className="text-red-400">{fmtCurrency(totalInputCost, currency)}</Td>
                       <Td>{job.estimated_value != null ? fmtCurrency(job.estimated_value, currency) : '—'}</Td>
                       <Td className={margin != null ? profitColor(margin) : 'text-slate-500'}>{margin != null ? fmtCurrency(margin, currency) : '—'}</Td>
-                      <Td><Button variant="danger" size="sm" onClick={() => removeJob.mutate(job.id)}><Trash2 size={12} /></Button></Td>
+                      <Td><div className="flex justify-end gap-1"><UndoFinishButton job={job} onUndone={setUndone} /><Button variant="danger" size="sm" onClick={() => removeJob.mutate(job.id)}><Trash2 size={12} /></Button></div></Td>
                     </Tr>
                   );
                 })}

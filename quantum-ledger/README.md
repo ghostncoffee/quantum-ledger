@@ -17,7 +17,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
-| **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
+| **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
 | **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
@@ -56,7 +56,7 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 >
-> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-4.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-5.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
 
 ### Back up and restore
 
@@ -183,6 +183,18 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 Types, cargo and categories come from lists of the [Star Citizen Wiki](https://api.star-citizen.wiki). The app downloads them when it starts, at most once a week. If you have a ship or blueprint that isn't in them, it looks again, at most once a day. It sends nothing about you or your data. As with any website, the wiki sees your IP address.
 
 The lists are kept in the app's data folder and stay in use when the wiki can't be reached. The cargo and type of ships that the app already knows were checked by hand, so the wiki doesn't change them. A blueprint with a name that the wiki doesn't have is listed under **Other**.
+
+---
+
+## Crafting
+
+Pick a blueprint on the **Crafting** page, or type its name on a run's **Crafting** tab. The materials it needs appear next to what is in your inventory, and are added to the job when you create it. They come from the Star Citizen Wiki. You can remove materials and add your own, also for items the wiki doesn't know.
+
+**Finish…** shows what would change in your inventory: the materials that are taken out, and the crafted item that is added. Untick what you don't want. If you have less than a job needs, only what is there is taken out. **Undo** puts the job back in progress and your inventory back as it was. Deleting a finished job leaves your inventory alone.
+
+- Give items in your inventory the same name as in the game. Refined material and ore are different things, so `Iron (ore)` doesn't count as `Iron`.
+- Refined materials are counted in SCU and hand-mined gems such as Hadanite in pieces, so enter those amounts in your inventory.
+- The cost of materials shows on the job, but isn't an expense in **Accounting**. What you paid for them already counted when you bought them.
 
 ---
 

@@ -436,6 +436,7 @@ export async function migrate(db: ReturnType<typeof wrap>) {
     'ALTER TABLE vehicles ADD COLUMN added_at TEXT', // NULL for ships from before this was kept
     'ALTER TABLE vehicles ADD COLUMN wipe_id INTEGER', // set once a wipe took the ship. Runs still show its name
     'ALTER TABLE inventory ADD COLUMN added_at TEXT',
+    'ALTER TABLE inventory_transactions ADD COLUMN crafting_job_id INTEGER', // stays set when the job is deleted
     'ALTER TABLE runs ADD COLUMN start_balance INTEGER',
     'ALTER TABLE runs ADD COLUMN end_balance INTEGER',
     'ALTER TABLE missions ADD COLUMN payout INTEGER',
