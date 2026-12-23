@@ -9,6 +9,7 @@ All notable changes to Quantum Ledger will be documented here.
 - Org sync can connect encrypted to an org server without a domain name. The address your org leader gives you then ends in a code, and the app only talks to the server that belongs to it. The org server needs version 2.1
 - **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
 - **Settings → Back up and restore**: save all your data to one file, for a new PC or a broken disk, and restore it later. Restoring replaces the data in the app. It shows what is in the backup first, and you can undo it. Your org's auth token and the telemetry passphrase are left out of the file
+- Blueprints from the game's old logs are added automatically when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
 
 ### Changed
 - **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed
@@ -18,6 +19,7 @@ All notable changes to Quantum Ledger will be documented here.
 
 ### Fixed
 - Sessions you finish and blueprints you unlock while the org server is unreachable are now sent once it is back, including after an app restart. Before, they never reached it. Those missed in earlier versions aren't sent
+- A blueprint you remove no longer comes back when the app reads the game log again. Ones you removed before this version may come back once
 
 ## [2.0.0] — 2026-12-22
 

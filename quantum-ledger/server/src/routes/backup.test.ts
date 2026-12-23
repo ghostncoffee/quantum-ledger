@@ -119,16 +119,17 @@ async function main(): Promise<void> {
   // ── What still has to go to the org ──
   // The file has an upload that was sent since, and an old fleet code. Neither may come back.
   const unsent = async () => (await db.all('SELECT payload FROM unsent_uploads ORDER BY id')).map(r => r.payload);
-  await db.run("INSERT INTO unsent_uploads (kind, payload) VALUES ('session', 'waiting here')");
+  await db.run("INSERT INTO unsent_uploads (kind, payload) VALUES ('session', '{"at":"waiting here"}')");
   await set({ clanAnonymousFleet: 'true', clanFleetCode: 'anonymous#000000000002#' });
   const withUnsent = await pick(await changed(backup,
-    "INSERT INTO unsent_uploads (kind, payload) VALUES ('session', 'sent since')",
+    "INSERT INTO unsent_uploads (kind, payload) VALUES ('session', '{"at":"sent since"}')",
     "INSERT INTO settings VALUES ('clanFleetCode', 'anonymous#000000000001#')"));
   assert.equal((await send('POST', '/restore', { id: withUnsent.body.id })).status, 200);
-  assert.deepEqual(await unsent(), ['waiting here']);
+  assert.deepEqual(await unsent(), ['{"at":"waiting here"}']);
   assert.equal(await setting('clanFleetCode'), 'anonymous#000000000002#');
   assert.equal(await setting('clanAnonymousFleet'), 'true');
   await db.run('DELETE FROM unsent_uploads'); // it arrives
+  await db.run("DELETE FROM sqlite_sequence WHERE name = 'unsent_uploads'");
   assert.equal((await send('POST', '/undo')).status, 200);
   assert.deepEqual(await unsent(), [], 'going back does not send it again');
   await db.run("DELETE FROM settings WHERE key IN ('clanHangarPending', 'clanAnonymousFleet', 'clanFleetCode', 'clanFleetCodeSent')");

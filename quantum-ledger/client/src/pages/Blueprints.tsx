@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blueprintsApi, gamesApi } from '@/lib/api';
 import { findStarCitizenGame, fmtDatetime } from '@/lib/utils';
 import { useLogImport } from '@/hooks/useLogImport';
+import { OldLogsNotice } from '@/components/OldLogsNotice';
 import { TestVersionNotice } from '@/components/TestVersionNotice';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
@@ -58,7 +59,7 @@ export function Blueprints() {
         <div>
           <h1 className="text-2xl font-bold text-slate-100">Blueprints</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Star Citizen blueprints collected from Game.log (auto-tracked on startup)
+            Star Citizen blueprints, collected from your current and old game logs
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -73,6 +74,7 @@ export function Blueprints() {
       </div>
 
       <TestVersionNotice />
+      <OldLogsNotice />
 
       {importError && <Notice kind="error">Import failed: {importError}</Notice>}
 

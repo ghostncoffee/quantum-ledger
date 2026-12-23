@@ -356,6 +356,20 @@ CREATE TABLE IF NOT EXISTS blueprints (
   discovered_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS removed_blueprints (
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  product_name TEXT NOT NULL,
+  removed_at TEXT NOT NULL,
+  PRIMARY KEY (game_id, product_name)
+);
+
+CREATE TABLE IF NOT EXISTS read_logs (
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  name TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  PRIMARY KEY (game_id, name, size)
+);
+
 CREATE TABLE IF NOT EXISTS balance_changes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   run_id INTEGER REFERENCES runs(id) ON DELETE CASCADE,

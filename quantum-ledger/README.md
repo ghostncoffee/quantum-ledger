@@ -130,7 +130,11 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
 - Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
 - A log that doesn't say which version wrote it is skipped too, and the app tells you.
-- To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- The game keeps its old logs in a `logbackups` folder. The app finds them when it starts and when you change the location in Settings, and adds the blueprints in them. Each log is read once.
+  - Only blueprints are added this way. Old missions can also add income to Accounting, so those are left for you to import.
+  - If you lost blueprints in a game wipe, enter it in **Settings → Wipe…** to clear the ones from before it.
+- To read old missions too, or logs you keep elsewhere, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- A blueprint you remove stays removed when the app reads logs by itself. Importing a log yourself brings it back.
 - A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission. It isn't linked to a run, so it doesn't change a run's profit.
   - The payout comes from the log's "Awarded … aUEC" line. Current versions of the game often don't write that line. With [Game Telemetry](#game-telemetry-optional) on, the app then uses a balance rise within seconds of the mission's end, and marks it "from your balance".
   - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
