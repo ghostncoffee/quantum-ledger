@@ -12,6 +12,8 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = dataDir;
   const { db, initDb } = await import('../db');
   await initDb();
+  // Comes with resending missed uploads, which may not be in this version yet.
+  await db.run('CREATE TABLE IF NOT EXISTS unsent_uploads (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload TEXT NOT NULL)');
   const { stopBackgroundWork } = await import('../lib/backgroundWork');
 
   const app = express().use(express.json()).use('/api/backup', (await import('./backup')).default);
