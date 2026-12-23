@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Checks that an installed app can update itself: builds this code as version 0.0.1,
+# lets it install the newest public release, and checks that the release then runs.
+# A broken updater can't be fixed by an update, so the release workflow runs this
+# before it publishes one. Uses the real releases and publishes nothing.
+#
+# Usage: bash scripts/update-test.sh   (on Windows or Linux, after `npm run build`,
+#        prepare-electron.js and installing the electron deps)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+url=http://127.0.0.1:3001
+log="$(mktemp)"
+work="$(mktemp -d)"
+old="$PWD/release/old"
+
+fail() {
+  echo "FAILED: $1"
+  cat "$log"
+  exit 1
+}
+api() { curl -sf -m 30 -H 'X-Quantum-Ledger: 1' -H 'Content-Type: application/json' "$url/api/$1" "${@:2}"; }
+field() { node -pe "JSON.parse(require('fs').readFileSync(0, 'utf-8')).$1"; }
+sha() { sha256sum <"$1" | cut -d' ' -f1; }
+
+wait_for() {
+  local what="$1" seconds="$2"
+  shift 2
+  for _ in $(seq "$seconds"); do
+    if "$@"; then return 0; fi
+    sleep 1
+  done
+  fail "$what"
+}
+is_up() { curl -sf "$url/api/health" >/dev/null; }
+is_down() { ! curl -s -o /dev/null "$url"; }
+is_ready() {
+  local state
+  state="$(api updates | field state)" || return 1
+  [ "$state" != failed ] || fail "$name could not download the update"
+  [ "$state" = ready ]
+}
+
+# update <name> <command that checks for the new version> <command to stop it> <command to start it...>
+update() {
+  name="$1"
+  local is_new="$2" stop="$3"
+  shift 3
+  is_down || fail "port 3001 is already in use"
+  "$@" >"$log" 2>&1 &
+  wait_for "$name did not start" 90 is_up
+
+  if [ "$(api updates | field version)" = null ]; then
+    # GitHub limits how often one address may ask, and build machines share theirs.
+    echo "::warning::$name was not tested, because GitHub didn't say which version is newest"
+  else
+    [ "$(api updates | field canInstall)" = true ] || fail "$name can't install the newest release"
+    ! $is_new || fail "$name is already the newest release"
+    api updates/install -d '{}' >/dev/null || fail "$name refused to download the update"
+    wait_for "$name did not finish the download" 300 is_ready
+    api updates/restart -d '{}' >/dev/null || fail "$name refused to install the update"
+    wait_for "$name did not close" 30 is_down
+    wait_for "$name did not open again" 180 is_up
+    $is_new || fail "$name opened again without the update"
+    sleep 5
+    is_up || fail "the updated $name stopped by itself"
+    echo "OK: $name updated itself"
+  fi
+  eval "$stop" >/dev/null 2>&1 || true
+  wait_for "$name did not stop" 30 is_down
+}
+
+# is_release <file> <ending of its name>: whether the file is the one from the newest release
+is_release() {
+  local digest
+  digest="$(curl -sf https://api.github.com/repos/ghostncoffee/quantum-ledger/releases/latest |
+    field "assets.find(a => a.name.endsWith('$2')).digest")"
+  [ "sha256:$(sha "$1")" = "$digest" ]
+}
+
+rm -rf "$old"
+(cd electron && npx electron-builder --publish never -c.extraMetadata.version=0.0.1 -c.directories.output="$old" \
+  $([ "$(uname -s)" = Linux ] && echo --linux AppImage))
+
+if [ "$(uname -s)" = Linux ]; then
+  app="$work/My Ledger.AppImage"
+  cp "$old"/*.AppImage "$app"
+  appimage_is_new() { is_release "$app" -Portable-x86_64.AppImage; }
+  # Works without FUSE, and on Ubuntu 24.04+, which blocks Electron's sandbox in AppImages.
+  export APPIMAGE_EXTRACT_AND_RUN=1
+  Xvfb :97 -screen 0 1280x800x24 >/dev/null 2>&1 &
+  trap "kill $!" EXIT
+  export DISPLAY=:97
+  update AppImage appimage_is_new "pkill -x quantum-ledger" "$app" --no-sandbox
+else
+  stop="taskkill //F //T //IM 'Quantum Ledger.exe'"
+
+  app="$work/My Ledger.exe"
+  cp "$old"/*-Portable-x64.exe "$app"
+  portable_is_new() { is_release "$app" -Portable-x64.exe; }
+  update "portable app" portable_is_new "$stop" "$app"
+
+  # The Start menu shortcut is made for the user, so this is the usual installation.
+  "$old"/*-Setup-x64.exe /S
+  installed="$(cygpath "$LOCALAPPDATA")/Programs/quantum-ledger/Quantum Ledger.exe"
+  wait_for "the installer did not install the app" 60 test -f "$installed"
+  installed_version() { powershell -NoProfile -Command "(Get-Item '$(cygpath -w "$installed")').VersionInfo.ProductVersion"; }
+  [[ "$(installed_version)" == 0.0.1* ]] || fail "unexpected installed version $(installed_version)"
+  installed_is_new() { [[ "$(installed_version)" != 0.0.1* ]]; }
+  update "installed app" installed_is_new "$stop" "$installed"
+fi

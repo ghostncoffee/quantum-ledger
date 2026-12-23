@@ -1,5 +1,6 @@
 import { Card, CardTitle } from '@/components/ui/Card';
-import { useUpdate } from '@/hooks/useUpdate';
+import { Button } from '@/components/ui/Button';
+import { useInstallUpdate, useUpdate } from '@/hooks/useUpdate';
 import { GITHUB_URL, releaseUrl } from '@/lib/utils';
 import logoSvg from '@/assets/logo.svg';
 
@@ -13,6 +14,7 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 
 export function About() {
   const update = useUpdate();
+  const install = useInstallUpdate();
   return (
     <div className="space-y-4 max-w-2xl">
       <h1 className="text-2xl font-bold text-slate-100">About</h1>
@@ -24,7 +26,13 @@ export function About() {
             <p className="text-lg font-semibold text-slate-100">Quantum Ledger</p>
             <p>Version {import.meta.env.VITE_APP_VERSION}</p>
             {update?.version && (
-              <p><ExternalLink href={releaseUrl(update.version)}>Version {update.version} is available</ExternalLink></p>
+              <p className="flex flex-wrap items-center gap-2">
+                <ExternalLink href={releaseUrl(update.version)}>Version {update.version} is available</ExternalLink>
+                {/* For a version the user skipped. Otherwise the notice above the page has this button. */}
+                {update.skipped && update.canInstall && update.state === 'idle' && (
+                  <Button size="sm" disabled={install.isPending} onClick={() => install.mutate()}>Update now</Button>
+                )}
+              </p>
             )}
           </div>
         </div>

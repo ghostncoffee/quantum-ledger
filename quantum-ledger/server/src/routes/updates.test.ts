@@ -14,6 +14,8 @@ async function main(): Promise<void> {
   assert.equal(isNewer('2.0.1', '2.0.0'), true);
   assert.equal(isNewer('2.10.0', '2.9.9'), true);
   assert.equal(isNewer('3.0.0', '2.9.9'), true);
+  assert.equal(isNewer('2.1.0', '2.1.0-test.1'), true);
+  assert.equal(isNewer('2.0.0', '2.1.0-test.1'), false);
   assert.equal(isNewer('2.0.0', '2.0.0'), false);
   assert.equal(isNewer('1.9.9', '2.0.0'), false);
 
@@ -38,8 +40,9 @@ async function main(): Promise<void> {
     return { status: res.status, body: await res.json() };
   };
   const updates = async () => (await send('GET', '/updates')).body;
-  const release = (tag_name: string) => () => Response.json({ tag_name });
-  const none = { version: null, skipped: false };
+  const release = (tag_name: string, assets: object[] = []) => () => Response.json({ tag_name, assets });
+  const idle = { downloadUrl: null, canInstall: false, state: 'idle', percent: 0, activeRun: false };
+  const none = { version: null, skipped: false, ...idle };
 
   const realNow = Date.now;
   let hours = 0;
@@ -59,7 +62,7 @@ async function main(): Promise<void> {
   // Several pages asking at once make one request, which says nothing about the user.
   hours = 1.1;
   github = release('v99.1.0');
-  const found = { version: '99.1.0', skipped: false };
+  const found = { version: '99.1.0', skipped: false, ...idle };
   assert.deepEqual(await Promise.all([updates(), updates()]), [found, found]);
   assert.equal(requests.length, 2);
   assert.equal(requests[1].url, 'https://api.github.com/repos/ghostncoffee/quantum-ledger/releases/latest');
@@ -75,10 +78,10 @@ async function main(): Promise<void> {
   // Skipping hides this version, not the next one.
   assert.equal((await send('POST', '/updates/skip', {})).status, 400);
   await send('POST', '/updates/skip', { version: '99.1.0' });
-  assert.deepEqual(await updates(), { version: '99.1.0', skipped: true });
+  assert.deepEqual(await updates(), { version: '99.1.0', skipped: true, ...idle });
   hours = 52;
   github = release('v99.2.0');
-  assert.deepEqual(await updates(), { version: '99.2.0', skipped: false });
+  assert.deepEqual(await updates(), { version: '99.2.0', skipped: false, ...idle });
 
   // Not versions to offer: the rolling build, a test version, an old one, nothing released.
   for (const answer of [release('latest'), release('v99.3.0-beta.1'), release('v0.9.0'), () => new Response('{}', { status: 404 })]) {

@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Update now** in the notice about a new version downloads it, installs it and opens the app again. This works for the Windows installer, the Windows portable version and the Linux AppImage. On macOS and with the `.deb`, **Download** gets the right file for your computer. Nothing is installed until you click, and the app doesn't restart by itself during an active run. Version 2.0 can't do this yet, so update from it by hand once
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

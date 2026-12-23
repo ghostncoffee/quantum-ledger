@@ -6,6 +6,7 @@ import { initDb, db } from './db';
 import { startLogMonitor, stopLogMonitor } from './lib/logMonitor';
 import { applyTelemetrySettings, stopTelemetry } from './lib/telemetryMonitor';
 import { startHangarRetry, stopHangarRetry } from './lib/clanSync';
+import { prepareUpdates, type AppControl } from './lib/updateInstall';
 import { ownHostOnly } from './lib/ownHostOnly';
 
 import gamesRouter from './routes/games';
@@ -31,7 +32,10 @@ import telemetryRouter from './routes/telemetry';
 import wipeRouter from './routes/wipe';
 import updatesRouter from './routes/updates';
 
-export async function startServer(port?: number, clientDist?: string): Promise<void> {
+export { installOnClose } from './lib/updateInstall';
+
+/** `control` lets the packaged desktop app update itself. Without it, updates are only announced. */
+export async function startServer(port?: number, clientDist?: string, control?: AppControl): Promise<void> {
   const app = express();
   const listenPort = port ?? Number(process.env.PORT ?? 3001);
 
@@ -104,6 +108,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   }
 
   await initDb();
+  if (control) await prepareUpdates(control);
 
   // Start Game.log monitoring for the default Star Citizen game and path saved in settings
   try {
