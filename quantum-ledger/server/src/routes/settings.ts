@@ -172,6 +172,11 @@ router.put('/', async (req, res) => {
       return res.json({ success: true });
     }
 
+    if ('sellPricesEnabled' in body) {
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['sellPricesEnabled', String(Boolean(body.sellPricesEnabled))]);
+      return res.json({ success: true });
+    }
+
     if ('getStartedHidden' in body) {
       await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['getStartedHidden', String(Boolean(body.getStartedHidden))]);
       return res.json({ success: true });

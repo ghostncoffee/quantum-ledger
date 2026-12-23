@@ -2,6 +2,12 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.2.0] — Unreleased
+
+### Added
+- **Suggested sell prices:** when you record a sale, the app shows the best price players reported to [UEX](https://uexcorp.space), where that was and how long ago. **Use** fills in the price and location, and you can still enter your own. It also works without internet, with the last prices it got. To turn it off, go to **Settings → Sell prices**
+- Selling refined ore on the **Refining** page now has a field for the location
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.

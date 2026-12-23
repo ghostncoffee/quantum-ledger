@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { LocationInput } from '@/components/ui/LocationInput';
+import { SellPriceHint } from '@/components/SellPriceHint';
 import { miningApi, refinerySessionsApi, salesApi, inventoryApi } from '@/lib/api';
 import { mergeOreNames } from '@/lib/ores';
 import { isReady, readyAt } from '@/lib/refineryJobs';
@@ -498,6 +500,11 @@ export function Refining() {
                                 <MathInput value={qs.price} placeholder={currency}
                                   onChange={e => setQuickSaleLn(f => ({ ...f, [line.id]: { ...f[line.id]!, price: e.target.value } }))} />
                               </div>
+                              <div className="w-36">
+                                <p className="text-xs text-slate-500 mb-0.5">Location (opt.)</p>
+                                <LocationInput value={qs.location} placeholder="Where sold"
+                                  onChange={v => setQuickSaleLn(f => ({ ...f, [line.id]: { ...f[line.id]!, location: v } }))} />
+                              </div>
                               {qs.qty && qs.price && (
                                 <span className="text-sm text-emerald-400 font-semibold pb-0.5">
                                   = {fmtCurrency(Number(qs.qty) * Number(qs.price), currency)}
@@ -513,6 +520,8 @@ export function Refining() {
                                 }}><CheckCircle size={12} /> Save</SubmitButton>
                                 <Button size="sm" variant="secondary" onClick={() => setQuickSaleLn(f => ({ ...f, [line.id]: null }))}>✕</Button>
                               </div>
+                              <SellPriceHint className="basis-full" commodity={qs.commodity} currency={currency}
+                                onUse={o => setQuickSaleLn(f => ({ ...f, [line.id]: { ...f[line.id]!, price: String(o.price), location: o.terminal } }))} />
                             </div>
                           </td>
                         </tr>
