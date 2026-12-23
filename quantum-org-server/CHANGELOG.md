@@ -11,6 +11,9 @@ All notable changes to Quantum Org Server will be documented here.
 ### Changed
 - The server now downloads lists of ships and blueprints from the [Star Citizen Wiki](https://api.star-citizen.wiki), at most once a week, and sooner when a member has one that isn't in them. It sends nothing about your org. Without internet access everything else works, but blueprints are all listed under Other
 
+### Fixed
+- Ships written without their "Mk", such as Constellation Andromeda or Zeus CL, are recognised and show their type and cargo
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version. If you already run the 2.1.0 Docker image, update to this one.
