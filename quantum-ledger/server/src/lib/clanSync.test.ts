@@ -12,6 +12,8 @@ let onRequest: (() => Promise<void>) | null = null;
 let wipe: object | undefined;
 let sentBlueprints: any[] = [];
 let requests = 0;
+let uploads: string[] = []; // who sent which ships
+let approved = true;
 const org = http.createServer((req, res) => {
   requests++;
   let body = '';
@@ -26,17 +28,18 @@ const org = http.createServer((req, res) => {
     const hook = onRequest;
     onRequest = null;
     await hook?.();
-    const { ships } = JSON.parse(body);
+    const { username, ships, stop } = JSON.parse(body);
+    if (status === 200) uploads.push(`${username}${stop ? ' stops' : ''}: ${ships.map((s: any) => s.name + (s.nickname ? ` "${s.nickname}"` : '')).join(', ')}`);
     if (ships.length) sentFields = Object.keys(ships[0]).sort();
     if (status === 200) received.push(ships.map((s: any) => s.name));
-    res.writeHead(status).end('{}');
+    res.writeHead(status).end(username === 'me' ? JSON.stringify({ approved }) : '{}');
   });
 });
 
 async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
-  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, startHangarRetry, stopHangarRetry } = await import('./clanSync');
+  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, startHangarRetry, stopHangarRetry, leaveAnonymousFleet } = await import('./clanSync');
   await initDb();
   await new Promise<void>(resolve => org.listen(0, '127.0.0.1', resolve));
 
@@ -175,6 +178,60 @@ async function main(): Promise<void> {
   assert.equal(await pending(), null);
   stopHangarRetry();
   Date.now = realNow;
+
+  // ── Anonymous fleet ──
+  await db.run('DELETE FROM vehicles');
+  await db.run("INSERT INTO vehicles (name, nickname, type, game_id) VALUES ('Cutlass', 'My Baby', 'multi', ?)", [game.id]);
+  const set = (key: string, value: string) => db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+  const code = async () => (await db.get("SELECT value FROM settings WHERE key = 'clanFleetCode'"))?.value;
+  const sentBy = async (action: () => Promise<unknown>) => { uploads = []; await action(); await flushHangar(); return uploads; };
+  const sync = () => queueHangarSync(game.id);
+
+  // Without it, nothing changes, also while the member still waits for approval.
+  approved = false;
+  assert.deepEqual(await sentBy(sync), ['me: Cutlass "My Baby"']);
+  assert.equal(await pending(), null);
+
+  // With it, the ships are only sent once an officer has approved the member.
+  await set('clanAnonymousFleet', 'true');
+  assert.deepEqual(await sentBy(sync), ['me: ', 'me: ']);
+  assert.ok(await pending());
+  approved = true;
+  await sentBy(sync);
+  const firstCode = await code();
+  assert.match(firstCode, /^anonymous#\d{12}#$/);
+  assert.deepEqual(uploads, ['me: ', `${firstCode}: Cutlass`]);
+
+  // The same code is sent again the next day, and not before.
+  assert.deepEqual(await sentBy(async () => {}), []);
+  Date.now = () => realNow() + 24 * 3_600_000;
+  assert.deepEqual(await sentBy(async () => {}), ['me: ', `${firstCode}: Cutlass`]);
+  Date.now = realNow;
+
+  // Turning it off takes the code back before the handle returns, also after a failed try.
+  await set('clanAnonymousFleet', 'false');
+  status = 503;
+  await sync();
+  status = 200;
+  assert.deepEqual(await sentBy(async () => {}), [`${firstCode} stops: `, 'me: Cutlass "My Baby"']);
+  assert.equal(await code(), undefined);
+
+  // A member who is removed, or who turns org sync off, takes their ships along.
+  await set('clanAnonymousFleet', 'true');
+  await sync();
+  const secondCode = await code();
+  assert.notEqual(secondCode, firstCode);
+  approved = false;
+  assert.deepEqual((await sentBy(sync)).slice(0, 2), ['me: ', `${secondCode} stops: `]);
+  approved = true;
+  await sync();
+  const thirdCode = await code();
+  uploads = [];
+  await leaveAnonymousFleet();
+  await set('clanSyncEnabled', 'false');
+  await flushHangar();
+  assert.deepEqual(uploads, [`${thirdCode} stops: `]);
+  assert.equal(await code(), undefined);
 
   console.log('clanSync hangar retry: ok');
 }

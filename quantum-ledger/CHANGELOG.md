@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

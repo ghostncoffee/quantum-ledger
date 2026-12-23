@@ -108,7 +108,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
-| **Settings** | Org name, member tokens, the Discord bot and its posts (admin only) |
+| **Settings** | Org name, member tokens, anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
 
 ### Member approval
 
@@ -133,6 +133,23 @@ When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe clear`
 - Members keep the data in their own app, which asks them whether to clear it too.
 
 **Undo** in **Settings**, or `/wipe undo` in Discord, goes back one wipe. The server keeps no copy, so blueprints and ships come back as members' apps send them again. What a member cleared in their own app doesn't.
+
+### Anonymous fleet
+
+Hides who owns which ship. Everyone still sees how many of each ship the org has. It is on while either of these is true:
+
+- An admin switched on **Hide who owns which ship** under **Settings**.
+- At least one member turned it on in their own app (version 2.1), under **Settings → Org sync**. Turning off the switch here doesn't change that. Admins see how many members did, not who.
+
+That member's app sends its ships under a random code, such as `anonymous#123456789012#`, instead of their name. All other apps, older ones included, send ships as they always did, and the server removes the owner before storing them.
+
+- `/ship` shows no owners, and `/me` and **Bring a ship** can't list anyone's ships. Ships people already added to an operation stay there.
+- Nicknames of ships are deleted. They come back when a member's app next sends its ships.
+- Once nobody asks for it any more, owners come back by themselves.
+- An app repeats its code every day. After 30 days without, the server drops the code and its ships, so an uninstalled app doesn't keep the fleet anonymous forever.
+- **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days.
+
+**What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic can see who sends a code. Your own backups from before still name owners. The copy the server made before an update doesn't.
 
 ### Personal tokens
 
@@ -198,7 +215,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 |---|---|---|
 | `/api/upload/session` | `{ username, session_type, occurred_at, data }` | Upload a completed activity session |
 | `/api/upload/blueprints` | `{ username, blueprints: [...] }` | Sync a member's discovered blueprints |
-| `/api/upload/hangar` | `{ username, ships: [...] }` | Replace a member's ship list wholesale |
+| `/api/upload/hangar` | `{ username, ships: [...] }` | Replace a member's ship list wholesale. The answer says whether the member is `approved`. `username` can also be a code for an [anonymous fleet](#anonymous-fleet), and `stop: true` then forgets it |
 
 ### Read endpoints (`GET`)
 
@@ -207,7 +224,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/health` | — | Server liveness + uptime + member count |
 | `/api/session` | — | Whether the token is an admin's |
 | `/api/members` | `status=approved\|pending\|all`, `limit`, `offset` | Member list with session and ship counts (`pending` and `all` are *admin*) |
-| `/api/members/ships` | — | Aggregated fleet — one row per ship model with its count and owners |
+| `/api/members/ships` | — | Aggregated fleet — one row per ship model with its count and owners. `owners` is empty while the fleet is anonymous |
 | `/api/members/:username` | — | Individual member detail |
 | `/api/stats/clan` | `period=today\|week\|month\|all_time` | Org-wide activity summary |
 | `/api/stats/member/:username` | — | Session and activity counts for one approved member |
@@ -220,7 +237,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/leaderboard/mining`, `/salvage`, `/refining` | `period`, `limit` | Top members by SCU of ore checked in, salvage checked in, or refined output |
 | `/api/ops` | — | Operations that aren't over, with their sign-ups |
 | `/api/requests` | — | *Admin.* New members and Discord links waiting for an officer |
-| `/api/settings` | — | The org name, as `clanName`, `personalTokensOnly`, and the last game `wipe` |
+| `/api/settings` | — | The org name, as `clanName`, `personalTokensOnly`, the last game `wipe`, the `anonymousFleet` switch, and `fleetIsAnonymous`, which is also true while a member asks for it. Admins also get `anonymousFleetMembers`, how many do |
 | `/api/discord` | — | *Admin.* The Discord bot's settings and status, without its token, and the automatic posts |
 
 Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
@@ -228,7 +245,7 @@ Leaderboard payouts are the full agreed amount plus bonus of each haul or contra
 ### Settings (`PATCH /api/settings`, *admin*)
 
 ```json
-{ "clanName": "My Org", "personalTokensOnly": true }
+{ "clanName": "My Org", "personalTokensOnly": true, "anonymousFleet": false }
 ```
 
 ### Discord posts (`PATCH /api/discord`, *admin*)
@@ -282,17 +299,19 @@ The bot plans operations and handles sign-ups through the *admin* routes under `
 - The desktop app sends org API calls through its local backend, so the token never reaches the app's own window. The admin dashboard does store it, in the `localStorage` of the browser you sign in with.
 - For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
 - The Discord bot's token is stored in the database in the data folder, because the bot needs it to sign in. The dashboard and API never show it. Keep the data folder private, and reset the token in Discord if a copy of it gets out.
+- The shared token can also be used to send ships under made-up codes, and the server can't tell whose they are. The app only sends a code after an officer approved the member.
 - Never commit `.env` or the `data/` directory — both are in `.gitignore`.
 
 ---
 
-## Background job
+## Background jobs
 
-One `node-cron` job runs automatically in the background:
+These `node-cron` jobs run automatically in the background:
 
 | Job | Schedule | What it does |
 |---|---|---|
 | `cleanupOldData` | Daily at 02:00 | Deletes sessions older than `DATA_RETENTION_DAYS`, after adding them to the all-time totals, and activity log entries older than 30 days |
+| `dropOldCodes` | Every hour | Drops [anonymous fleet](#anonymous-fleet) codes that no app used for 30 days, with their ships |
 
 ---
 
