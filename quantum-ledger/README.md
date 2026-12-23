@@ -13,7 +13,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations |
-| **Refining** | Session queuing with timers, actual vs expected yield, auto-adds output to inventory |
+| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |

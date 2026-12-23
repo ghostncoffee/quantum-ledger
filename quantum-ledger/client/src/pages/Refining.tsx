@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { miningApi, refinerySessionsApi, salesApi, inventoryApi } from '@/lib/api';
 import { mergeOreNames } from '@/lib/ores';
+import { isReady, readyAt } from '@/lib/refineryJobs';
+import { useNow } from '@/hooks/useNow';
 import { MathInput } from '@/components/ui/MathInput';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { StatCard } from '@/components/ui/StatCard';
@@ -60,11 +62,6 @@ function fmtCountdown(ms: number) {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function notify(title: string, body: string) {
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  new Notification(title, { body });
-}
-
 function newKey() { return Math.random().toString(36).slice(2); }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -99,15 +96,7 @@ export function Refining() {
   const updateLine    = useMutation({ mutationFn: ({ sid, lid, d }: { sid: number; lid: number; d: unknown }) => refinerySessionsApi.updateLine(sid, lid, d), onSuccess: invSale });
   const addSale       = useMutation({ mutationFn: (d: unknown) => salesApi.create(d), onSuccess: invSale });
 
-  // ── Timer & notifications ────────────────────────────────────────────────────
-  const [now, setNow] = useState(() => Date.now());
-  const notifiedRef = useRef<Set<number>>(new Set());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
-  useEffect(() => {
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-  }, []);
+  const now = useNow();
 
   // ── Job builder state ────────────────────────────────────────────────────────
   const [builderOpen, setBuilderOpen] = useState(false);
@@ -248,22 +237,14 @@ export function Refining() {
   const currency      = 'UEC';
   const totalCost     = activeSess.reduce((s, j) => s + (j.total_cost || 0), 0);
   const totalEarned   = doneSess.reduce((s, j) => s + (j.sale_revenue || 0), 0);
-  const readyCount    = activeSess.filter(s => {
-    if (!s.duration_minutes || !s.started_at) return false;
-    return (new Date(s.started_at).getTime() + s.duration_minutes * 60_000) <= now;
-  }).length;
+  const readyCount    = activeSess.filter(s => isReady(s, now)).length;
 
   // ── Timer chip ───────────────────────────────────────────────────────────────
   const renderTimer = (s: any) => {
-    if (!s.duration_minutes || !s.started_at || s.status === 'done') return null;
-    const completesAt = new Date(s.started_at).getTime() + s.duration_minutes * 60_000;
-    const remainMs    = completesAt - now;
+    const completesAt = readyAt(s);
+    if (completesAt === null) return null;
+    const remainMs = completesAt - now;
     if (remainMs <= 0) {
-      if (!notifiedRef.current.has(s.id)) {
-        notifiedRef.current.add(s.id);
-        notify('Refining Complete!',
-          `${(s.lines || []).map((l: any) => l.output_material).join(', ')}${s.station ? ` · ${s.station}` : ''} is ready`);
-      }
       return (
         <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-400/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
           <Bell size={10} className="animate-pulse" /> READY

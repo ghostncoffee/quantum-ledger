@@ -17,10 +17,12 @@ All notable changes to Quantum Ledger will be documented here.
 - When connecting fails, the app says which part is wrong and what to do about it
 - Settings shows which optional features are on
 - Before sending your token to an unencrypted `http://` address on the internet, Org sync asks whether you want that. Home networks and connections you already had aren't asked about
+- When a refinery job is ready, the app tells you on every page, not only on Refining. The message stays until you dismiss it or complete the job. You get one desktop notification for each job, also for one that finished while the app was closed
 
 ### Fixed
 - Sessions you finish and blueprints you unlock while the org server is unreachable are now sent once it is back, including after an app restart. Before, they never reached it. Those missed in earlier versions aren't sent
 - A blueprint you remove no longer comes back when the app reads the game log again. Ones you removed before this version may come back once
+- The installed Windows app identifies itself to Windows, which desktop notifications need
 
 ## [2.0.0] — 2026-12-22
 
