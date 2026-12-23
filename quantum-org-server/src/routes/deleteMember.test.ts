@@ -17,8 +17,8 @@ async function main(): Promise<void> {
   const { collectPosts, savePostSettings } = await import('../lib/discordPosts');
   const { cleanup } = await import('../jobs/cleanupOldData');
   await initDb();
-  const backup = path.join(dataDir, 'backup-before-update-2.db');
-  fs.writeFileSync(backup, 'still names members');
+  const backups = [2, 3].map(version => path.join(dataDir, `backup-before-update-${version}.db`));
+  for (const backup of backups) fs.writeFileSync(backup, 'still names members');
 
   const app = express().use(express.json(), requireAuth);
   app.use('/upload', (await import('./upload')).default);
@@ -129,7 +129,7 @@ async function main(): Promise<void> {
   assert.equal((await hangar('Zebulon')).status, 200);
   assert.deepEqual((await admin('GET', '/deleted-members')).body, { count: 0 });
 
-  assert.equal(fs.existsSync(backup), false, 'the copy from before the update still held their data');
+  assert.deepEqual(backups.filter(fs.existsSync), [], 'the copies from before updates still held their data');
   console.log("deleting a member's data: ok");
 }
 
