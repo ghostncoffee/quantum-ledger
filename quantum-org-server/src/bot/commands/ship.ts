@@ -30,6 +30,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   const ship = findClosest(query, ships, (s) => s.name);
 
   const lines = ship.owners.map((o) => `${plain(o.username)}${o.count > 1 ? ` ×${o.count}` : ''}`);
+  if (!ship.owners.length) lines.push('The org\'s fleet is anonymous, so owners aren\'t shown.');
   if (ship.name.toLowerCase() !== query.toLowerCase()) {
     lines.unshift(`*Closest match for "${plain(query)}"*`, '');
   }

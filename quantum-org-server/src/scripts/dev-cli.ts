@@ -50,7 +50,9 @@ async function listShips() {
     SELECT m.username, sh.name, sh.nickname, sh.type, sh.scu_capacity, sh.updated_at
     FROM member_ships sh
     JOIN members m ON sh.member_id = m.id
-    ORDER BY m.username, sh.name
+    UNION ALL
+    SELECT 'Anonymous', name, NULL, type, scu_capacity, NULL FROM anonymous_ships
+    ORDER BY 1, 2
   `);
   if (res.rows.length === 0) {
     console.log('No ships found. Make sure members have synced their hangar from the ledger app.');
@@ -59,7 +61,7 @@ async function listShips() {
   console.log(`\n${pad('Member', 24)}${pad('Ship', 28)}${pad('Nickname', 22)}${pad('Type', 14)}${pad('SCU', 8)}Updated`);
   console.log('─'.repeat(108));
   for (const r of res.rows as any[]) {
-    console.log(`${pad(r.username, 24)}${pad(r.name, 28)}${pad(r.nickname || '—', 22)}${pad(r.type, 14)}${pad(r.scu_capacity ?? '—', 8)}${r.updated_at}`);
+    console.log(`${pad(r.username, 24)}${pad(r.name, 28)}${pad(r.nickname || '—', 22)}${pad(r.type, 14)}${pad(r.scu_capacity ?? '—', 8)}${r.updated_at ?? '—'}`);
   }
   console.log(`\nTotal ships: ${res.rows.length}`);
 }

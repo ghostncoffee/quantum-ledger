@@ -92,6 +92,20 @@ CREATE TABLE IF NOT EXISTS member_ships (
 
 CREATE INDEX IF NOT EXISTS idx_ships_member ON member_ships(member_id);
 
+CREATE TABLE IF NOT EXISTS anonymous_codes (
+  code TEXT PRIMARY KEY,
+  seen_on TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS anonymous_ships (
+  owner TEXT NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  scu_capacity REAL
+);
+
+CREATE INDEX IF NOT EXISTS idx_anonymous_ships_owner ON anonymous_ships(owner);
+
 CREATE TABLE IF NOT EXISTS member_blueprints (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
@@ -169,8 +183,10 @@ CREATE TABLE IF NOT EXISTS server_settings (
 
 export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
 
+export const backupFile = () => backupPath(DB_PATH);
+
 /** The copy from before an update still names members whose data is deleted later. */
-export const deleteBackup = () => fs.rmSync(backupPath(DB_PATH), { force: true });
+export const deleteBackup = () => fs.rmSync(backupFile(), { force: true });
 
 async function migrate(): Promise<void> {
   await db.exec(CREATE_TABLES);

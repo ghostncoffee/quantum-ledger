@@ -68,6 +68,8 @@ export interface LinkedMember {
   id: string;
   username: string;
   ships: { name: string; count: number }[];
+  /** `ships` is then empty. */
+  fleetIsAnonymous: boolean;
   blueprintCount: number;
   week: { metric: string; unit: string; rank: number; value: number }[];
 }

@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   assert.equal(saved.body.hasToken, true);
   assert.ok(!JSON.stringify([saved.body, (await call('GET', '/discord')).body]).includes('aa.bb.cc'));
   assert.equal((await call('PATCH', '/discord/bot', { enabled: false }, 'member-token')).status, 403);
-  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server', personalTokensOnly: 'false', wipe: null });
+  assert.deepEqual((await call('GET', '/settings', undefined, 'member-token')).body, { clanName: 'Quantum Org Server', personalTokensOnly: 'false', anonymousFleet: 'false', fleetIsAnonymous: false, wipe: null });
 
   console.log('discord posts: ok');
 }
