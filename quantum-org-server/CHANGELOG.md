@@ -2,7 +2,7 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
-## [2.2.0] — Unreleased
+## [2.2.0] — 2026-12-23
 
 ### Before you update
 - **Members can stay on version 2.0 or 2.1 of the app.** What they share still arrives. Ask those on 2.0 to update: that version loses sessions and blueprints it logs while the server is off, and can send ships marked Not set back after a game wipe

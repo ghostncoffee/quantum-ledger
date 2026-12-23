@@ -2,7 +2,7 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
-## [2.2.0] — Unreleased
+## [2.2.0] — 2026-12-23
 
 ### Before you update
 - **Your profit can change, also for old runs.** Three amounts were missing from your totals: cargo you bought for trading, sales recorded on the Refining page, and refinery fees. If you made up for one of them yourself, in Accounting or as an expense on a run, that money now counts twice. Look for those entries and delete them
