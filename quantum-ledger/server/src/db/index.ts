@@ -2,6 +2,7 @@ import { createClient, type Client } from '@libsql/client';
 import path from 'path';
 import fs from 'fs';
 import { backUpAndMigrate } from './backup';
+import { findShip, isOldGuess } from '../lib/ships';
 
 const DATA_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../../data'));
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -450,6 +451,15 @@ export async function migrate(db: ReturnType<typeof wrap>) {
   // Only when the crew range was just added: on any later start this would overwrite it.
   if (hadOnlyCrewCount) {
     await db.run('UPDATE vehicles SET crew_min = crew_count, crew_max = crew_count WHERE crew_count IS NOT NULL');
+  }
+
+  // Up to 2.1.0, a hangar import made up the type, crew and cargo of most ships.
+  if (!await db.get("SELECT 1 AS yes FROM settings WHERE key = 'cargoGuessesRemoved'")) {
+    for (const ship of (await db.all('SELECT id, name, type, crew_min, crew_max, scu_capacity FROM vehicles')).filter(isOldGuess)) {
+      await db.run('UPDATE vehicles SET type = ?, scu_capacity = 0, crew_min = 1, crew_max = 1 WHERE id = ?', [findShip(ship.name)?.type ?? ship.type, ship.id]);
+    }
+    await db.run("INSERT INTO settings (key, value) VALUES ('cargoGuessesRemoved', 'true')");
+    await db.run("INSERT OR IGNORE INTO settings (key, value) SELECT 'clanHangarPending', id || ':cargo' FROM games WHERE name = 'Star Citizen'");
   }
 
   // Migrate refining_jobs: make mining_entry_id nullable and add bag_id column

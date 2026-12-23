@@ -1,7 +1,7 @@
 {
   "name": "quantum-ledger",
   "productName": "Quantum Ledger",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Track your Star Citizen economy — hauling, mining, trading, refining and crew payouts in one offline desktop app.",
   "repository": {
     "type": "git",
@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "electron": "42.11.18",
-    "electron-builder": "26.8.1"
+    "electron-builder": "26.12.1"
   },
   "build": {
     "appId": "io.quantumledger.app",

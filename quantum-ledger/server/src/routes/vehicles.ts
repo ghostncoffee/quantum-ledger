@@ -3,6 +3,7 @@ import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { getShipMatrix } from '../lib/shipMatrix';
 import { queueHangarSync } from '../lib/clanSync';
+import { findShip } from '../lib/ships';
 
 const router = Router();
 
@@ -17,7 +18,9 @@ router.get('/', async (req, res) => {
     if (gameId) { q += ' AND v.game_id = ?'; args.push(gameId); }
     if (type) { q += ' AND v.type = ?'; args.push(type); }
     q += ' ORDER BY v.name';
-    res.json(await db.all(q, args));
+    const vehicles = await db.all(q, args);
+    // 0 means that nobody entered an amount. Stays null for ships that aren't known.
+    res.json(vehicles.map(v => ({ ...v, scu_capacity: v.scu_capacity || (findShip(v.name)?.scu ?? null) })));
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -41,11 +44,11 @@ router.post('/hangar', async (req, res) => {
 
     let count = 0;
     for (const ship of ships) {
-      const { name, type, crew_min, crew_max, scu_capacity, notes, nickname, origin } = ship;
-      if (!name || !type) continue;
+      const { name, notes, nickname, origin } = ship;
+      if (!name) continue;
       await db.run(
-        "INSERT INTO vehicles (name, type, crew_min, crew_max, scu_capacity, game_id, notes, nickname, origin, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))",
-        [name, type, crew_min ?? 1, crew_max ?? 1, scu_capacity ?? 0, gameId, notes ?? null, nickname ?? null, toOrigin(origin)]
+        "INSERT INTO vehicles (name, type, game_id, notes, nickname, origin, added_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+        [name, findShip(name)?.type ?? 'other', gameId, notes ?? null, nickname ?? null, toOrigin(origin)]
       );
       count++;
     }

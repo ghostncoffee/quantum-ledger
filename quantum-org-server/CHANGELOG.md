@@ -2,7 +2,16 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.1.1] — 2026-12-23
+
+The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version. If you already run the 2.1.0 Docker image, update to this one.
+
+### Fixed
+- **Cargo amounts in `/fleet`, `/ship` and the dashboard are right.** Apps before 2.1.1 made up the SCU and type of most imported ships: every ship they didn't know got 8 SCU. The server now corrects the ships it already has when it starts, and what older apps still send, so members don't have to update or import again. Amounts members typed in stay, and a ship it doesn't know shows no amount
+
 ## [2.1.0] — 2026-12-23
+
+Only available as a Docker image. Everything here is in 2.1.1.
 
 ### Before you update
 - **`/wipe` in Discord is now `/wipe clear`.** The new `/wipe undo` takes the last one back
@@ -10,7 +19,7 @@ All notable changes to Quantum Org Server will be documented here.
 - **If the server is behind an HTTPS proxy, set `TRUST_PROXY`** to the proxy's address. Otherwise, members with the shared token share one request limit. The dashboard tells you when it is missing
 - **The shared token keeps working** on a server you already run. Once everyone has their own token, switch it off with **Only accept personal tokens** under **Settings**
 - **Docker:** you only need the new `docker-compose.yml` if you want HTTPS with a domain name
-- The server first saves a copy of the database as `backup-before-update-3.db`, in case you want to [go back](README.md#deployment)
+- The server first saves a copy of the database as `backup-before-update-4.db`, in case you want to [go back](README.md#deployment)
 - **Not fully tested yet:** operation reminders and the new Discord commands have only been checked against a stand-in for Discord, and the Docker HTTPS setup hasn't been tried with a real domain name. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
 
 ### Added

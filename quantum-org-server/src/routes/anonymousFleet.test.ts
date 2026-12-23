@@ -54,7 +54,7 @@ async function main(): Promise<void> {
   await send('bob', ['Cutlass']);
   await db.run("UPDATE members SET status = 'approved' WHERE username = 'bob'");
   await send('eve', ['Idris']); // not approved
-  const backups = ['backup-before-update-2.db', 'backup-before-update-3.db'];
+  const backups = ['backup-before-update-3.db', 'backup-before-update-4.db'];
   for (const file of backups) await db.run('VACUUM INTO ?', [path.join(dataDir, file)]);
   const named = { Cutlass: [2, 'ana', 'bob'], Prospector: [1, 'ana'] };
   assert.deepEqual(await fleet(), named);

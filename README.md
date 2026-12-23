@@ -143,7 +143,7 @@ Both projects share one version number, set with `node scripts/set-version.js <v
 
 ### Container images
 
-`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.1.0`):
+`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.1.1`):
 
 - `ghcr.io/ghostncoffee/quantum-org-server:<version>`
 
