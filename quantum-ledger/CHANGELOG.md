@@ -16,6 +16,9 @@ All notable changes to Quantum Ledger will be documented here.
 - **Add Vehicle** finds out the type by itself, unless you pick one
 - The database changes, so the app first saves a copy of your data as `backup-before-update-5.db`, in case you want to [go back](README.md#download)
 
+### Fixed
+- Ships written without their "Mk", such as Constellation Andromeda or Zeus CL, are recognised and show their type and cargo
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.

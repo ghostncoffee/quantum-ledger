@@ -377,8 +377,17 @@ export const toKey = (name: string) => name.trim().toLowerCase().replace(MAKERS,
 
 const byKey = new Map(Object.entries(SHIPS).map(([name, [scu, type]]) => [toKey(name), { scu, type }]));
 
+// People leave out the "Mk IV" of a Constellation. That finds the ship too, if every mark of it is the same.
+const byKeyWithoutMark = new Map<string, { scu: number; type: ShipType } | null>();
+for (const [name, [scu, type]] of Object.entries(SHIPS)) {
+  const key = toKey(name.replace(/ Mk [IVX]+\b/, ''));
+  const other = byKeyWithoutMark.get(key);
+  byKeyWithoutMark.set(key, other === undefined || (other?.scu === scu && other.type === type) ? { scu, type } : null);
+}
+byKeyWithoutMark.delete('aurora'); // could be any of them, not only the Mk II
+
 /** Null for a ship that isn't known, so nobody has to guess. */
-export const findShip = (name: string) => byKey.get(toKey(name)) ?? null;
+export const findShip = (name: string) => byKey.get(toKey(name)) ?? byKeyWithoutMark.get(toKey(name)) ?? null;
 
 interface Guess { type: ShipType; crewMin: number; crewMax: number; scu: number }
 
