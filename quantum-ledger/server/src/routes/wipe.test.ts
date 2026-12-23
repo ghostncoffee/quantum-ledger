@@ -45,6 +45,8 @@ async function main(): Promise<void> {
   await send('POST', '/inventory', { gameId: otherGame, item: 'Tritanium', quantity: 5 });
   await db.run(`INSERT INTO blueprints (game_id, product_name, discovered_at) VALUES
     (?, 'Before', '2026-01-01T00:00:00.000Z'), (?, 'After', '2026-02-01 00:00:00')`, [gameId, gameId]);
+  // The same as below, or the test fails when the clock moves on to the next second in between.
+  await db.run("UPDATE vehicles SET added_at = (SELECT added_at FROM inventory LIMIT 1)");
   const original = await dump();
 
   // ── What would go ──
@@ -99,6 +101,28 @@ async function main(): Promise<void> {
   assert.equal(JSON.stringify(JSON.parse(await dump()).filter((_: any, i: number) => i !== 3)),
     JSON.stringify(JSON.parse(original).filter((_: any, i: number) => i !== 3)));
 
+  // ── Partial wipes: each takes only its own part, and undo brings back exactly that ──
+  const TABLES = { blueprints: 'blueprints', items: 'inventory', ships: 'vehicles WHERE wipe_id IS NULL' };
+  await ship('Bought again', 'in_game');
+  await new Promise(r => setTimeout(r, 1100));
+  const sizes = async () => Object.fromEntries(await Promise.all(Object.entries(TABLES)
+    .map(async ([part, from]) => [part, (await db.get(`SELECT COUNT(*) AS n FROM ${from}`)).n])));
+  const full = await dump();
+  const had = await sizes();
+  for (const part of ['blueprints', 'items', 'ships'] as const) {
+    const only = { blueprints: false, items: false, ships: false, [part]: true };
+    const { body } = await send('POST', '/wipe', { gameId, ...only });
+    assert.ok(body[part] > 0, part);
+    assert.deepEqual(await sizes(), { ...had, [part]: had[part] - body[part] });
+    assert.equal(await cutoff() !== undefined, part === 'blueprints'); // logs only leave out blueprints that were wiped
+    assert.equal((await send('GET', '/mining/committed')).body.length, part === 'items' ? 0 : 1);
+    const { last: undoable } = (await send('GET', `/wipe?gameId=${gameId}`)).body;
+    assert.deepEqual([undoable.blueprints, undoable.items, undoable.ships],
+      ['blueprints', 'items', 'ships'].map(p => (p === part ? body[part] : null)));
+    await send('POST', `/wipe/${undoable.id}/undo`, { gameId });
+    assert.equal(await dump(), full, part);
+  }
+
   // Undo still works after the run in an item's history was deleted.
   await send('POST', '/wipe', { gameId, ...all, ships: false });
   assert.equal((await send('DELETE', `/runs/${run}`)).status, 200);
@@ -107,7 +131,31 @@ async function main(): Promise<void> {
   assert.equal((await db.all('SELECT * FROM inventory_transactions WHERE run_id IS NULL')).length, 2);
 
   // Without org sync there is no org wipe to ask about.
-  assert.equal((await send('GET', `/wipe/org?gameId=${gameId}`)).body, null);
+  const org = async () => (await send('GET', `/wipe/org?gameId=${gameId}`)).body;
+  assert.equal(await org(), null);
+
+  // ── The org's wipe: only what it took, and one date at a time ──
+  const put = (key: string, value: string) => db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+  await put('clanSyncEnabled', 'true');
+  await put('clanServerUrl', 'http://127.0.0.1:9');
+  await put('clanServerId', 'x');
+  await put('clanAuthToken', 'x');
+  await put('clanHandle', 'x');
+  const orgWiped = (blueprintsBefore: string | null, shipsBefore: string | null) =>
+    put('clanWipe', JSON.stringify({ id: String(Math.random()), blueprintsBefore, shipsBefore }));
+  const [older, newer] = ['2099-01-01T00:00:00.000Z', '2099-02-01T00:00:00.000Z'];
+  const has = await sizes();
+  const oldShips = (await send('GET', `/wipe?gameId=${gameId}`)).body.counts.ships;
+  await orgWiped(older, older);
+  assert.deepEqual(await org(), { wipedAt: older, blueprints: has.blueprints, ships: oldShips, everything: true });
+  await orgWiped(newer, null);
+  assert.deepEqual(await org(), { wipedAt: newer, blueprints: has.blueprints, ships: 0, everything: false });
+  await orgWiped(older, newer);
+  assert.deepEqual(await org(), { wipedAt: newer, blueprints: 0, ships: oldShips, everything: false });
+  await send('POST', '/wipe/org/settle', { gameId });
+  assert.deepEqual(await org(), { wipedAt: older, blueprints: has.blueprints, ships: 0, everything: false });
+  await send('POST', '/wipe', { gameId, blueprints: true, items: false, ships: false });
+  assert.equal(await org(), null);
 
   console.log('wipe: ok');
 }

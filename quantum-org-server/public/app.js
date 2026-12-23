@@ -443,10 +443,12 @@
     }
   }
 
+  const wipedParts = ({ blueprints, ships }) => [blueprints && 'blueprints', ships && 'ships'].filter(Boolean).join(' and ');
+
   function renderLastWipe(last) {
     document.getElementById('wipe-undo').hidden = !last;
     document.getElementById('wipe-status').textContent = !last ? '' :
-      'Last wiped on ' + fmtTime(last.at) + '. Undo makes members\' apps send their blueprints and ships again.';
+      'Last wiped on ' + fmtTime(last.at) + ': ' + wipedParts(last) + '. Undo makes members\' apps send them again.';
   }
 
   document.getElementById('wipe-open').addEventListener('click', () => {
@@ -486,10 +488,10 @@
 
   document.getElementById('wipe-undo').addEventListener('click', async () => {
     try {
-      await api('/api/wipe/undo', { method: 'POST' });
+      const what = wipedParts(await api('/api/wipe/undo', { method: 'POST' }));
       renderLastWipe(null);
       document.getElementById('wipe-status').textContent =
-        'Undone. Blueprints and ships come back as members open their app, which needs version 2.0.';
+        'Undone. ' + what[0].toUpperCase() + what.slice(1) + ' come back as members open their app, which needs version 2.0.';
       refreshSlow();
     } catch (err) {
       if (!handleAuthError(err)) document.getElementById('wipe-status').textContent = err.message;

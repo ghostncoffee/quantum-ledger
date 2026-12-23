@@ -15,6 +15,12 @@ export function WipeSettings() {
   const { data } = useQuery({ queryKey: ['wipe', gameId, 'now'], queryFn: () => wipeApi.preview(gameId!), enabled: !!gameId });
   const last = data?.last;
 
+  const cleared = last && [
+    last.blueprints !== null && plural(last.blueprints, 'blueprint'),
+    last.items !== null && plural(last.items, 'item'),
+    last.ships !== null && plural(last.ships, 'ship'),
+  ].filter(Boolean).join(', ');
+
   const undo = useMutation({
     mutationFn: () => wipeApi.undo(gameId!, last!.id),
     onSettled: () => qc.invalidateQueries(),
@@ -25,7 +31,7 @@ export function WipeSettings() {
       <CardHeader><CardTitle>After a game wipe</CardTitle></CardHeader>
       <div className="space-y-4">
         <p className="text-sm text-slate-400">
-          When Star Citizen is wiped, clear the blueprints, items and in-game ships you lost. Pledged ships, runs and accounting stay.
+          When Star Citizen is wiped, clear what you lost: blueprints, items, in-game ships, or only some of these. Pledged ships, runs and accounting stay.
         </p>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Button variant="danger" onClick={() => setOpen(true)} disabled={!gameId}><Eraser size={15} /> Wipe…</Button>
@@ -33,7 +39,7 @@ export function WipeSettings() {
             <>
               <Button variant="secondary" onClick={() => undo.mutate()} disabled={undo.isPending}><Undo2 size={15} /> Undo last wipe</Button>
               <span className="text-slate-400">
-                {fmtDatetime(last.createdAt)}: cleared {plural(last.blueprints, 'blueprint')}, {plural(last.items, 'item')} and {plural(last.ships, 'ship')}
+                {fmtDatetime(last.createdAt)}: cleared {cleared}
               </span>
             </>
           )}

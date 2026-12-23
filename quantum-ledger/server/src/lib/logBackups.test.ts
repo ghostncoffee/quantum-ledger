@@ -96,6 +96,42 @@ async function main() {
   await db.run("DELETE FROM blueprints WHERE product_name = 'Current'");
   assert.equal((await importLogLines(1, [...header('20', 'PUB'), notice('20', '02:00:00', 'Received Blueprint: Current')])).blueprints, 1);
 
+  // ── Picking the version that brought the wipe ──
+  const { playedVersions } = await import('./logMonitor');
+  const versioned = path.join(dir, 'Versions');
+  const branch = (day: string, version: string) => `${at(day, '00:00:02')} Branch: sc-alpha-${version}`;
+  const build = (n: number, day: string, version: string, environment: string, blueprint: string) => {
+    const file = path.join(versioned, `LIVE/logbackups/Game Build(${n}).log`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, [...header(day, environment), branch(day, version), notice(day, '02:00:00', `Received Blueprint: ${blueprint}`)].join('\r\n'));
+  };
+  build(1, '01', '4.3.2', 'PUB', 'From 4.3.2');
+  build(2, '03', '4.4.0', 'PTU', 'Test');
+  build(3, '05', '4.4.0', 'PUB', 'First of 4.4.0');
+  build(4, '06', '4.4.0', 'PUB', 'Second of 4.4.0');
+  fs.writeFileSync(path.join(versioned, 'LIVE/Game.log'), [...header('08', 'PUB'), branch('08', '4.10.0'), ''].join('\r\n'));
+  assert.deepEqual(await playedVersions(), []); // no log is being followed
+  await db.run('DELETE FROM blueprints');
+  await db.run('DELETE FROM read_logs');
+  // On a new install there is nothing to clear yet, and the wipe still keeps the older version out.
+  const played = { blueprints: true, items: false, ships: false };
+  await wipe(1, '2026-07-05T00:00:00.000Z', played);
+  await startLogMonitor(1, versioned);
+  assert.deepEqual(await playedVersions(), [
+    { version: '4.10.0', since: '2026-07-08T00:00:00.000Z' },
+    { version: '4.4.0', since: '2026-07-05T00:00:00.000Z' },
+    { version: '4.3.2', since: '2026-07-01T00:00:00.000Z' },
+  ]);
+  for (let i = 0; i < 100 && logStatus().backups.left > 0; i++) await new Promise(r => setTimeout(r, 20));
+  stopLogMonitor();
+  assert.deepEqual(await names(), ['First of 4.4.0', 'Second of 4.4.0']);
+  await undoWipe(1, (await db.get('SELECT MAX(id) AS id FROM wipes')).id);
+  await db.run('DELETE FROM blueprints');
+  await db.run('DELETE FROM read_logs');
+  await start();
+  await db.run("DELETE FROM blueprints WHERE product_name = 'Current'");
+  await importLogLines(1, [...header('20', 'PUB'), notice('20', '02:00:00', 'Received Blueprint: Current')]);
+
   // Old logs don't bring back what is from before a wipe. Undoing the wipe does.
   await wipe(1, '2026-07-15T00:00:00.000Z', { blueprints: true, items: false, ships: false });
   assert.deepEqual(await names(), ['Current']);

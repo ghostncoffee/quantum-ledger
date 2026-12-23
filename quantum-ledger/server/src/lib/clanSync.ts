@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'crypto';
 import { db } from '../db';
-import { OLD_IN_GAME } from './wipe';
+import { MAYBE_WIPED } from './wipe';
 // Replaces the global fetch in this file, so that no request can skip the check of the server's certificate.
 import { orgFetch as fetch, OrgAddressError } from './orgFetch';
 
@@ -373,7 +373,8 @@ export async function leaveAnonymousFleet(): Promise<void> {
 // ─── The org's wipe ──────────────────────────────────────────────────────────
 // After a game wipe, an officer can clear the org server's blueprints and ships. It can't tell
 // which ships were bought in game, because that is never sent. So it clears them all, and every
-// app sends its own again, without the in-game ones from before the wipe.
+// app sends its own again, without those the wipe may have taken. That doesn't depend on what the
+// player clears here, or an app that wasn't wiped would put the old ones back.
 
 export interface OrgWipe {
   id: string;
@@ -382,27 +383,54 @@ export interface OrgWipe {
 }
 
 const ORG_WIPE_KEY = 'clanWipe';
-/** The id of the org wipe the player has dealt with here. Their ships are then complete again. */
+/** Up to which wipe times the player has cleared their blueprints and ships here, or said to keep them. */
 const ORG_WIPE_SETTLED_KEY = 'clanWipeSettled';
 const ORG_WIPE_CHECK_MS = 5 * 60_000;
 
-async function loadOrgWipe(): Promise<{ wipe: OrgWipe | null; settled: boolean }> {
+type OrgWipeParts = Pick<OrgWipe, 'blueprintsBefore' | 'shipsBefore'>;
+
+/** The org's last wipe, and the parts of it that the player hasn't dealt with. */
+async function loadOrgWipe(): Promise<{ wipe: OrgWipe | null; open: OrgWipeParts; settled: OrgWipeParts }> {
   const value = async (key: string) => (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
   const saved = await value(ORG_WIPE_KEY);
   const wipe: OrgWipe | null = saved ? JSON.parse(saved) : null;
-  return { wipe, settled: wipe === null || wipe.id === await value(ORG_WIPE_SETTLED_KEY) };
+  const dealtWith = await value(ORG_WIPE_SETTLED_KEY);
+  let settled: OrgWipeParts = { blueprintsBefore: null, shipsBefore: null };
+  if (dealtWith?.startsWith('{')) settled = JSON.parse(dealtWith);
+  else if (wipe && dealtWith === wipe.id) settled = wipe; // version 2.0 saved the wipe's id
+  // Every wipe on the server repeats the time of the earlier ones. So after one that only took
+  // blueprints, the ships from the wipe before it aren't up for clearing again.
+  const open = (part: keyof OrgWipeParts) => {
+    const before = wipe?.[part] ?? null;
+    return before && settled[part] && settled[part]! >= before ? null : before;
+  };
+  return { wipe, settled, open: { blueprintsBefore: open('blueprintsBefore'), shipsBefore: open('shipsBefore') } };
 }
 
-/** The org's wipe, until the player has cleared their own data or said that there is nothing to clear. */
-export async function orgWipe(): Promise<OrgWipe | null> {
+/** The org's wipe, without the parts the player has cleared here too or said to keep. Null when none are left. */
+export async function orgWipe(): Promise<OrgWipeParts | null> {
   if (!await loadClanSyncConfig()) return null;
-  const { wipe, settled } = await loadOrgWipe();
-  return settled ? null : wipe;
+  const { open } = await loadOrgWipe();
+  return open.blueprintsBefore || open.shipsBefore ? open : null;
 }
 
-export async function settleOrgWipe(): Promise<void> {
-  const { wipe } = await loadOrgWipe();
-  if (wipe) await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_SETTLED_KEY, wipe.id]);
+/** How many ships marked Not set the org doesn't get to see, because its wipe may have taken them. */
+export async function unsharedShips(gameId: number): Promise<number> {
+  const cutoff = await loadClanSyncConfig() && (await loadOrgWipe()).wipe?.shipsBefore;
+  if (!cutoff) return 0;
+  return Number((await db.get(
+    `SELECT COUNT(*) AS n FROM vehicles WHERE game_id = ? AND wipe_id IS NULL AND origin IS NULL AND ${MAYBE_WIPED}`,
+    [gameId, cutoff])).n);
+}
+
+/** The player has dealt with these parts of the org's wipe. */
+export async function settleOrgWipe(parts: { blueprints: boolean; ships: boolean }): Promise<void> {
+  const { wipe, settled } = await loadOrgWipe();
+  if (!wipe) return;
+  await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_SETTLED_KEY, JSON.stringify({
+    blueprintsBefore: parts.blueprints ? wipe.blueprintsBefore : settled.blueprintsBefore,
+    shipsBefore: parts.ships ? wipe.shipsBefore : settled.shipsBefore,
+  })]);
 }
 
 async function starCitizenId(): Promise<number | null> {
@@ -485,11 +513,10 @@ async function sendPendingHangar(): Promise<boolean> {
   const row = await pending();
   if (!row) return true;
 
-  const { wipe, settled } = await loadOrgWipe();
-  const cutoff = settled ? null : wipe?.shipsBefore ?? null;
+  const cutoff = (await loadOrgWipe()).wipe?.shipsBefore;
   const ships = await db.all(
     `SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ? AND wipe_id IS NULL
-      ${cutoff ? `AND NOT (origin IS 'in_game' AND ${OLD_IN_GAME})` : ''}`,
+      ${cutoff ? `AND NOT (${MAYBE_WIPED})` : ''}`,
     [Number(String(row.value).split(':')[0]), ...(cutoff ? [cutoff] : [])],
   ) as HangarShip[];
 

@@ -27,6 +27,8 @@ const BLUEPRINT_CORRELATION_WINDOW_SEC = 5.0;
 
 const PATTERN_TIMESTAMP = /^<([0-9T:\-.Z]+)>/;
 const PATTERN_ENVIRONMENT = /\[Trace\] Environment:\s+([\w-]+)|--envtag='([\w-]+)'/;
+/** "Branch: sc-alpha-4.4.0", which the game writes at every start. */
+const PATTERN_VERSION = /> Branch: sc-alpha-(\d+(?:\.\d+)+)/;
 const PATTERN_MARKER = /CreateMarker.*missionId \[([^\]]+)\].*generator name \[([^\]]+)\].*contract \[([^\]]+)\]/;
 const PATTERN_MARKER_DEF_ID = /contractDefinitionId\[([^\]]+)\]/;
 const PATTERN_ACCEPTED = /Added notification "Contract Accepted:\s*(.*?):? *" \[.*?MissionId: \[([^\]]+)\]/;
@@ -124,6 +126,12 @@ function correlateBlueprint(state: WatcherState, ts: number): (typeof state.rece
   return best;
 }
 
+/** Money only goes in a full wipe. One that took just blueprints, items or ships leaves old payouts valid. */
+async function isBeforeFullWipe(ts: number): Promise<boolean> {
+  const wipe = await db.get('SELECT MAX(wiped_at) AS at FROM wipes WHERE blueprints = 1 AND items = 1 AND ships = 1');
+  return wipe?.at != null && ts * 1000 < Date.parse(wipe.at);
+}
+
 /** Without this, reading Game.log again would bring back what is from before a wipe. */
 async function isBeforeWipe(ts: number): Promise<boolean> {
   const wipe = await db.get("SELECT value FROM settings WHERE key = 'lastWipeAt'");
@@ -200,7 +208,7 @@ async function processLine(line: string, state: WatcherState, gameId: number, so
   const awardedMatch = PATTERN_AWARDED.exec(line);
   if (awardedMatch) {
     if (onlyBlueprints) return null;
-    if (await isBeforeWipe(ts)) state.payoutsBeforeWipe++;
+    if (await isBeforeFullWipe(ts)) state.payoutsBeforeWipe++;
     else await savePayout(gameId, ts, Number(awardedMatch[2]), Number(awardedMatch[1].replace(/,/g, '')));
     return null;
   }
@@ -368,6 +376,38 @@ function findBackups(logPath: string): BackupLog[] {
     }
   }
   return found.sort((a, b) => a.at - b.at);
+}
+
+export interface PlayedVersion {
+  version: string;
+  /** When it was first started, as far as the logs go back. */
+  since: string;
+}
+
+/** Enough of a log to hold what the game says about itself at the start. */
+const HEADER_BYTES = 256 * 1024;
+
+/** The LIVE versions of the game in the player's logs, newest first. Reads only the start of each log. */
+async function findVersions(logPath: string): Promise<PlayedVersion[]> {
+  const since = new Map<string, number>();
+  for (const file of [logPath, ...findBackups(logPath).map(l => l.file)]) {
+    let header: string;
+    try {
+      const handle = await fs.promises.open(file, 'r');
+      try {
+        const { buffer, bytesRead } = await handle.read(Buffer.alloc(HEADER_BYTES), 0, HEADER_BYTES, 0);
+        header = buffer.toString('utf-8', 0, bytesRead);
+      } finally {
+        await handle.close();
+      }
+    } catch { continue; } // moved or deleted just now
+    const version = PATTERN_VERSION.exec(header)?.[1];
+    if (!version || parseEnvironment(header) !== LIVE || !PATTERN_TIMESTAMP.test(header)) continue;
+    since.set(version, Math.min(since.get(version) ?? Infinity, parseLogTimestamp(header)));
+  }
+  return [...since]
+    .sort((a, b) => b[1] - a[1])
+    .map(([version, ts]) => ({ version, since: new Date(ts * 1000).toISOString() }));
 }
 
 export interface BackupStatus {
@@ -546,6 +586,11 @@ export function stopLogMonitor(): void {
 /** Call when old logs may have something new to give, such as after a wipe was undone. */
 export function importLogBackups(): void {
   monitor?.importBackups();
+}
+
+export async function playedVersions(): Promise<PlayedVersion[]> {
+  const { path: logPath } = logStatus();
+  return logPath ? findVersions(logPath) : [];
 }
 
 export function logStatus(): LogStatus {

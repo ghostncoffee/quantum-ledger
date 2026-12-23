@@ -213,8 +213,8 @@ export const fetchWipeCounts = (wipedAt: string) =>
   get<{ counts: { blueprints: number; ships: number } }>(`/api/wipe?wipedAt=${encodeURIComponent(wipedAt)}`);
 export const wipeGameData = (wipe: { wipedAt: string; blueprints: boolean; ships: boolean }) =>
   request<{ blueprints: number; ships: number }>('POST', '/api/wipe', wipe);
-/** Returns null if there is nothing to undo. */
-export const undoWipe = () => request<{ ok: true }>('POST', '/api/wipe/undo').catch(nullOn(409));
+/** Returns what comes back, or null if there is nothing to undo. */
+export const undoWipe = () => request<{ blueprints: boolean; ships: boolean }>('POST', '/api/wipe/undo').catch(nullOn(409));
 
 function nullOn(status: number) {
   return (err: unknown): null => {

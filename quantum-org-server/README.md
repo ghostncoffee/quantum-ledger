@@ -192,14 +192,15 @@ This is for servers that accept the shared token. When a member connects the des
 
 ### Game wipe
 
-When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe clear` in Discord, to clear what everyone lost. You pick when the wipe was, and whether to clear blueprints, ships or both. Sessions, activity, leaderboards, totals, members and operations stay.
+When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe clear` in Discord, to clear what everyone lost. You pick when the wipe was, and untick what the wipe didn't take: blueprints or ships. The server doesn't store inventory. Sessions, activity, leaderboards, totals, members and operations stay.
 
 - **Blueprints** unlocked before the wipe are deleted, and the server leaves them out if an app uploads them again.
-- **Ships** are all deleted, because apps don't tell the server which ones were bought in game. Each app then sends its ships again within about five minutes, or when it is next opened, without the in-game ships from before the wipe. Whatever comes back was therefore pledged, not labelled yet, or bought after the wipe.
-- This needs version 2.0 of the app. An older app sends its ships only when one changes, and then sends all of them.
+- **Ships** are all deleted, because apps don't tell the server which ones were bought in game. Each app then sends its ships again within about five minutes, or when it is next opened, without the ones the wipe may have taken, even if the member hasn't cleared their own app. Whatever comes back was therefore pledged, or bought after the wipe. Ships a member hasn't labelled stay away until they mark them as pledged, and their app tells them.
+- For ships, this needs version 2.1 of the app. Version 2.0 also sends ships that aren't labelled, and in-game ships if the member chose **Keep them**. Older versions send all of them when one changes. The server can't tell which of those were wiped. Blueprints are safe with every version.
+- Enter the right date. What members got before it isn't accepted again, even if that was after the real wipe. If the date was wrong, undo and wipe again.
 - Members keep the data in their own app, which asks them whether to clear it too.
 
-**Undo** in **Settings**, or `/wipe undo` in Discord, goes back one wipe. The server keeps no copy, so blueprints and ships come back as members' apps send them again. What a member cleared in their own app doesn't.
+**Undo** in **Settings**, or `/wipe undo` in Discord, goes back one wipe and shows what it had cleared. The server keeps no copy, so that comes back as members' apps send it again. What a member cleared in their own app doesn't.
 
 ### Anonymous fleet
 

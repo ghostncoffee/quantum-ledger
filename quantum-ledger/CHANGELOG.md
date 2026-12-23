@@ -13,6 +13,7 @@ All notable changes to Quantum Ledger will be documented here.
 - Blueprints from the game's old logs are added automatically when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
 - Missions from the game log can be linked to a run, so their payouts count in its profit and crew shares. A mission that finishes while exactly one run is going on is linked by itself. Link, move or unlink any other on Contracts or on the run's Contracts tab. A payout still counts once in your totals, and stays there if you delete the run
 - **Settings → Your in-game name:** enter it once and you are in your own crew list, marked as you. You no longer have to add yourself, and you don't need org sync for it. If you already had a name saved for org sync, the app does this when it starts. An entry you made yourself is used and keeps its history, and changing your name updates it
+- **Wipe** can go by game version: pick the one that brought the wipe from the versions in your game logs, and the date fills itself in. Blueprints in logs from older versions then stay out. You can also do this on a new install, before there is anything to clear
 
 ### Changed
 - **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed
@@ -20,11 +21,16 @@ All notable changes to Quantum Ledger will be documented here.
 - Settings shows which optional features are on
 - Before sending your token to an unencrypted `http://` address on the internet, Org sync asks whether you want that. Home networks and connections you already had aren't asked about
 - When a refinery job is ready, the app tells you on every page, not only on Refining. The message stays until you dismiss it or complete the job. You get one desktop notification for each job, also for one that finished while the app was closed
+- **Wipe** is clearer about partial wipes: untick what the wipe didn't take. Settings lists only what the last wipe was meant to clear, and undo brings back exactly that
+- If your org's server was cleared of only blueprints or only ships, the question to clear yours too has only that ticked
 
 ### Fixed
 - Sessions you finish and blueprints you unlock while the org server is unreachable are now sent once it is back, including after an app restart. Before, they never reached it. Those missed in earlier versions aren't sent
 - A blueprint you remove no longer comes back when the app reads the game log again. Ones you removed before this version may come back once
 - The installed Windows app identifies itself to Windows, which desktop notifications need
+- After your org's server is cleared for a wipe, an app that wasn't wiped no longer sends old in-game ships back, also not after **Keep them**. Ships marked Not set from before the wipe aren't sent either until you mark them as Pledge, and the app tells you so
+- After a wipe of only blueprints, importing older logs no longer leaves out payouts from before it. A wipe of everything still does
+- After your org clears only blueprints, the app no longer asks again about ships you already chose to keep
 
 ## [2.0.0] — 2026-12-22
 

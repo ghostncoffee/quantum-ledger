@@ -87,12 +87,20 @@ async function main() {
   const total = (await entries()).length;
   const later = [accept('07:00:00.000', 9), end('07:10:00.000', 9), award('07:10:00.100', '4321', 95)];
   assert.deepEqual((await load(later, 'PTU')).payouts, { added: 0, held: 0 });
-  await db.run("INSERT OR REPLACE INTO settings (key, value) VALUES ('lastWipeAt', '2026-07-24T08:00:00.000Z')");
+  const { undoWipe, wipe } = await import('./wipe');
+  await wipe(1, '2026-07-24T08:00:00.000Z', { blueprints: true, items: true, ships: true });
   const wiped = await load(later);
   assert.equal(wiped.payoutsBeforeWipe, 1);
   assert.deepEqual(wiped.payouts, { added: 0, held: 0 });
   assert.equal((await entries()).length, total);
-  await db.run("DELETE FROM settings WHERE key = 'lastWipeAt'");
+  const { id: fullWipe } = await db.get('SELECT MAX(id) AS id FROM wipes');
+  await undoWipe(1, fullWipe);
+  // Money outlives a wipe that didn't take everything.
+  await wipe(1, '2026-07-24T08:00:00.000Z', { blueprints: true, items: false, ships: false });
+  const kept = await load(later);
+  assert.equal(kept.payoutsBeforeWipe, 0);
+  assert.equal(kept.payouts.added + kept.payouts.held, 1);
+  await undoWipe(1, fullWipe + 1);
 
   // Without a payout in the log, a balance that rose once right after a mission is its payout.
   const now = Date.parse('2026-07-25T12:00:00.000Z');

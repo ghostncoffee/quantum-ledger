@@ -27,7 +27,10 @@ const before = (column: string) => `julianday(${column}) < julianday(?)`;
 // Without a date, it is from before dates were kept.
 const BLUEPRINTS = `FROM blueprints WHERE game_id = ? AND ${before('discovered_at')}`;
 const ITEMS = `FROM inventory WHERE game_id = ? AND (added_at IS NULL OR ${before('added_at')})`;
-export const OLD_IN_GAME = `origin = 'in_game' AND (added_at IS NULL OR ${before('added_at')})`;
+const OLD_SHIP = `(added_at IS NULL OR ${before('added_at')})`;
+const OLD_IN_GAME = `origin = 'in_game' AND ${OLD_SHIP}`;
+/** Ships that the org's wipe may have taken. One marked Not set could have been bought in game. */
+export const MAYBE_WIPED = `origin IS NOT 'pledge' AND ${OLD_SHIP}`;
 const SHIPS = `FROM vehicles WHERE game_id = ? AND wipe_id IS NULL AND ${OLD_IN_GAME}`;
 
 /** For queries on bags and hauls that sit at a station: leaves out what a wipe took. Runs still show them. */
@@ -85,7 +88,7 @@ export async function wipe(gameId: number, wipedAt: string, choice: WipeChoice):
   return { blueprints: blueprints.length, items: inventory.length, ships: ships.length };
 }
 
-/** The latest wipe, which is the one that can be undone. */
+/** The latest wipe, which is the one that can be undone. What it wasn't meant to clear is null. */
 export async function lastWipe(gameId: number) {
   const row = await db.get('SELECT * FROM wipes WHERE game_id = ? ORDER BY id DESC LIMIT 1', [gameId]);
   if (!row) return null;
@@ -94,9 +97,9 @@ export async function lastWipe(gameId: number) {
     id: row.id as number,
     wipedAt: row.wiped_at as string,
     createdAt: row.created_at as string,
-    blueprints: removed.blueprints.length,
-    items: removed.inventory.length,
-    ships: removed.ships,
+    blueprints: row.blueprints ? removed.blueprints.length : null,
+    items: row.items ? removed.inventory.length : null,
+    ships: row.ships ? removed.ships : null,
   };
 }
 

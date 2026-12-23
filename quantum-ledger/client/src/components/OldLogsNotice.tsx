@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Notice } from '@/components/ui/Notice';
 import { useLogStatus } from '@/hooks/useLogStatus';
 import { plural } from '@/lib/utils';
@@ -21,7 +22,7 @@ export function OldLogsNotice() {
   if (blueprints === 0) return null;
   return (
     <Notice kind="success">
-      Added {plural(blueprints, 'blueprint')} from your old game logs. If you lost any in a game wipe, clear them with Wipe in Settings.
+      Added {plural(blueprints, 'blueprint')} from your old game logs. If the game was wiped since, use <Link to="/settings" className="underline">Wipe in Settings</Link> and pick the version that did it.
     </Notice>
   );
 }

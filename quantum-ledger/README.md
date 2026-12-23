@@ -142,7 +142,7 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
   - The payout comes from the log's "Awarded … aUEC" line. Current versions of the game often don't write that line. With [Game Telemetry](#game-telemetry-optional) on, the app then uses a balance rise within seconds of the mission's end, and marks it "from your balance".
   - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
   - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
-  - Payouts from test versions or from before your last wipe are left out, and payouts from the log or your balance are never sent to the org server.
+  - Payouts from test versions or from before your last full wipe are left out, and payouts from the log or your balance are never sent to the org server.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
 
 ---
@@ -169,15 +169,19 @@ The origin stays on your computer. Org sync doesn't send it, and what you paid f
 
 ## After a game wipe
 
-**Settings → Wipe…** clears what you lost: blueprints, inventory items and in-game ships. Pick when the wipe was, and anything you got after it stays.
+**Settings → Wipe…** clears what you lost: blueprints, inventory items and in-game ships. Pick when the wipe was, and anything you got after it stays. If the wipe took only some of these, untick the rest.
+
+Instead of a date, you can pick the game version that brought the wipe. The list comes from the logs the game keeps, and only has versions you played on LIVE. The date then becomes the first time you started that version, so everything from older versions counts as wiped. If the game no longer has your first log of that version, check the date. On a new install, you can do this before there is anything to clear, to keep old blueprints out.
 
 - Pledged ships, runs, missions, crew, accounting and totals stay. Ships marked Not set stay too, so mark the ones you bought in game first.
 - Runs still show the ship you flew. Raw ore checked in at a station before the wipe disappears from Inventory, Refining and Locations, but stays on its run. Refinery jobs stay.
-- Reading older game logs doesn't bring the blueprints back.
+- Reading older game logs doesn't bring the blueprints back. After a wipe that didn't take blueprints, they are still added.
 - Ships and items saved before version 2.0 have no date, so they count as older than the wipe.
-- **Undo last wipe** brings everything back.
+- **Undo last wipe** brings back what that wipe cleared. If you wiped more than once, you can undo them one by one, the latest first.
 
-If your org's officers clear the org server after a wipe, the app asks whether to clear yours too. Until you answer, it leaves your in-game ships from before the wipe out of org sync.
+If your org's officers clear the org server after a wipe, the app asks whether to clear yours too, with the same parts ticked. Whatever you answer, the org doesn't get your old data back: its server leaves out blueprints from before its wipe, and the app doesn't send in-game ships from before it. Ships marked Not set from before the wipe aren't sent either, until you mark them as Pledge. If you got something after the wipe and it still isn't shared, ask an officer whether they entered the right date.
+
+Clearing only your own app removes the ships from your org's server too. Your blueprints stay there until an officer clears the server.
 
 ---
 

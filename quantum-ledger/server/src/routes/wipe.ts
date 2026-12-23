@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { orgWipe, queueHangarSync, settleOrgWipe, syncBlueprintsBatch } from '../lib/clanSync';
-import { importLogBackups } from '../lib/logMonitor';
+import { orgWipe, queueHangarSync, settleOrgWipe, syncBlueprintsBatch, unsharedShips } from '../lib/clanSync';
+import { importLogBackups, playedVersions } from '../lib/logMonitor';
 import { routeError } from '../lib/routeError';
 import { countWipe, lastWipe, undoWipe, wipe } from '../lib/wipe';
 
@@ -27,29 +27,59 @@ router.get('/', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+// GET /wipe/versions — the game versions the player's logs know, to pick the one that brought the wipe
+router.get('/versions', async (_req, res) => {
+  try {
+    res.json(await playedVersions());
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+/**
+ * What there is here from before the org server's wipe, or null. If blueprints and ships were wiped
+ * at different times, it is only what goes with the latest, so that one date fits all of it.
+ */
+async function leftFromOrgWipe(gameId: number) {
+  const org = await orgWipe();
+  if (!org) return null;
+  const { blueprintsBefore, shipsBefore } = org;
+  const blueprints = blueprintsBefore ? (await countWipe(gameId, blueprintsBefore)).blueprints : 0;
+  const ships = shipsBefore ? (await countWipe(gameId, shipsBefore)).ships : 0;
+  const wipedAt = [blueprints ? blueprintsBefore : null, ships ? shipsBefore : null].filter(t => t !== null).sort().pop();
+  if (!wipedAt) return null;
+  return {
+    wipedAt,
+    blueprints: blueprintsBefore === wipedAt ? blueprints : 0,
+    ships: shipsBefore === wipedAt ? ships : 0,
+    /** Whether the org cleared all it has. Items are then likely gone too, which the server doesn't store. */
+    everything: blueprintsBefore === shipsBefore,
+  };
+}
+
 // GET /wipe/org?gameId= — the org server's wipe, while there is something from before it here, or null
 router.get('/org', async (req, res) => {
   const gameId = Number(req.query.gameId);
   if (!gameId) return res.status(400).json({ error: 'gameId required' });
   try {
-    const org = await orgWipe();
-    if (!org) return res.json(null);
-    const { blueprintsBefore, shipsBefore } = org;
-    const [blueprints, ships] = await Promise.all([
-      blueprintsBefore ? countWipe(gameId, blueprintsBefore).then(c => c.blueprints) : 0,
-      shipsBefore ? countWipe(gameId, shipsBefore).then(c => c.ships) : 0,
-    ]);
-    if (!blueprints && !ships) return res.json(null);
-    res.json({ wipedAt: [blueprintsBefore, shipsBefore].filter(Boolean).sort().pop(), blueprints, ships });
+    res.json(await leftFromOrgWipe(gameId));
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// POST /wipe/org/settle — the player says nothing here needs clearing, so all their ships are shared again
-router.post('/org/settle', async (req, res) => {
+// GET /wipe/org/unshared?gameId= — how many ships need an origin before the org sees them again
+router.get('/org/unshared', async (req, res) => {
+  const gameId = Number(req.query.gameId);
+  if (!gameId) return res.status(400).json({ error: 'gameId required' });
   try {
-    await settleOrgWipe();
+    res.json({ ships: await unsharedShips(gameId) });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// POST /wipe/org/settle — { gameId }. The player keeps what GET /wipe/org lists. The org still doesn't get it
+router.post('/org/settle', async (req, res) => {
+  const gameId = Number(req.body.gameId);
+  try {
+    const left = await leftFromOrgWipe(gameId);
+    if (left) await settleOrgWipe({ blueprints: left.blueprints > 0, ships: left.ships > 0 });
     res.json({ ok: true });
-    void queueHangarSync(req.body.gameId);
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -65,10 +95,8 @@ router.post('/', async (req, res) => {
   try {
     if (!await db.get('SELECT 1 AS yes FROM games WHERE id = ?', [gameId])) return res.status(404).json({ error: 'not found' });
     const cleared = await wipe(gameId, wipedAt, { blueprints, items, ships });
-    if (ships) {
-      await settleOrgWipe();
-      void queueHangarSync(gameId);
-    }
+    await settleOrgWipe({ blueprints, ships });
+    if (ships) void queueHangarSync(gameId);
     res.json(cleared);
   } catch (e: unknown) { routeError(res, e); }
 });
