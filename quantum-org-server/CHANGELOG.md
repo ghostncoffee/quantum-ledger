@@ -9,6 +9,16 @@ All notable changes to Quantum Org Server will be documented here.
 - **`/servername`** in Discord gives a member the org server's address and the steps to connect their app. Only they see it, and it never shows a token. An officer has to save the address in the dashboard first
 - **`/token`** gives everything to fill in in the app, in one piece to copy and paste. Version 2.1 of the app fills in the whole form from it
 - The dashboard tells admins when members can still pose as each other, and **Settings** lists who has no token of their own yet
+- **Encrypted connections without a domain name:** the server makes its own certificate and speaks HTTPS on the same port as before. **Settings → Secure connection** gives you the address for members, who need version 2.1 of the app. Existing `http://` addresses keep working
+- **HTTPS with a domain name** in the Docker setup: two lines in `.env` turn it on. Download the new `docker-compose.yml` for this. See [Secure connection](README.md#secure-connection)
+- The dashboard's sign-in page warns when it is opened unencrypted over the internet
+
+### Changed
+- Request limits count each member with a personal token separately. Members with the shared token are still counted by IP address
+- **Behind an HTTPS proxy, set `TRUST_PROXY`** to its address, or members with the shared token share one limit. The dashboard tells you when it is missing
+
+### Fixed
+- Someone who keeps trying wrong tokens no longer uses up the limit of members behind the same address or proxy
 
 ### Security
 - **New servers only accept personal tokens**, so nobody can upload under someone else's name or fill the approval list. Servers you already run keep accepting the shared token after the update. Once everyone has their own token, switch it off with **Only accept personal tokens** under **Settings**

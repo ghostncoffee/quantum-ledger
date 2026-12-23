@@ -180,12 +180,14 @@ To connect:
 1. Get your details from your org. If it has the Discord bot, type `/link` with your in-game name there, wait until an officer approves it, then type `/token`. Otherwise, ask an officer to send you them.
 2. In the app, open **Settings → Org sync** and tick **Share with my org**.
 3. Paste everything you got into any of the fields. That fills in all of them:
-   - **Server URL:** the address of your org's server
+   - **Server URL:** the address of your org's server. If it has a `#` and a long code at the end, that is how the app recognizes the server, so copy all of it
    - **Auth token:** a long code that works like a password. Don't share it
    - **Your handle:** your name in Star Citizen
 4. Choose **Connect**. If something is wrong, the app says what to check.
 
 The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
+
+An `https://` address is encrypted. Before the app sends your token to an `http://` address on the internet, it asks whether you want that, because others could read it on the way. A connection you already had keeps working.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
 

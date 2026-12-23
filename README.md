@@ -91,7 +91,7 @@ Then, for both:
 
 1. Open the `.env` file in the server's `data` folder. The server made it on its first start, and it holds your `ADMIN_TOKEN`. On Linux, you may need `sudo` to read it.
 2. Open the dashboard at `http://localhost:3100`, or `http://<your-server>:3100` from another computer, and sign in with the `ADMIN_TOKEN`. Give that token only to officers.
-3. Make sure members can reach the server from their own computers. If it is open to the internet, put it behind a reverse proxy with HTTPS.
+3. Make sure members can reach the server from their own computers. If they connect over the internet, open **Settings → Secure connection** in the dashboard. It gives you an encrypted address for them, [with or without a domain name](quantum-org-server/README.md#secure-connection).
 
 Updating from an earlier version? [Read this first](quantum-org-server/README.md#option-a--docker-recommended-for-vps--linux), or you can lose your token.
 

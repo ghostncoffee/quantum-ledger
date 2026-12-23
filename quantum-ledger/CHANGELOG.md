@@ -6,11 +6,13 @@ All notable changes to Quantum Ledger will be documented here.
 
 ### Added
 - **Get started** on the dashboard shows new users what to do first: log a run, check that the game was found, and connect to an org if they have one
+- Org sync can connect encrypted to an org server without a domain name. The address your org leader gives you then ends in a code, and the app only talks to the server that belongs to it. The org server needs version 2.1
 
 ### Changed
 - **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed
 - When connecting fails, the app says which part is wrong and what to do about it
 - Settings shows which optional features are on
+- Before sending your token to an unencrypted `http://` address on the internet, Org sync asks whether you want that. Home networks and connections you already had aren't asked about
 
 ## [2.0.0] — 2026-12-22
 
