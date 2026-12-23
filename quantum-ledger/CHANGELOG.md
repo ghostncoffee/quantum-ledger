@@ -5,6 +5,7 @@ All notable changes to Quantum Ledger will be documented here.
 ## [2.1.0] — Unreleased
 
 ### Added
+- Before this update changes your database, the app saves a copy next to it as `backup-before-update-3.db`
 - **Settings → Back up and restore**: save all your data to one file, for a new PC or a broken disk, and restore it later. Restoring replaces the data in the app. It shows what is in the backup first, and you can undo it. Your org's auth token and the telemetry passphrase are left out of the file
 
 ## [2.0.0] — 2026-12-22
