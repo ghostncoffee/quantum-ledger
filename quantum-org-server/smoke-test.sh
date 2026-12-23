@@ -35,6 +35,10 @@ wait_for() {
 serves_dashboard() { curl -sf "$url/api/health" >/dev/null && curl -sf "$url/" | grep 'id="dashboard"' >/dev/null; }
 wait_for "serves the dashboard" serves_dashboard
 
+# The server makes its own certificate, so curl can't check who signed it (-k).
+curl -skf "${url/http:/https:}/api/health" >/dev/null || fail "serves HTTPS on the same port"
+echo "OK: serves HTTPS on the same port"
+
 # A made-up token: getting as far as Discord, or failing to reach it, shows that the bot itself runs.
 curl -sf -X PATCH "$url/api/discord/bot" -H "Authorization: Bearer smoke-test" -H "Content-Type: application/json" \
   -d '{"token":"made.up.token","enabled":true}' >/dev/null || fail "accepts the bot settings"

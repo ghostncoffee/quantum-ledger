@@ -115,7 +115,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 Each member needs their own token. There are two ways to get one:
 
 - **In the dashboard:** type their in-game handle under **Members** and choose **Add member**. That approves them and shows their handle, the Server URL, the Server ID and their token. Send those to them privately. The token is only shown once.
-- **In Discord:** they use `/link` with their handle, an officer approves it, and `/token` gives them the same lines. `/servername` shows the address and these steps to anyone in your Discord server. The bot only knows the address once an officer has saved it under **Settings**.
+- **In Discord:** they use `/link` with their handle, an officer approves it, and `/token` gives them the same lines. `/servername` shows the address and these steps to anyone in your Discord server. The bot only knows the address once an officer has saved it under [**Settings → Secure connection**](#secure-connection).
 
 In the app, they open **Settings → Org sync**, tick **Share with my org**, paste all lines into any of the fields and choose **Connect**. Version 2.0 of the app needs each line in its own field. From 2.1, it finds the Server ID by itself. If you opened the dashboard on the server itself, replace the `localhost` address with the one members use.
 

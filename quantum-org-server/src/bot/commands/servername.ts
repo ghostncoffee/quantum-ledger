@@ -18,7 +18,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
   const { serverUrl, serverId } = await fetchServerDetails();
   if (!serverUrl) {
     await interaction.editReply(
-      'Nobody has filled in the server\'s address yet. Ask an officer to do that in the org server\'s dashboard, under **Settings**.');
+      'Nobody has filled in the server\'s address yet. Ask an officer to do that in the org server\'s dashboard, under **Settings → Secure connection**.');
     return;
   }
   await interaction.editReply(

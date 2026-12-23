@@ -329,9 +329,77 @@
       const settings = await api('/api/settings');
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
+      renderConnection(await api('/api/connection'));
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
     } catch (e) { handleAuthError(e); }
+  }
+
+  // ── Secure connection ──────────────────────────────────────────────────────
+
+  const connectionAddress = document.getElementById('connection-address');
+  const connectionStatus = document.getElementById('connection-saved');
+  const connectionKind = () => document.querySelector('[name=connection-kind]:checked').value;
+
+  const HOME_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[(::1\]|f[cd]|fe80)|[^.]+$)|\.(local|lan|home|internal)$/;
+
+  function showConnectionKind() {
+    const own = connectionKind() === 'own';
+    document.getElementById('connection-label').textContent = own ? 'Address members use' : 'Domain name';
+    connectionAddress.placeholder = own ? '203.0.113.7' : 'org.example.com';
+    document.getElementById('connection-hint').textContent = own
+      ? 'The IP address or name in the http:// address members use now. If they connect from outside your home, that is your public IP address, and your router has to forward the port.'
+      : 'Set up the proxy first. The server then checks whether the domain name leads here.';
+  }
+
+  function renderConnection(c) {
+    document.querySelector('[name=connection-kind][value=' + (c.ownCertificate ? 'own' : 'domain') + ']').checked = true;
+    // Before anything is saved, the address this page was opened at is a good guess, unless it only works on this computer.
+    const here = /^(localhost|127\.|\[::1\])/.test(location.hostname) ? '' : location.host;
+    connectionAddress.value = c.address ? c.address.replace('https://', '') : here;
+    document.getElementById('connection-result').hidden = !c.serverUrl;
+    document.getElementById('connection-url').value = c.serverUrl || '';
+    document.getElementById('connection-url-hint').hidden = !c.ownCertificate;
+    document.getElementById('connection-proxy').hidden = !c.untrustedProxy;
+    document.getElementById('connection-proxy-setting').textContent = 'TRUST_PROXY=' + c.untrustedProxy;
+    showConnectionKind();
+  }
+
+  document.querySelectorAll('[name=connection-kind]').forEach(radio => radio.addEventListener('change', showConnectionKind));
+
+  document.getElementById('connection-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    connectionStatus.className = '';
+    connectionStatus.textContent = 'Saving…';
+    try {
+      const saved = await api('/api/connection', {
+        method: 'PATCH',
+        body: JSON.stringify({ address: connectionAddress.value, ownCertificate: connectionKind() === 'own' }),
+      });
+      renderConnection(saved);
+      connectionStatus.className = saved.reachable === false ? 'err-text' : 'ok-text';
+      connectionStatus.textContent = saved.reachable === false
+        ? 'Saved, but the server couldn\'t reach itself at this address. Open it in a browser from outside your network to check it.'
+        : saved.reachable ? 'Saved. The address works.' : 'Saved!';
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      connectionStatus.className = 'err-text';
+      connectionStatus.textContent = 'Not saved: ' + err.message;
+    }
+  });
+
+  document.getElementById('connection-copy').addEventListener('click', async () => {
+    const url = document.getElementById('connection-url');
+    url.select();
+    // Browsers only offer the clipboard to encrypted pages. Elsewhere, the older way still works.
+    try { await navigator.clipboard.writeText(url.value); } catch { document.execCommand('copy'); }
+    document.getElementById('connection-copy').textContent = 'Copied';
+    setTimeout(() => { document.getElementById('connection-copy').textContent = 'Copy'; }, 2000);
+  });
+
+  if (location.protocol === 'http:' && !HOME_HOST.test(location.hostname)) {
+    document.getElementById('auth-unencrypted').hidden = false;
+    document.getElementById('auth-encrypted-link').href = 'https://' + location.host + '/';
   }
 
   // ── Game wipe ──────────────────────────────────────────────────────────────

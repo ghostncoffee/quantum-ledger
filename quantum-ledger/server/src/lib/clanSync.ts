@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto';
 import { db } from '../db';
 import { OLD_IN_GAME } from './wipe';
+// Replaces the global fetch in this file, so that no request can skip the check of the server's certificate.
+import { orgFetch as fetch, OrgAddressError } from './orgFetch';
 
 export interface ClanSyncConfig {
   handle: string;
@@ -57,6 +59,17 @@ async function loadClanSyncConfig(): Promise<ClanSyncConfig | null> {
   return { handle, serverUrl, serverId, authToken };
 }
 
+/** Says why the server at the Server URL can't be used. */
+function connectionProblem(err: unknown): string {
+  if (err instanceof OrgAddressError) return err.message;
+  const code: string = (err as any)?.cause?.code ?? '';
+  if (/CERT|SIGNATURE|ALTNAME/.test(code)) {
+    return "The app can't tell whether this is really your org's server. If it has no domain name, its address "
+      + 'ends in a # and a long code. Ask your org leader for the full address';
+  }
+  return 'Nothing answers at this Server URL. Check it for typing mistakes, or ask your org leader if the server is on';
+}
+
 /**
  * Checks that an org server answers at serverUrl and accepts authToken, before we save them and
  * start sending data to it. The errors are for players, who mostly got both from someone else.
@@ -73,8 +86,8 @@ export async function testClanConnection(
   try {
     const res = await fetch(`${serverUrl}/api/health`, { signal: AbortSignal.timeout(15_000) });
     health = await res.json().catch(() => null);
-  } catch {
-    return { ok: false, error: "Nothing answers at this Server URL. Check it for typing mistakes, or ask your org leader if the server is on" };
+  } catch (err) {
+    return { ok: false, error: connectionProblem(err) };
   }
   if (!health?.ok || typeof health.serverId !== 'string') {
     return { ok: false, error: "Something answers at this Server URL, but it isn't an org server. Check it with your org leader" };
