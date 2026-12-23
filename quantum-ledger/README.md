@@ -69,6 +69,21 @@ To move to a new PC, install the app there, click **Restore…** and pick the fi
 - **The file isn't encrypted.** Anyone who has it can read your runs, crew names and accounting.
 - A backup from an older version works in a newer one, but one from a newer version may need you to update first.
 
+### Delete all local data
+
+**Settings → Delete all local data** removes everything the app keeps on this computer: your data, the copies it made by itself, settings, tokens, and downloaded lists and updates. It first shows what goes and offers a backup. Then the app closes, deletes it, and either opens again empty or stays closed.
+
+| You use | To remove the app with its data |
+|---|---|
+| Windows installer | Uninstall it as usual, and tick **Delete all my data** when it asks. The tick is off by default. An update or a silent uninstall never deletes your data |
+| Windows portable, Linux, macOS | Delete the data in Settings first and choose **Close the app**. Then delete the app, or remove the `.deb` package |
+
+- **This can't be undone** without a backup.
+- **What stays:** Star Citizen's own files, backups you saved in another folder, and what was already sent to your org's server. [Leave your org](#leave-your-org) first to have that deleted too.
+- A backup you saved in the app's own folder is deleted with it. On Windows that folder is `%APPDATA%\Quantum Ledger`.
+- The installed and portable versions share their data, so deleting it in one deletes it for both.
+- If you open the app again, it finds the blueprints in your game's logs again.
+
 ### New versions
 
 When a new version is out, the app shows a notice. Nothing is downloaded or installed until you click **Update now**. Your data stays where it is.

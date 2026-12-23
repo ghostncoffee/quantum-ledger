@@ -73,6 +73,22 @@ async function main(): Promise<void> {
   update.installOnClose();
   assert.equal(fs.readFileSync(ownFile, 'utf-8'), content);
 
+  // Restarting to delete all data doesn't install an update that is ready, also not on closing.
+  fs.writeFileSync(ownFile, 'old version');
+  delete require.cache[require.resolve('./updateInstall')];
+  const again = await import('./updateInstall');
+  await again.prepareUpdates({ quit: () => calls.push('quit'), openAfterQuit: file => calls.push(file) });
+  again.downloadUpdate(release);
+  while (again.installProgress(release).state === 'downloading') await new Promise(r => setTimeout(r, 5));
+  assert.equal(again.installProgress(release).state, 'ready');
+  calls.length = 0;
+  await again.restartWithoutUpdate();
+  await new Promise(r => setTimeout(r, 300));
+  assert.deepEqual(calls, [ownFile, 'quit']);
+  again.installOnClose();
+  assert.equal(await again.installAndRestart(), false);
+  assert.equal(fs.readFileSync(ownFile, 'utf-8'), 'old version');
+
   fs.rmSync(dir, { recursive: true });
   console.log('update install: ok');
 }

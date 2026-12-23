@@ -147,6 +147,15 @@ jobs:
       - name: Start each portable app
         run: bash scripts/smoke-test.sh
 
+      - name: Check that each app can delete its data
+        run: bash scripts/delete-data-test.sh
+
+      - name: Check that uninstalling and updating keep the data
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        shell: pwsh
+        run: scripts/uninstall-test.ps1 -Screenshots "$env:RUNNER_TEMP/uninstaller"
+
       # The app can't update itself on macOS, which only allows that for signed apps.
       - name: Check that the app can update itself
         if: runner.os != 'macOS'

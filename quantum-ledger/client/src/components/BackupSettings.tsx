@@ -10,6 +10,15 @@ import { saveFile } from '@/lib/files';
 import { toDay } from '@/lib/profit';
 import { fmtDatetime } from '@/lib/utils';
 
+/** Makes a backup and asks where to save it. */
+export function useSaveBackup() {
+  return useMutation({
+    meta: { showsOwnError: true },
+    mutationFn: backupApi.file,
+    onSuccess: file => saveFile(file, `Quantum-Ledger-backup-${toDay(new Date())}.db`),
+  });
+}
+
 export function BackupSettings() {
   const qc = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -19,11 +28,7 @@ export function BackupSettings() {
   const { data } = useQuery({ queryKey: ['backup'], queryFn: backupApi.status });
   const lastRestore = data?.lastRestore;
 
-  const save = useMutation({
-    meta: { showsOwnError: true },
-    mutationFn: backupApi.file,
-    onSuccess: file => saveFile(file, `Quantum-Ledger-backup-${toDay(new Date())}.db`),
-  });
+  const save = useSaveBackup();
   const pick = useMutation({
     meta: { showsOwnError: true },
     mutationFn: backupApi.pick,

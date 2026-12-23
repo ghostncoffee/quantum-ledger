@@ -41,6 +41,8 @@ let control: AppControl | null = null;
 let state: InstallState = 'idle';
 let percent = 0;
 let downloadedFile: string | null = null;
+/** Set while the app closes to open again as it is, so that it doesn't install an update as well. */
+let skipInstall = false;
 
 const updatesDir = () => path.join(process.env.DATA_DIR!, '..', 'updates');
 const newFile = () => `${ownFile}.new`;
@@ -129,21 +131,26 @@ function startDetached(command: string, args: string[], options: SpawnOptions = 
 }
 
 /**
- * Puts the new portable version in the place of the old file, once that is possible: Windows
- * keeps the file locked until the app has closed and its temporary files are gone.
+ * Runs `step` once the portable app's file is free, and then opens it if asked: Windows keeps
+ * the file locked until the app has closed and its temporary files are gone. The step must fail
+ * while the file is locked.
  */
-function replacePortable(file: string, openAfter: boolean): Promise<void> {
+function oncePortableClosed(step: string, openAfter: boolean, env: NodeJS.ProcessEnv = {}): Promise<void> {
   const open = openAfter ? 'start "" "%LEDGER_FILE%"' : 'cd .';
-  // Tries once a second for a minute. If it never works, the old version opens again.
-  const script = `(for /l %i in (1,1,60) do (move /y "%LEDGER_NEW%" "%LEDGER_FILE%" >nul 2>&1 && (${open} & exit) & ping -n 2 127.0.0.1 >nul)) & ${open}`;
+  // Tries once a second for a minute. If it never works, the app opens as it is.
+  const script = `(for /l %i in (1,1,60) do (${step} && (${open} & exit) & ping -n 2 127.0.0.1 >nul)) & ${open}`;
   return startDetached(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'), ['/d', '/s', '/c', `"${script}"`], {
     // Paths are passed as variables, so that no character in them is read as part of the command.
-    env: { ...process.env, LEDGER_NEW: file, LEDGER_FILE: ownFile! },
+    env: { ...process.env, ...env, LEDGER_FILE: ownFile! },
     cwd: path.dirname(ownFile!),
     windowsHide: true,
     windowsVerbatimArguments: true,
   });
 }
+
+/** Puts the new portable version in the place of the old file. */
+const replacePortable = (file: string, openAfter: boolean): Promise<void> =>
+  oncePortableClosed('move /y "%LEDGER_NEW%" "%LEDGER_FILE%" >nul 2>&1', openAfter, { LEDGER_NEW: file });
 
 /** Hands the new version over to be installed as the app closes. */
 async function install(file: string, openAfter: boolean): Promise<void> {
@@ -161,7 +168,7 @@ async function install(file: string, openAfter: boolean): Promise<void> {
 
 /** Installs the downloaded version, closes the app and opens the new one. Returns false if there is none. */
 export async function installAndRestart(): Promise<boolean> {
-  if (!control || !downloadedFile) return false;
+  if (!control || !downloadedFile || skipInstall) return false;
   const file = downloadedFile;
   downloadedFile = null;
   try {
@@ -177,8 +184,26 @@ export async function installAndRestart(): Promise<boolean> {
 
 /** Installs a downloaded version that the user hasn't restarted for, while the app closes. */
 export function installOnClose(): void {
-  if (!downloadedFile) return;
+  if (!downloadedFile || skipInstall) return;
   const file = downloadedFile;
   downloadedFile = null;
   install(file, false).catch(err => console.error('[update] Could not install the update:', err));
+}
+
+/** Whether the app can close and open itself again. Only the packaged desktop app can. */
+export const canRestart = (): boolean => control !== null;
+
+/** Closes the app and opens it again as it is, also when an update is ready to install. */
+export async function restartWithoutUpdate(): Promise<void> {
+  skipInstall = true;
+  try {
+    // Adds nothing to the file, which only works once it is free.
+    if (kind === 'portable') await oncePortableClosed('type nul >>"%LEDGER_FILE%" 2>nul', true);
+    else control!.openAfterQuit(ownFile ?? process.execPath);
+  } catch (err) {
+    skipInstall = false;
+    throw err;
+  }
+  // Lets the answer reach the page first.
+  setTimeout(control!.quit, 200);
 }

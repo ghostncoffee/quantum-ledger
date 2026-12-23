@@ -80,6 +80,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Quantum Ledger",
+      "include": "installer.nsh",
       "artifactName": "${productName}-${version}-Setup-${arch}.${ext}"
     },
     "portable": {

@@ -35,6 +35,7 @@ import wipeRouter from './routes/wipe';
 import updatesRouter from './routes/updates';
 import backupRouter from './routes/backup';
 import pricesRouter from './routes/prices';
+import localDataRouter from './routes/localData';
 
 export { installOnClose } from './lib/updateInstall';
 
@@ -94,6 +95,7 @@ export async function startServer(port?: number, clientDist?: string, control?: 
   app.use('/api/updates', updatesRouter);
   app.use('/api/backup', backupRouter);
   app.use('/api/prices', pricesRouter);
+  app.use('/api/local-data', localDataRouter);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
