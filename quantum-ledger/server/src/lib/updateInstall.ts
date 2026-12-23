@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { spawn, type SpawnOptions } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -44,7 +44,6 @@ let downloadedFile: string | null = null;
 
 const updatesDir = () => path.join(process.env.DATA_DIR!, '..', 'updates');
 const newFile = () => `${ownFile}.new`;
-const oldFile = () => `${ownFile}.old`;
 
 const fileFor = (release: Release): ReleaseFile | undefined => release.files.find(f => f.name.endsWith(FILE_ENDINGS[kind]));
 const urlOf = (release: Release, file: ReleaseFile) => `${DOWNLOADS_URL}/v${release.version}/${file.name}`;
@@ -52,10 +51,7 @@ const urlOf = (release: Release, file: ReleaseFile) => `${DOWNLOADS_URL}/v${rele
 /** Tidies up after an earlier update. Files still in use are left for the next start. */
 export async function prepareUpdates(appControl: AppControl): Promise<void> {
   control = appControl;
-  const leftovers = ownFile ? [newFile(), oldFile()] : [updatesDir()];
-  for (const leftover of leftovers) {
-    await fs.promises.rm(leftover, { recursive: true, force: true }).catch(() => {});
-  }
+  await fs.promises.rm(ownFile ? newFile() : updatesDir(), { recursive: true, force: true }).catch(() => {});
 }
 
 /**
@@ -122,27 +118,45 @@ async function download(release: Release, file: ReleaseFile): Promise<string> {
   }
 }
 
-/** Puts the new version in the place of the file the user opens, so shortcuts to it keep working. */
-function replaceOwnFile(replacement: string): void {
-  // Windows can't overwrite a running program, but it can rename one.
-  fs.rmSync(oldFile(), { force: true });
-  fs.renameSync(ownFile!, oldFile());
-  try {
-    fs.renameSync(replacement, ownFile!);
-  } catch (err) {
-    fs.renameSync(oldFile(), ownFile!);
-    throw err;
-  }
-}
-
-/** Starts the installer. It waits for the app to close, and keeps the folder and options chosen before. */
-function runSetup(setup: string, openAfter: boolean): Promise<void> {
+/** Starts a program that carries on after the app has closed. */
+function startDetached(command: string, args: string[], options: SpawnOptions = {}): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(setup, ['--updated', '/S', ...(openAfter ? ['--force-run'] : [])], { detached: true, stdio: 'ignore' });
+    const child = spawn(command, args, { ...options, detached: true, stdio: 'ignore' });
     child.once('spawn', resolve);
     child.once('error', reject);
     child.unref();
   });
+}
+
+/**
+ * Puts the new portable version in the place of the old file, once that is possible: Windows
+ * keeps the file locked until the app has closed and its temporary files are gone.
+ */
+function replacePortable(file: string, openAfter: boolean): Promise<void> {
+  const open = openAfter ? 'start "" "%LEDGER_FILE%"' : 'cd .';
+  // Tries once a second for a minute. If it never works, the old version opens again.
+  const script = `(for /l %i in (1,1,60) do (move /y "%LEDGER_NEW%" "%LEDGER_FILE%" >nul 2>&1 && (${open} & exit) & ping -n 2 127.0.0.1 >nul)) & ${open}`;
+  return startDetached(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'), ['/d', '/s', '/c', `"${script}"`], {
+    // Paths are passed as variables, so that no character in them is read as part of the command.
+    env: { ...process.env, LEDGER_NEW: file, LEDGER_FILE: ownFile! },
+    cwd: path.dirname(ownFile!),
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+  });
+}
+
+/** Hands the new version over to be installed as the app closes. */
+async function install(file: string, openAfter: boolean): Promise<void> {
+  if (kind === 'setup') {
+    // The installer waits for the app to close, and keeps the folder and options chosen before.
+    await startDetached(file, ['--updated', '/S', ...(openAfter ? ['--force-run'] : [])]);
+  } else if (kind === 'portable') {
+    await replacePortable(file, openAfter);
+  } else {
+    // Linux lets a running program's file be replaced.
+    fs.renameSync(file, ownFile!);
+    if (openAfter) control!.openAfterQuit(ownFile!);
+  }
 }
 
 /** Installs the downloaded version, closes the app and opens the new one. Returns false if there is none. */
@@ -151,12 +165,7 @@ export async function installAndRestart(): Promise<boolean> {
   const file = downloadedFile;
   downloadedFile = null;
   try {
-    if (ownFile) {
-      replaceOwnFile(file);
-      control.openAfterQuit(ownFile);
-    } else {
-      await runSetup(file, true);
-    }
+    await install(file, true);
   } catch (err) {
     state = 'failed';
     throw err;
@@ -171,10 +180,5 @@ export function installOnClose(): void {
   if (!downloadedFile) return;
   const file = downloadedFile;
   downloadedFile = null;
-  try {
-    if (ownFile) replaceOwnFile(file);
-    else runSetup(file, false).catch(err => console.error('[update] Could not start the installer:', err));
-  } catch (err) {
-    console.error('[update] Could not install the update:', err);
-  }
+  install(file, false).catch(err => console.error('[update] Could not install the update:', err));
 }

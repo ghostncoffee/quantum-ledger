@@ -10,7 +10,7 @@ async function main(): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const ownFile = path.join(dir, 'My Ledger.AppImage');
   fs.writeFileSync(ownFile, 'old version');
-  fs.writeFileSync(`${ownFile}.old`, 'left by an earlier update');
+  fs.writeFileSync(`${ownFile}.new`, 'left by an earlier update');
   Object.defineProperty(process, 'platform', { value: 'linux' });
   process.env.APPIMAGE = ownFile;
   process.env.DATA_DIR = path.join(dir, 'data');
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
 
   const calls: string[] = [];
   await update.prepareUpdates({ quit: () => calls.push('quit'), openAfterQuit: file => calls.push(file) });
-  assert.equal(fs.existsSync(`${ownFile}.old`), false);
+  assert.equal(fs.existsSync(`${ownFile}.new`), false);
   assert.equal(update.installProgress(release).canInstall, true);
 
   // A release without a verifiable file for this system can't be installed.

@@ -42,6 +42,7 @@ is_ready() {
 }
 
 # update <name> <command that checks for the new version> <command to stop it> <command to start it...>
+# With close_with set to a command that closes the app, it does that instead of asking it to restart.
 update() {
   name="$1"
   local is_new="$2" stop="$3"
@@ -58,6 +59,13 @@ update() {
     ! $is_new || fail "$name is already the newest release"
     api updates/install -d '{}' >/dev/null || fail "$name refused to download the update"
     wait_for "$name did not finish the download" 300 is_ready
+    if [ -n "${close_with:-}" ]; then
+      eval "$close_with"
+      wait_for "$name did not close" 30 is_down
+      wait_for "$name did not install the update after closing" 60 eval "$is_new"
+      echo "OK: $name updated itself after closing"
+      return 0
+    fi
     api updates/restart -d '{}' >/dev/null || fail "$name refused to install the update"
     wait_for "$name did not close" 30 is_down
     wait_for "$name did not open again" 180 is_up
@@ -99,6 +107,8 @@ else
   cp "$old"/*-Portable-x64.exe "$app"
   portable_is_new() { is_release "$app" -Portable-x64.exe; }
   update "portable app" portable_is_new "$stop" "$app"
+  cp "$old"/*-Portable-x64.exe "$app"
+  close_with="taskkill //IM 'Quantum Ledger.exe'" update "portable app" portable_is_new "$stop" "$app"
 
   # The Start menu shortcut is made for the user, so this is the usual installation.
   "$old"/*-Setup-x64.exe /S
