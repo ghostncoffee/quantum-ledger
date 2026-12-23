@@ -2,6 +2,17 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.2.0] — Unreleased
+
+### Added
+- **Categories for ships and blueprints:** buttons above **Vehicles** and **Blueprints** show one category at a time, and clicking a column heading sorts by it. Everything you already have gets its category by itself
+- Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
+
+### Changed
+- **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet
+- A ship that is newer than the app gets its type and cargo from the wiki. Amounts that came with the app, or that you typed in, stay
+- **Add Vehicle** finds out the type by itself, unless you pick one
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.

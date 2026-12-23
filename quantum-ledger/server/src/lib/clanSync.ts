@@ -3,7 +3,7 @@ import { db } from '../db';
 import { MAYBE_WIPED } from './wipe';
 // Replaces the global fetch in this file, so that no request can skip the check of the server's certificate.
 import { orgFetch as fetch, OrgAddressError } from './orgFetch';
-import { findShip } from './ships';
+import { shipCargo, shipType } from './catalogue';
 
 export interface ClanSyncConfig {
   handle: string;
@@ -289,8 +289,8 @@ async function pushHangar(
         ships: ships.map(s => ({
           name: s.name,
           nickname: code ? null : s.nickname ?? null, // it can give away whose ship it is
-          type: s.type,
-          scu_capacity: s.scu_capacity || (findShip(s.name)?.scu ?? null),
+          type: shipType(s),
+          scu_capacity: shipCargo(s),
         })),
       }),
       signal: AbortSignal.timeout(15_000),

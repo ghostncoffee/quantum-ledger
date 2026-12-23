@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blueprintsApi, gamesApi } from '@/lib/api';
-import { findStarCitizenGame, fmtDatetime } from '@/lib/utils';
+import { sortRows, type Sort } from '@/lib/sort';
+import { BLUEPRINT_CATEGORIES, findStarCitizenGame, fmtDatetime, fmtLabel } from '@/lib/utils';
 import { useLogImport } from '@/hooks/useLogImport';
 import { OldLogsNotice } from '@/components/OldLogsNotice';
 import { TestVersionNotice } from '@/components/TestVersionNotice';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Table, Th, Td, Tr } from '@/components/ui/Table';
+import { CategoryFilter } from '@/components/CategoryFilter';
+import { Table, SortTh, Th, Td, Tr } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { StatCard } from '@/components/ui/StatCard';
@@ -15,6 +17,8 @@ import { Trash2, FileSearch, FolderOpen } from 'lucide-react';
 
 export function Blueprints() {
   const qc = useQueryClient();
+  const [category, setCategory] = useState('');
+  const [sort, setSort] = useState<Sort>({ key: 'discovered', descending: true });
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -44,6 +48,17 @@ export function Blueprints() {
     !discoveredNames.has(String(d.output_name).toLowerCase()) &&
     (!search || String(d.output_name).toLowerCase().includes(search.toLowerCase()))
   );
+
+  const rows = [
+    ...(blueprints as any[]).map(bp => ({
+      key: String(bp.id), id: bp.id, name: bp.product_name, category: bp.category,
+      mission: bp.mission_debug_name, trigger: bp.mission_trigger, discovered: bp.discovered_at,
+    })),
+    ...visibleDefaults.map(d => ({
+      key: d.key, id: null, name: d.output_name, category: d.category, mission: null, trigger: 'default', discovered: null,
+    })),
+  ];
+  const shown = sortRows(rows.filter(bp => !category || bp.category === category), sort);
 
   const removeMutation = useMutation({
     mutationFn: (id: number) => blueprintsApi.remove(id),
@@ -116,54 +131,49 @@ export function Blueprints() {
         onChange={e => setSearch(e.target.value)}
       />
 
+      <CategoryFilter categories={BLUEPRINT_CATEGORIES} items={rows.map(bp => bp.category)} value={category} onChange={setCategory} />
+
       <Card className="p-0">
         <Table>
           <thead>
             <tr>
-              <Th>Product name</Th>
+              <SortTh name="name" sort={sort} onSort={setSort}>Product name</SortTh>
+              <SortTh name="category" sort={sort} onSort={setSort}>Category</SortTh>
               <Th>Mission</Th>
               <Th>Trigger</Th>
-              <Th>Discovered</Th>
+              <SortTh name="discovered" sort={sort} onSort={setSort}>Discovered</SortTh>
               <Th />
             </tr>
           </thead>
           <tbody>
-            {(blueprints as any[]).map(bp => (
-              <Tr key={bp.id}>
-                <Td className="font-medium text-slate-200">{bp.product_name}</Td>
-                <Td className="max-w-xs truncate text-slate-400">{bp.mission_debug_name || '-'}</Td>
+            {shown.map(bp => (
+              <Tr key={bp.key}>
+                <Td className="font-medium text-slate-200">{bp.name}</Td>
+                <Td><Badge label={bp.category} /></Td>
+                <Td className="max-w-xs truncate text-slate-400">{bp.mission || '—'}</Td>
+                <Td>{bp.trigger && <Badge label={bp.trigger} />}</Td>
+                <Td className="text-slate-500 text-xs">{bp.discovered ? fmtDatetime(bp.discovered) : 'Always available'}</Td>
                 <Td>
-                  {bp.mission_trigger && (
-                    <Badge label={bp.mission_trigger} />
+                  {bp.id && (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => removeMutation.mutate(bp.id)}
+                      disabled={removeMutation.isPending}
+                    >
+                      <Trash2 size={12} />
+                    </Button>
                   )}
                 </Td>
-                <Td className="text-slate-500 text-xs">{fmtDatetime(bp.discovered_at)}</Td>
-                <Td>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => removeMutation.mutate(bp.id)}
-                    disabled={removeMutation.isPending}
-                  >
-                    <Trash2 size={12} />
-                  </Button>
-                </Td>
-              </Tr>
-            ))}
-            {visibleDefaults.map((d: any) => (
-              <Tr key={d.key}>
-                <Td className="font-medium text-slate-200">{d.output_name}</Td>
-                <Td className="text-slate-600">—</Td>
-                <Td><Badge label="default" /></Td>
-                <Td className="text-slate-600 text-xs">Always available</Td>
-                <Td />
               </Tr>
             ))}
           </tbody>
         </Table>
-        {(blueprints as any[]).length === 0 && visibleDefaults.length === 0 && (
+        {shown.length === 0 && (
           <div className="p-4 text-center text-sm text-slate-500">
-            No blueprints discovered yet. The app is auto-tracking Game.log on startup.
+            {category ? `No blueprints under ${fmtLabel(category)}.`
+              : search ? 'No blueprints with that name.'
+              : 'No blueprints discovered yet. The app is auto-tracking Game.log on startup.'}
           </div>
         )}
       </Card>

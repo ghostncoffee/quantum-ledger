@@ -65,5 +65,7 @@ export type RunType = typeof RUN_TYPES[number];
 
 export const CONTRACT_TYPES = ['combat', 'hauling', 'refueling', 'escort', 'other'] as const;
 export const EXPENSE_CATEGORIES = ['fuel', 'repairs', 'equipment', 'investment', 'other'] as const;
-export const VEHICLE_TYPES = ['mining', 'trading', 'combat', 'multi', 'other'] as const;
-export type VehicleType = typeof VEHICLE_TYPES[number];
+/** The same as ShipType in the server's ships.ts. */
+export const VEHICLE_TYPES = ['combat', 'trading', 'mining', 'salvage', 'medical', 'support', 'racing', 'multi', 'other'] as const;
+/** The same as BlueprintCategory in the server's catalogue.ts. */
+export const BLUEPRINT_CATEGORIES = ['armour', 'weapon', 'attachment', 'ship_weapon', 'ship_component', 'ship_tool', 'other'] as const;
