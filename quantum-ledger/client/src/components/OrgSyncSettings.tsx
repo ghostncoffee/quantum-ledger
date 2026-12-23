@@ -22,6 +22,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   const savedEnabled = settings?.clanSyncEnabled === 'true';
   const savedHandle: string = settings?.clanHandle ?? '';
   const savedUrl: string = settings?.clanServerUrl ?? '';
+  const savedAnonymous = settings?.clanAnonymousFleet === 'true';
   const hasToken = settings?.clanAuthTokenSet === 'true';
 
   const [enabled, setEnabled] = useState(false);
@@ -29,12 +30,14 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   const [serverUrl, setServerUrl] = useState('');
   const [authToken, setAuthToken] = useState('');
   const [askedAbout, setAskedAbout] = useState('');
+  const [anonymous, setAnonymous] = useState(false);
 
   useEffect(() => {
     setEnabled(savedEnabled);
     setHandle(savedHandle);
     setServerUrl(savedUrl);
-  }, [savedEnabled, savedHandle, savedUrl]);
+    setAnonymous(savedAnonymous);
+  }, [savedEnabled, savedHandle, savedUrl, savedAnonymous]);
 
   // Someone who comes here from "Get started" wants to connect, so show them how right away.
   const { hash } = useLocation();
@@ -48,6 +51,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       clanServerUrl: serverUrl,
       clanAuthToken: authToken,
       clanAllowUnencrypted: allowUnencrypted,
+      clanAnonymousFleet: anonymous,
     }),
     onSuccess: (result: any) => {
       // The server trims what was typed, so show what it kept.
@@ -87,7 +91,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       saving={save.isPending}
       saveLabel={enabled && !savedEnabled ? 'Connect' : undefined}
       savingLabel={enabled ? 'Checking connection…' : undefined}
-      changed={enabled !== savedEnabled || handle !== savedHandle || serverUrl !== savedUrl || authToken !== ''}
+      changed={enabled !== savedEnabled || handle !== savedHandle || serverUrl !== savedUrl || authToken !== '' || anonymous !== savedAnonymous}
       saved={save.isSuccess}
       status={save.isSuccess && save.data.clanSyncEnabled && (
         <>Connected to {save.data.orgName}. If you're new there, an officer has to approve you before your org sees anything.</>
@@ -150,6 +154,22 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           address.
         </Notice>
       )}
+      <label className="flex cursor-pointer items-start gap-2 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          checked={anonymous}
+          onChange={e => setAnonymous(e.target.checked)}
+          className="mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer"
+        />
+        <span>
+          Hide who owns which ship, for the whole org
+          <span className="block text-xs text-slate-500">
+            Your ships are sent under a random code instead of your handle. While you or anyone else has this on, the
+            org server hides the owner of every ship. It still shows how many of each ship the org has. Whoever runs
+            the server could still work out who sent what.
+          </span>
+        </span>
+      </label>
       <div className="space-y-2 text-xs text-slate-500">
         <p>
           <strong className="text-slate-400">What is shared:</strong> your handle, blueprints and ships, and
@@ -165,7 +185,8 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           <strong className="text-slate-400">How long it is kept:</strong> sessions for 90 days unless your org
           changes that, and the activity feed for 30 days. Your all-time totals, blueprints and ships stay on the server.
           Turning this off stops new uploads but doesn't remove what was already sent. To have it deleted, ask your org's
-          officers. Messages already posted in Discord stay there.
+          officers. Ships sent under a random code are removed when you turn this off, or a month after the app last
+          reached the server. Messages already posted in Discord stay there.
         </p>
       </div>
     </SettingsSection>

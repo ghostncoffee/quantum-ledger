@@ -5,6 +5,7 @@ import {
   collectPosts, forgetBotState, getBotState, getPostSettings, markPosted, nextSummaryTime, saveBotState, savePostSettings,
 } from '../lib/discordPosts';
 import { db } from '../db';
+import { isFleetAnonymous, looksLikeFleetCode } from '../lib/anonymousFleet';
 import { getLeaderboard } from '../lib/leaderboard';
 import { requestLink } from '../lib/requests';
 import { routeError } from '../lib/routeError';
@@ -134,7 +135,7 @@ router.post('/posted', async (req, res) => {
 const linkSchema = z.object({
   discordId: channelId,
   discordName: z.string().trim().min(1).max(100),
-  username: z.string().trim().min(1).max(64),
+  username: z.string().trim().min(1).max(64).refine(name => !looksLikeFleetCode(name)),
 });
 
 // POST /api/discord/links — a Discord user says which member they are. An officer decides.
@@ -160,6 +161,7 @@ router.get('/members/:discordId', async (req, res) => {
     res.json({
       ...member,
       ships,
+      fleetIsAnonymous: await isFleetAnonymous(),
       blueprintCount: blueprints.count,
       week: boards.flatMap(({ metric, unit, entries }) =>
         entries.filter(e => e.username === member.username && e.value > 0).map(e => ({ metric, unit, rank: e.rank, value: e.value }))),

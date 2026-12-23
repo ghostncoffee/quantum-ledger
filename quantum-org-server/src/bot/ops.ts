@@ -65,6 +65,8 @@ export async function handleOpButton(interaction: ButtonInteraction): Promise<vo
     const member = await fetchLinkedMember(interaction.user.id);
     if (!member) {
       await interaction.editReply('Use `/link` first, so the bot knows which ships are yours.');
+    } else if (member.fleetIsAnonymous) {
+      await interaction.editReply('The org\'s fleet is anonymous, so the bot can\'t list your ships. You can say in this channel what you\'re bringing.');
     } else if (!member.ships.length) {
       await interaction.editReply('There are no ships in your hangar yet. Add them in Quantum Ledger, with org sync on.');
     } else {

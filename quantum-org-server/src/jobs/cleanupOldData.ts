@@ -1,6 +1,7 @@
 import cron from 'node-cron';
 import { db } from '../db';
 import { config } from '../config/env';
+import { dropOldCodes } from '../lib/anonymousFleet';
 import { SESSION_AMOUNT } from '../lib/leaderboard';
 import { logger } from '../lib/logger';
 
@@ -39,6 +40,11 @@ export async function cleanup(): Promise<void> {
 export function startCleanupJob(): void {
   cron.schedule('0 2 * * *', () => {
     cleanup().catch(err => logger.error('[cleanup] Scheduled run failed', err));
+  });
+  // Every hour, because a server that is off at night would otherwise never get to it. Not right
+  // at the start, so that after a long break the apps can show that they still use their code.
+  cron.schedule('30 * * * *', () => {
+    dropOldCodes().catch(err => logger.error('[cleanup] Could not drop old anonymous codes', err));
   });
   logger.info('[cleanup] Job scheduled (daily at 02:00)');
 }

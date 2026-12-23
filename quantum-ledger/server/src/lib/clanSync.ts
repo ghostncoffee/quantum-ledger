@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { db } from '../db';
 import { OLD_IN_GAME } from './wipe';
 // Replaces the global fetch in this file, so that no request can skip the check of the server's certificate.
@@ -77,6 +77,7 @@ function connectionProblem(err: unknown): string {
 export async function testClanConnection(
   serverUrl: string,
   authToken: string,
+  anonymousFleet = false,
 ): Promise<{ ok: true; serverId: string; orgName: string } | { ok: false; error: string }> {
   if (!/^https?:\/\//i.test(serverUrl)) {
     return { ok: false, error: 'The Server URL has to start with https:// or http://. Copy it exactly as your org gave it' };
@@ -111,6 +112,21 @@ export async function testClanConnection(
     if (!res.ok) return { ok: false, error: `The server is there, but couldn't check your token (HTTP ${res.status}). Try again in a minute` };
   } catch {
     return { ok: false, error: 'The server stopped answering while checking your token. Try again in a minute' };
+  }
+
+  // An older server would take the code for the name of a new member.
+  if (anonymousFleet) {
+    try {
+      const res = await fetch(`${serverUrl}/api/settings`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok || ((await res.json()) as any)?.anonymousFleet === undefined) {
+        return { ok: false, error: "Your org's server needs version 2.1 before you can hide who owns which ship" };
+      }
+    } catch {
+      return { ok: false, error: 'Could not reach the server while checking its version' };
+    }
   }
 
   return { ok: true, serverId: health.serverId, orgName: String(health.clanName ?? "your org's server") };
@@ -236,9 +252,12 @@ export async function syncBlueprintDiscovery(blueprint: BlueprintDiscovery): Pro
 /**
  * Pushes the full ship list to the clan server so it can show each member's
  * hangar. Replaces whatever was previously stored for this handle.
- * Returns false when the push should be tried again later.
+ * With a fleet code, sends that instead of the handle. `waiting` means that the server has the
+ * list, but no officer has approved this member yet.
  */
-async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<boolean> {
+async function pushHangar(
+  config: ClanSyncConfig, ships: HangarShip[], code?: string, stop?: boolean,
+): Promise<'sent' | 'waiting' | 'forbidden' | 'invalid' | 'failed'> {
   try {
     const res = await fetch(`${config.serverUrl}/api/upload/hangar`, {
       method: 'POST',
@@ -247,10 +266,11 @@ async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<
         Authorization: `Bearer ${config.authToken}`,
       },
       body: JSON.stringify({
-        username: config.handle,
+        username: code ?? config.handle,
+        ...(stop && { stop }),
         ships: ships.map(s => ({
           name: s.name,
-          nickname: s.nickname ?? null,
+          nickname: code ? null : s.nickname ?? null, // it can give away whose ship it is
           type: s.type,
           scu_capacity: s.scu_capacity ?? null,
         })),
@@ -258,14 +278,80 @@ async function pushHangar(config: ClanSyncConfig, ships: HangarShip[]): Promise<
       signal: AbortSignal.timeout(15_000),
     });
 
-    if (res.ok) return true;
+    if (res.ok) return ((await res.json().catch(() => null)) as any)?.approved === false ? 'waiting' : 'sent';
     console.error(`[clan-sync] hangar sync rejected (HTTP ${res.status})`);
+    if (res.status === 403) return 'forbidden';
     // 400 means the ship list itself is invalid, so resending it can't help.
-    return res.status === 400;
+    return res.status === 400 ? 'invalid' : 'failed';
   } catch (err) {
     console.error('[clan-sync] hangar sync failed', err);
-    return false;
+    return 'failed';
   }
+}
+
+// ─── Anonymous fleet ─────────────────────────────────────────────────────────
+// With this on, ships are sent under a random code instead of the handle. That also makes the org
+// server hide the owners of everyone else's ships, so apps without it have nothing to do.
+
+const ANONYMOUS_KEY = 'clanAnonymousFleet';
+const FLEET_CODE_KEY = 'clanFleetCode';
+/** The day the code was last sent. The server forgets codes that stay away for a month. */
+const FLEET_CODE_SENT_KEY = 'clanFleetCodeSent';
+
+const setting = async (key: string): Promise<string | undefined> =>
+  (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
+const saveSetting = (key: string, value: string) =>
+  db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
+const today = () => new Date(Date.now()).toISOString().slice(0, 10);
+
+const wantsAnonymousFleet = async () => await setting(ANONYMOUS_KEY) === 'true';
+
+/** Has the server delete what it keeps under the code. The next code is a new one, so the two can't be connected. */
+async function withdrawFleetCode(config: ClanSyncConfig): Promise<boolean> {
+  const code = await setting(FLEET_CODE_KEY);
+  if (!code) return true;
+  if (await pushHangar(config, [], code, true) === 'failed') return false;
+  await db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]);
+  return true;
+}
+
+/** Returns false when it has to be tried again. */
+async function shareShips(config: ClanSyncConfig, ships: HangarShip[]): Promise<boolean> {
+  if (!await wantsAnonymousFleet()) {
+    // First, so that the ships don't count twice.
+    if (!await withdrawFleetCode(config)) return false;
+    return !['forbidden', 'failed'].includes(await pushHangar(config, ships));
+  }
+
+  // Clears the ships sent under the handle before. It also finds out whether an officer has
+  // approved this member, which the server can't check for a code.
+  const result = await pushHangar(config, []);
+  if (result === 'waiting' || result === 'forbidden') await withdrawFleetCode(config);
+  if (result !== 'sent') return false;
+
+  const code = await setting(FLEET_CODE_KEY) ?? `anonymous#${String(randomInt(1e12)).padStart(12, '0')}#`;
+  await saveSetting(FLEET_CODE_KEY, code); // before sending it, so that it can always be taken back
+  if (await pushHangar(config, ships, code) === 'failed') return false;
+  await saveSetting(FLEET_CODE_SENT_KEY, today());
+  return true;
+}
+
+/** Whether a code is in use, or should be. The org server then has to hear about it even without ships. */
+export const usesFleetCode = async (): Promise<boolean> =>
+  await wantsAnonymousFleet() || await setting(FLEET_CODE_KEY) !== undefined;
+
+/**
+ * Call when org sync is turned off or moves to another server, before saving that. If the server
+ * can't be reached now, it forgets the code by itself after a month.
+ */
+export async function leaveAnonymousFleet(): Promise<void> {
+  const config = await loadClanSyncConfig();
+  if (!config) return;
+  hangarQueue = hangarQueue
+    .then(() => withdrawFleetCode(config))
+    .catch(err => { console.error('[clan-sync] could not withdraw the fleet code', err); })
+    .then(() => db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]))
+    .then(() => {}, () => {});
 }
 
 // ─── The org's wipe ──────────────────────────────────────────────────────────
@@ -364,6 +450,10 @@ async function sendPendingHangar(): Promise<boolean> {
   const config = await loadClanSyncConfig();
   if (!config) return true;
   const pending = () => db.get('SELECT value FROM settings WHERE key = ?', [HANGAR_PENDING_KEY]);
+  if (!await pending() && await wantsAnonymousFleet() && await setting(FLEET_CODE_SENT_KEY) !== today()) {
+    const gameId = await starCitizenId();
+    if (gameId) await markHangarPending(gameId);
+  }
   if (!await pending() && Date.now() - orgWipeCheckedAt < ORG_WIPE_CHECK_MS) return true;
 
   // First, so that ships from before a wipe aren't sent to a server that was just cleared.
@@ -380,7 +470,7 @@ async function sendPendingHangar(): Promise<boolean> {
     [Number(String(row.value).split(':')[0]), ...(cutoff ? [cutoff] : [])],
   ) as HangarShip[];
 
-  if (!await pushHangar(config, ships)) return false;
+  if (!await shareShips(config, ships)) return false;
   // Matching the value keeps the marker if another change arrived mid-push.
   await db.run('DELETE FROM settings WHERE key = ? AND value = ?', [HANGAR_PENDING_KEY, row.value]);
   return true;

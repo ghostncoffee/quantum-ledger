@@ -27,7 +27,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     .setColor(EMBED_COLOR)
     .addFields(
       { name: 'Last 7 days', value: week.join('\n') || 'Nothing logged yet' },
-      { name: 'Ships', value: joinWithLimit(ships, 1024) || 'None synced yet' },
+      { name: 'Ships', value: member.fleetIsAnonymous ? 'Not shown, because the org\'s fleet is anonymous' : joinWithLimit(ships, 1024) || 'None synced yet' },
       { name: 'Blueprints', value: String(member.blueprintCount) },
     )
     .setFooter({ text: 'Quantum Org Server' });

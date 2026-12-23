@@ -294,3 +294,4 @@ a { color: var(--accent); }
 #connection-result { margin: 16px 0 0; }
 #connection-result .hint { margin: 8px 0 0; }
 #connection-proxy { margin: 12px 0 0; }
+.post-toggle + .hint { margin-top: 8px; }

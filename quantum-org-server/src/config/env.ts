@@ -68,5 +68,7 @@ export const config = {
   // Approving members and changing settings needs this one instead of the shared token.
   adminToken: ensurePersisted('ADMIN_TOKEN', () => crypto.randomBytes(32).toString('hex'), { reveal: true }),
   trustProxy: readTrustProxy(),
+  // Ships in an anonymous fleet are stored under a hash made with this. See lib/anonymousFleet.ts.
+  fleetKey: ensurePersisted('FLEET_KEY', () => crypto.randomBytes(32).toString('hex')),
   dataRetentionDays: Number(process.env.DATA_RETENTION_DAYS ?? 90),
 };

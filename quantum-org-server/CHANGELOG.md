@@ -12,6 +12,7 @@ All notable changes to Quantum Org Server will be documented here.
 - **Encrypted connections without a domain name:** the server makes its own certificate and speaks HTTPS on the same port as before. **Settings → Secure connection** gives you the address for members, who need version 2.1 of the app. Existing `http://` addresses keep working
 - **HTTPS with a domain name** in the Docker setup: two lines in `.env` turn it on. Download the new `docker-compose.yml` for this. See [Secure connection](README.md#secure-connection)
 - The dashboard's sign-in page warns when it is opened unencrypted over the internet
+- **Anonymous fleet:** hides who owns which ship, while everyone still sees how many of each the org has. Switch it on under **Settings**, or any member can turn it on for the whole org in version 2.1 of their app. It works with ships from older apps too. While it is on, `/ship` shows no owners, and `/me` and **Bring a ship** don't list anyone's ships. See [Anonymous fleet](README.md#anonymous-fleet)
 
 ### Changed
 - Request limits count each member with a personal token separately. Members with the shared token are still counted by IP address

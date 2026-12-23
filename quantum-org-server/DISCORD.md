@@ -42,7 +42,7 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | `/stats [period]` | Org-wide activity summary (sessions logged, active members, activity breakdown). `period` is `today`, `week` (default), `month`, or `all_time`. |
 | `/leaderboard [board] [period]` | Top 10 members by `sessions` (default), `payout`, `hauling`, `contract`, `mining`, `salvage` or `refining`, over the same periods as `/stats`. |
 | `/fleet` | List every ship type available across the org's hangars, with counts and SCU capacity. |
-| `/ship <name>` | Who in the org owns the closest-matching ship. |
+| `/ship <name>` | Who in the org owns the closest-matching ship. Shows no owners while the [fleet is anonymous](README.md#anonymous-fleet). |
 | `/blueprint [name]` | Without `name`, list every unlocked blueprint and who has it. With `name`, show who has unlocked the closest-matching blueprint. |
 | `/op list` | Upcoming operations. |
 | `/op create <title> <start> [roles] [description] [hours]` | Officers: post an operation with sign-up buttons in this channel. `start` is like `2026-12-27 20:00`, and `roles` like `Pilot:2, Gunner:4, Medic`. |
@@ -64,7 +64,7 @@ Before approving a `/link` request, check that the person really is that member.
 
 ## Operations
 
-`/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar. Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
+`/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar, unless the [fleet is anonymous](README.md#anonymous-fleet). Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
 
 ## Automatic posts
 
