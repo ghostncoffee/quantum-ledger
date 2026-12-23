@@ -149,7 +149,7 @@ That member's app sends its ships under a random code, such as `anonymous#123456
 - An app repeats its code every day. After 30 days without, the server drops the code and its ships, so an uninstalled app doesn't keep the fleet anonymous forever.
 - **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days.
 
-**What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic can see who sends a code. Your own backups from before still name owners. The copy the server made before an update doesn't.
+**What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic or changes the server's code can see who sends a code. If only one member uses a code, they are also the only one without ships under their own name. The server keeps ship uploads out of its log by name, and clears deleted ship lists from the database file. Your own backups from before still name owners. The copy the server made before an update doesn't.
 
 ### Personal tokens
 

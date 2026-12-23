@@ -233,11 +233,8 @@ router.post('/hangar', async (req, res) => {
 
     const member = await touchMember(parsed.data.username, res);
     if (!member) return;
-    const { username } = member;
-
     await saveMemberShips(member.id, ships);
-
-    logger.info(`Hangar synced for ${username}: ${ships.length} ship(s)`);
+    // Not logged by name: an app that uses a code sends an empty list first, so it would show whose code follows.
     res.status(200).json({ ok: true, count: ships.length, approved: member.status === 'approved' });
   } catch (e: unknown) { routeError(res, e); }
 });
