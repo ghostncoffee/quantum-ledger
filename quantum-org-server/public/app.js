@@ -333,6 +333,9 @@
       renderAnonymousFleet(settings);
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
+      const windows = await api('/api/start-with-windows');
+      el('windows-section').hidden = !windows.supported;
+      el('windows-start').checked = windows.enabled;
     } catch (e) { handleAuthError(e); }
   }
 
@@ -535,6 +538,20 @@
       anonymousDialog.close();
     } catch (err) {
       if (!handleAuthError(err)) document.getElementById('anonymous-error').textContent = 'Not saved: ' + err.message;
+    } finally { e.target.disabled = false; }
+  });
+
+  // ── Start with Windows ─────────────────────────────────────────────────────
+
+  document.getElementById('windows-start').addEventListener('change', async e => {
+    const on = e.target.checked;
+    e.target.disabled = true;
+    try {
+      await api('/api/start-with-windows', { method: 'PATCH', body: JSON.stringify({ enabled: on }) });
+      el('windows-status').textContent = on ? 'Saved. The server starts the next time you sign in.' : 'Saved. The server no longer starts by itself.';
+    } catch (err) {
+      e.target.checked = !on;
+      if (!handleAuthError(err)) el('windows-status').textContent = 'Not saved: ' + err.message;
     } finally { e.target.disabled = false; }
   });
 

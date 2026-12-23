@@ -10,6 +10,7 @@ import { loadCertificate } from './lib/certificate';
 import { createServer } from './lib/listen';
 import { startCleanupJob } from './jobs/cleanupOldData';
 import { botProcess, getBotConfig } from './lib/botProcess';
+import { startWithWindows } from './lib/startWithWindows';
 
 import healthRouter      from './routes/health';
 import uploadRouter      from './routes/upload';
@@ -24,6 +25,7 @@ import deletedMembersRouter from './routes/deletedMembers';
 import opsRouter         from './routes/ops';
 import wipeRouter        from './routes/wipe';
 import connectionRouter  from './routes/connection';
+import startWithWindowsRouter from './routes/startWithWindows';
 
 async function main(): Promise<void> {
   if (await initDb()) await startWithPersonalTokens();
@@ -73,6 +75,7 @@ async function main(): Promise<void> {
   app.use('/api/ops',        signedIn, opsRouter);
   app.use('/api/wipe',       signedIn, requireAdmin, wipeRouter);
   app.use('/api/connection', signedIn, requireAdmin, connectionRouter);
+  app.use('/api/start-with-windows', signedIn, requireAdmin, startWithWindowsRouter);
 
   // Global error handler — never leak internal details to the client
   app.use((err: any, _req: any, res: any, _next: any) => {
@@ -98,6 +101,8 @@ async function main(): Promise<void> {
     getBotConfig()
       .then(bot => botProcess.apply(bot))
       .catch(err => logger.error('[bot] Could not start', err));
+    startWithWindows.refresh()
+      .catch(err => logger.error('Could not update how this server starts with Windows', err));
   });
 
   // Stop right away when asked to, and take the Discord bot along
