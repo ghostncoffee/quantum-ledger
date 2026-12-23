@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { MISSION_INCOME } from './payouts';
 
 interface StockChange {
   id: number;
@@ -13,7 +14,9 @@ export interface RunDeletion {
   /** What the Accounting totals go down by. */
   totals: { income: number; expenses: number; crewPayouts: number };
   stock: StockChange[];
-  /** Entries on the Accounting page about this run, which are kept. */
+  /** Linked missions from the game log. They and their income are kept, without a run. */
+  missions: { count: number; total: number };
+  /** Other entries on the Accounting page about this run, which are kept. */
   ledgerEntries: number;
 }
 
@@ -113,9 +116,15 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
         'SELECT COALESCE(SUM(actual_payout), 0) AS total FROM run_crew WHERE run_id = ? AND payout_settled = 1'),
     },
     stock: (await stockChanges(runId)).filter(s => s.from !== s.to),
+    missions: {
+      count: await sum(`SELECT COUNT(*) AS total FROM missions m JOIN ledger_entries le ON le.id = m.ledger_entry_id
+                        WHERE m.run_id = ? AND le.type = 'income'`),
+      total: await sum(`SELECT ${MISSION_INCOME('?')} AS total`),
+    },
     ledgerEntries: await sum(
       `SELECT COUNT(*) AS total FROM ledger_entries
-       WHERE run_id = ? OR id IN (SELECT ledger_entry_id FROM balance_changes WHERE run_id = ?)`, [runId, runId]),
+       WHERE (run_id = ? OR id IN (SELECT ledger_entry_id FROM balance_changes WHERE run_id = ?))
+         AND id NOT IN (SELECT ledger_entry_id FROM missions WHERE ledger_entry_id IS NOT NULL)`, [runId, runId]),
   };
 }
 
@@ -133,6 +142,7 @@ export async function deleteRun(runId: number): Promise<void> {
     { sql: 'DELETE FROM inventory_transactions WHERE run_id = ?', args: [runId] },
     // Without this they would lose their run but still count in the totals.
     { sql: 'DELETE FROM expenses WHERE run_id = ?', args: [runId] },
+    { sql: 'UPDATE missions SET run_id = NULL WHERE run_id = ?', args: [runId] },
     { sql: 'UPDATE ledger_entries SET run_id = NULL WHERE run_id = ?', args: [runId] },
     // Refinery sessions that would be left with no jobs. The rest keep their other jobs.
     {

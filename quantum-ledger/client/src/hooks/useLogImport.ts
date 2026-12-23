@@ -72,11 +72,7 @@ export function useLogImport(gameId: number | undefined) {
     } finally {
       setImporting(false);
       // Also after an error: the files before it were saved.
-      qc.invalidateQueries({ queryKey: ['missions'] });
-      qc.invalidateQueries({ queryKey: ['blueprints'] });
-      qc.invalidateQueries({ queryKey: ['blueprints-summary'] });
-      qc.invalidateQueries({ queryKey: ['ledger'] });
-      qc.invalidateQueries({ queryKey: ['accounting-summary'] });
+      qc.invalidateQueries();
     }
   };
 

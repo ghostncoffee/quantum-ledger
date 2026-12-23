@@ -10,6 +10,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
 - **Settings → Back up and restore**: save all your data to one file, for a new PC or a broken disk, and restore it later. Restoring replaces the data in the app. It shows what is in the backup first, and you can undo it. Your org's auth token and the telemetry passphrase are left out of the file
 - Blueprints from the game's old logs are added automatically when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
+- Missions from the game log can be linked to a run, so their payouts count in its profit and crew shares. A mission that finishes while exactly one run is going on is linked by itself. Link, move or unlink any other on Contracts or on the run's Contracts tab. A payout still counts once in your totals, and stays there if you delete the run
 
 ### Changed
 - **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed
