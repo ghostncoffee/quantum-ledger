@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Settings → Your in-game name:** enter it once and you are in your own crew list, marked as you. You no longer have to add yourself, and you don't need org sync for it. If you already had a name saved for org sync, the app does this when it starts. An entry you made yourself is used and keeps its history, and changing your name updates it
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

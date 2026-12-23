@@ -7,6 +7,7 @@ import { startLogMonitor, stopLogMonitor } from './lib/logMonitor';
 import { applyTelemetrySettings, stopTelemetry } from './lib/telemetryMonitor';
 import { startHangarRetry, stopHangarRetry } from './lib/clanSync';
 import { ownHostOnly } from './lib/ownHostOnly';
+import { updateOwnCrewEntry } from './lib/ownCrewEntry';
 
 import gamesRouter from './routes/games';
 import crewRouter from './routes/crew';
@@ -104,6 +105,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
   }
 
   await initDb();
+  await updateOwnCrewEntry(); // for a name from before the app did this
 
   // Start Game.log monitoring for the default Star Citizen game and path saved in settings
   try {

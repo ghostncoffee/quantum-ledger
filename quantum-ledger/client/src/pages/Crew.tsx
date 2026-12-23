@@ -98,7 +98,9 @@ export function Crew() {
           <thead><tr><Th>Name</Th><Th>Handle</Th><Th>Notes</Th><Th /></tr></thead>
           <tbody>
             {sorted.length === 0 ? (
-              <Tr><Td colSpan={5} className="text-center text-slate-500">No crew members yet.</Td></Tr>
+              <Tr><Td colSpan={5} className="text-center text-slate-500">
+                No crew members yet. Enter your in-game name in <Link to="/settings" className="text-blue-400 hover:text-blue-300">Settings</Link> to add yourself.
+              </Td></Tr>
             ) : (
               sorted.map((m: any) => (
                 <Tr key={m.id} className={m.is_player ? 'bg-amber-900/10' : ''}>
