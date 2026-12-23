@@ -1,5 +1,6 @@
 import { db } from '../db';
 import { MISSION_INCOME } from './payouts';
+import { RUN_COSTS, RUN_SALES } from './totals';
 
 interface StockChange {
   id: number;
@@ -101,7 +102,7 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
     `SELECT COUNT(*) AS count, COALESCE(SUM(total_revenue), 0) AS total ${SALES}`, [runId, runId, runId]);
   // The same income as the Accounting summary counts
   const income =
-    await sum('SELECT COALESCE(SUM(total_revenue), 0) AS total FROM sales WHERE run_id = ?')
+    await sum(`SELECT COALESCE(SUM(s.total_revenue), 0) AS total FROM ${RUN_SALES('?')}`)
     + await sum(`SELECT COALESCE(SUM(agreed_payout + COALESCE(bonus_payout, 0)), 0) AS total
                  FROM hauling_jobs WHERE run_id = ? AND status = 'delivered'`)
     + await sum(`SELECT COALESCE(SUM((agreed_payout + COALESCE(bonus_payout, 0))
@@ -111,7 +112,7 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
     sales: { count: Number(sales.count), total: Number(sales.total) },
     totals: {
       income,
-      expenses: await sum('SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE run_id = ?'),
+      expenses: await sum(`SELECT ${RUN_COSTS('?')} AS total`, [runId, runId]),
       crewPayouts: await sum(
         'SELECT COALESCE(SUM(actual_payout), 0) AS total FROM run_crew WHERE run_id = ? AND payout_settled = 1'),
     },

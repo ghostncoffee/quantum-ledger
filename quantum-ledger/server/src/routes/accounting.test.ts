@@ -36,7 +36,8 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
   await initDb();
-  const app = express().use('/', (await import('./accounting')).default);
+  const app = express().use('/api/runs', (await import('./runs')).default).use('/api/crew', (await import('./crew')).default)
+    .use('/', (await import('./accounting')).default);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -74,25 +75,47 @@ async function main(): Promise<void> {
   await add(`INSERT INTO missions (game_id, guid, accepted_at, last_event_at, status, payout, ledger_entry_id, run_id)
     VALUES (1, 'a', '', '', 'complete', 6000, ?, ?)`, payout, run);
 
+  // Cargo that was bought to trade is a cost.
+  await add("INSERT INTO trading_entries (run_id, commodity, quantity_bought, buy_price_per_unit, total_cost) VALUES (?, 'Gold', 1, 1, 7000)", run);
+  // Ore of this run, sold on the Refining page the next day, and a job that came from no run
+  const bag = await add("INSERT INTO mining_bags (run_id) VALUES (?)", run);
+  const job = await add("INSERT INTO refining_jobs (bag_id, input_quantity, output_material) VALUES (?, 1, 'Gold')", bag);
+  const session = await add('INSERT INTO refinery_sessions (game_id) VALUES (1)');
+  const loose = await add("INSERT INTO refining_jobs (session_id, input_quantity, output_material) VALUES (?, 1, 'Gold')", session);
+  for (const [id, amount] of [[job, 800], [loose, 90]]) {
+    await add("INSERT INTO sales (refining_job_id, commodity, quantity_sold, price_per_unit, total_revenue, sold_at) VALUES (?, 'Gold', 1, 1, ?, '2026-07-25T10:00:00.000Z')", id, amount);
+  }
+
   const [summary] = await get('/summary?gameId=1');
   const close = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.01, `${what}: ${a} is not ${b}`);
-  const runIncome = 100000 + 2500 + 1000 / 3 + 6000;
-  close(summary.total_income, runIncome + 777, 'income');
-  assert.equal(summary.total_expenses, 5350);
+  const runIncome = 100000 + 2500 + 1000 / 3 + 6000 + 800;
+  close(summary.total_income, runIncome + 777 + 90, 'income');
+  assert.equal(summary.total_expenses, 12350);
   assert.equal(summary.total_investment, 40000);
   assert.equal(summary.total_crew_payouts, 10000);
-  close(summary.net, runIncome + 777 - 5350 - 40000 - 10000, 'net');
+  close(summary.net, runIncome + 777 + 90 - 12350 - 40000 - 10000, 'net');
 
   const days = await get('/days?gameId=1');
   assert.deepEqual(days.map((d: any) => d.day), ['2026-07-01', '2026-07-02', '2026-07-20', '2026-07-24', '2026-07-25']);
-  assert.deepEqual(days.at(-1), { day: '2026-07-25', income: 100000, costs: 0 });
+  assert.deepEqual(days.at(-1), { day: '2026-07-25', income: 100890, costs: 0 });
   close(days.reduce((s: number, d: any) => s + d.income - d.costs, 0), summary.net, 'days');
 
   const [report] = await get('/runs?gameId=1');
   close(report.revenue, runIncome, 'run revenue');
   assert.equal(report.crew_payouts, 10000, 'what the crew was paid comes off the run, as it does in the totals');
-  close(report.profit, runIncome - 5000 - 10000, 'run profit');
+  close(report.profit, runIncome - 5000 - 7000 - 10000, 'run profit');
   assert.equal(report.profitPerHour, Math.round(report.profit / 2.5));
+
+  // The run's own page, the list and the crew shares say the same.
+  const detail = await get(`/api/runs/${run}`);
+  close(detail.revenue, runIncome, 'run page revenue');
+  assert.equal(detail.costs, 12000);
+  assert.equal(detail.cargoCost, 7000);
+  close(detail.profit, runIncome - 12000, 'run page profit');
+  const inGame = detail.profit - 800;
+  close(detail.loggedChange, inGame, 'the balance check leaves out what was sold after the run, and counts cargo once');
+  const [listed] = await get('/api/runs?gameId=1');
+  close(listed.total_revenue - listed.total_expenses, detail.profit, 'run list');
 
   const money = await csv('accounting');
   const amounts = money.slice(1).map(r => Number(r[6].replace(',', '.')));
@@ -113,6 +136,10 @@ async function main(): Promise<void> {
   assert.equal((await fetch(`${base}/export/runs?gameId=1&separator=,&decimal=,`)).status, 400);
   const detected = await get('/export');
   assert.ok(detected.separator && detected.decimal);
+
+  // Crew shares are worked out from the same profit.
+  await db.run('UPDATE contracts SET is_shared = 0');
+  close((await get(`/api/crew/${mate}/history`)).runCrew[0].run_profit, (await get(`/api/runs/${run}`)).profit, 'crew history');
 
   console.log('accounting: ok');
 }

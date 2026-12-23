@@ -87,7 +87,11 @@ export function Refining() {
     qc.invalidateQueries({ queryKey: ['committed-bags'] });
     qc.invalidateQueries({ queryKey: ['inventory'] });
   };
-  const invSale = () => { inv(); qc.invalidateQueries({ queryKey: ['inventory'] }); };
+  // A sale counts in the totals and in the run that the ore came from.
+  const invSale = () => {
+    inv();
+    for (const key of ['accounting-summary', 'runs-report', 'runs', 'run']) qc.invalidateQueries({ queryKey: [key] });
+  };
 
   // ── Mutations ────────────────────────────────────────────────────────────────
   const createSession = useMutation({ mutationFn: (d: unknown) => refinerySessionsApi.create(d), onSuccess: inv });

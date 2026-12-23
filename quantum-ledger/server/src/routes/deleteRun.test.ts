@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   const totalsWith = await summary();
   const preview = await send('GET', `/runs/${run}/deletion`);
   assert.deepEqual(preview.sales, { count: 3, total: 1759 });
-  assert.deepEqual(preview.totals, { income: 1750, expenses: 30, crewPayouts: 40 });
+  assert.deepEqual(preview.totals, { income: 1759, expenses: 30 + 1500 + 24, crewPayouts: 40 });
   assert.equal(preview.ledgerEntries, 1);
   assert.deepEqual(preview.stock.map((s: any) => [s.item, s.from, s.to]),
     [['Agricium', 0, 10], ['Gold', 30, 80], ['Quantanium', 4, 0], ['Titanium', 8, 0]]);

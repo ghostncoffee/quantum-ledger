@@ -974,6 +974,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
     mutationFn: (d: unknown) => tradingApi.create(d),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['run', runId] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
@@ -2887,7 +2888,8 @@ export function RunDetail() {
       {/* P&L summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Revenue" value={fmtCurrency(r.revenue, currency)} trend="up" />
-        <StatCard label="Expenses" value={fmtCurrency(r.costs, currency)} trend="down" />
+        <StatCard label="Expenses" value={fmtCurrency(r.costs, currency)} trend="down"
+          sub={r.cargoCost >= 1 ? `${fmtCurrency(r.cargoCost, currency)} of it for cargo` : undefined} />
         <StatCard label="Net Profit" value={fmtCurrency(r.profit, currency)} trend={r.profit >= 0 ? 'up' : 'down'} />
         <StatCard
           label={r.durationHours ? `${currency}/hr` : 'Crew'}

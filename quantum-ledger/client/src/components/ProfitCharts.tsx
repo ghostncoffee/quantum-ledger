@@ -144,7 +144,6 @@ export function ProfitCharts({ gameId, currency }: { gameId: number; currency: s
   const from = rangeStart(range, today);
   const byType = hourlyProfit(runs, r => fmtLabel(r.type), from);
   const byShip = hourlyProfit(runs, r => r.vehicle_name, from);
-  const hasTrading = byType.some(r => r.name === 'Trading');
   const period = range === 'all' ? '' : ` in the ${RANGES[range].toLowerCase()}`;
 
   return (
@@ -179,9 +178,6 @@ export function ProfitCharts({ gameId, currency }: { gameId: number; currency: s
         <Card>
           <CardHeader><CardTitle>Profit per hour by activity</CardTitle></CardHeader>
           <HourlyBars rows={byType} currency={currency} empty={`No finished runs${period || ' yet'}.`} />
-          {hasTrading && (
-            <p className="mt-3 text-xs text-slate-400">Trading looks better than it is: what you paid for the cargo isn't subtracted from a run's profit.</p>
-          )}
         </Card>
         <Card>
           <CardHeader><CardTitle>Profit per hour by ship</CardTitle></CardHeader>
