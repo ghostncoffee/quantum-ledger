@@ -115,7 +115,7 @@ async function main(): Promise<void> {
   const replies: any[] = [];
   const person = (roles: string[], options: Record<string, string> = {}, customId = '') => ({
     guildId: '1', member: { roles }, memberPermissions: null, customId,
-    options: { getString: (name: string) => options[name] ?? null },
+    options: { getSubcommand: () => options.subcommand ?? 'clear', getString: (name: string) => options[name] ?? null },
     deferReply: async () => {}, deferUpdate: async () => {},
     reply: async (r: any) => { replies.push(r); }, editReply: async (r: any) => { replies.push(r); },
   }) as any;
@@ -130,7 +130,7 @@ async function main(): Promise<void> {
   await execute(person(['2'], { date: '2999-01-01' }));
   assert.match(last(), /still to come/);
   await hangar('ana');
-  await execute(person(['2'], { date: '2026-01-15', clear: 'blueprints' }));
+  await execute(person(['2'], { date: '2026-01-15', what: 'blueprints' }));
   assert.match(last().content, /1 blueprint\*\*/);
   assert.equal(last().components[0].components[0].data.custom_id, `wipe:confirm:blueprints:${Date.parse('2026-01-14T23:00:00Z')}`);
   await execute(person(['2']));
@@ -143,6 +143,18 @@ async function main(): Promise<void> {
   assert.match(last().content, /Cleared 3 blueprints and 1 ship\./);
   assert.deepEqual(await blueprints(), []);
   assert.equal(await count('member_ships'), 0);
+
+  // ── /wipe undo ──
+  await execute(person([], { subcommand: 'undo' }));
+  assert.match(last().content, /Only officers/);
+  const wiped = await seen();
+  await execute(person(['2'], { subcommand: 'undo' }));
+  assert.match(last(), /is undone/);
+  assert.notEqual((await seen()).id, wiped.id);
+  await sync();
+  assert.equal((await blueprints()).length, 3); // accepted again
+  await execute(person(['2'], { subcommand: 'undo' }));
+  assert.match(last(), /no wipe to undo/);
 
   console.log('game wipe: ok');
 }
