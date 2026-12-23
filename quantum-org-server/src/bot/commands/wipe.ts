@@ -4,7 +4,7 @@ import {
 } from 'discord.js';
 import { config } from '../config';
 import { officerProblem } from '../lib/officer';
-import { fetchWipeCounts, wipeGameData } from '../lib/orgClient';
+import { fetchWipeCounts, undoWipe, wipeGameData } from '../lib/orgClient';
 import { parseLocalTime } from '../lib/time';
 
 const CHOICES: Record<string, { name: string; blueprints: boolean; ships: boolean }> = {
@@ -15,12 +15,18 @@ const CHOICES: Record<string, { name: string; blueprints: boolean; ships: boolea
 
 export const data = new SlashCommandBuilder()
   .setName('wipe')
-  .setDescription('Officers: clear the org\'s blueprints and in-game ships after a game wipe')
-  .addStringOption((o) =>
-    o.setName('clear').setDescription('What to clear (default: blueprints and ships)')
-      .addChoices(...Object.entries(CHOICES).map(([value, { name }]) => ({ name, value }))))
-  .addStringOption((o) =>
-    o.setName('date').setDescription(`When the wipe was, like 2026-12-20 18:00, in ${config.timeZone} time (default: now)`));
+  .setDescription('Officers: clear the org\'s blueprints and in-game ships after a game wipe, or undo that')
+  .addSubcommand((sub) =>
+    sub
+      .setName('clear')
+      .setDescription('Clear what the wipe took. It shows what goes and asks you to confirm')
+      .addStringOption((o) =>
+        o.setName('what').setDescription('What to clear (default: blueprints and ships)')
+          .addChoices(...Object.entries(CHOICES).map(([value, { name }]) => ({ name, value }))))
+      .addStringOption((o) =>
+        o.setName('date').setDescription(`When the wipe was, like 2026-12-20 18:00, in ${config.timeZone} time (default: now)`)),
+  )
+  .addSubcommand((sub) => sub.setName('undo').setDescription('Undo the last wipe'));
 // As with /members: hidden from everyone else, unless officers are recognised by a role Discord can't check.
 if (!config.officerRoleId) data.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
 
@@ -33,7 +39,16 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     return;
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await (interaction.options.getSubcommand() === 'undo' ? undo(interaction) : askToClear(interaction));
+}
 
+async function undo(interaction: ChatInputCommandInteraction): Promise<void> {
+  await interaction.editReply(await undoWipe()
+    ? 'The last wipe is undone. Blueprints and ships come back as members open their app, which needs version 2.0.'
+    : 'There is no wipe to undo. Only the last one can be undone.');
+}
+
+async function askToClear(interaction: ChatInputCommandInteraction): Promise<void> {
   const typed = interaction.options.getString('date')?.trim();
   const wipedAt = typed ? parseLocalTime(/^[\d-]+$/.test(typed) ? `${typed} 00:00` : typed, config.timeZone) : new Date();
   if (!wipedAt || wipedAt.getTime() > Date.now()) {
@@ -43,7 +58,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     return;
   }
 
-  const clear = interaction.options.getString('clear') ?? 'both';
+  const clear = interaction.options.getString('what') ?? 'both';
   const choice = CHOICES[clear];
   const { counts } = await fetchWipeCounts(wipedAt.toISOString());
   const when = `<t:${Math.floor(wipedAt.getTime() / 1000)}:f>`;
@@ -78,7 +93,7 @@ export async function handleWipeButton(interaction: ButtonInteraction): Promise<
   const cleared = await wipeGameData({ wipedAt: new Date(Number(time)).toISOString(), blueprints, ships });
   const done = [blueprints && counted(cleared.blueprints, 'blueprint'), ships && counted(cleared.ships, 'ship')].filter(Boolean);
   await interaction.editReply({
-    content: `Cleared ${done.join(' and ')}. To undo this, open **Settings** in the org server's dashboard.`,
+    content: `Cleared ${done.join(' and ')}. To undo this, use \`/wipe undo\`.`,
     components: [],
   });
 }

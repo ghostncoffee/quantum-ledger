@@ -1,15 +1,15 @@
-import { ChannelType, Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits } from 'discord.js';
+import { Client, EmbedBuilder, Events, OAuth2Scopes, PermissionFlagsBits } from 'discord.js';
 import { config } from './config';
 import { AutomaticPost, BotChannel, BotReport, confirmPosted, pollPosts } from './lib/orgClient';
 import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/format';
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from '../lib/logger';
+import { isPostChannel, POST_PERMISSIONS } from './lib/postChannel';
 import { registerCommands } from './register';
 import { buildRequests } from './requests';
 
 const POLL_MS = 60_000;
 const MAX_DESCRIPTION_LENGTH = 4096;
-const NEEDED = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks];
 
 const LEADER_LABELS: Record<string, string> = {
   sessions: 'Most sessions',
@@ -83,7 +83,7 @@ const describeBot = (client: Client<true>, problem: string | null): BotReport =>
   problem,
   inviteUrl: client.generateInvite({
     scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
-    permissions: [...NEEDED, PermissionFlagsBits.CreateEvents],
+    permissions: [...POST_PERMISSIONS, PermissionFlagsBits.CreateEvents],
   }),
   guilds: client.guilds.cache.map((guild) => ({
     id: guild.id,
@@ -100,12 +100,12 @@ function listChannels(client: Client<true>): BotChannel[] {
   const guild = config.guildId ? client.guilds.cache.get(config.guildId) : undefined;
   if (!guild) return [];
   return [...guild.channels.cache.values()]
-    .filter((channel) => channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement)
+    .filter(isPostChannel)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((channel) => ({
       id: channel.id,
       name: channel.name,
-      canPost: channel.permissionsFor(client.user)?.has(NEEDED) ?? false,
+      canPost: channel.permissionsFor(client.user)?.has(POST_PERMISSIONS) ?? false,
     }));
 }
 

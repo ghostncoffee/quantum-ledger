@@ -14,6 +14,7 @@ import * as token from './token';
 import * as servername from './servername';
 import * as members from './members';
 import * as wipe from './wipe';
+import * as settings from './settings';
 import * as help from './help';
 
 export interface Command {
@@ -22,4 +23,4 @@ export interface Command {
   autocomplete?: (interaction: AutocompleteInteraction) => Promise<void>;
 }
 
-export const commands: Command[] = [stats, leaderboard, fleet, ship, blueprint, op, me, servername, link, token, members, wipe, help];
+export const commands: Command[] = [stats, leaderboard, fleet, ship, blueprint, op, me, servername, link, token, members, wipe, settings, help];

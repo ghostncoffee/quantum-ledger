@@ -46,6 +46,20 @@ export interface WeeklySummary extends ClanStats {
   leaders: { metric: string; unit: string; username: string; value: number }[];
 }
 
+export type PostCategory = 'summary' | 'blueprints' | 'approvals';
+
+export interface PostSetting {
+  enabled: boolean;
+  channelId: string | null;
+}
+
+export interface OrgSettings {
+  clanName: string;
+  personalTokensOnly: string; // 'true' or 'false', like the next one
+  anonymousFleet: string;
+  anonymousFleetMembers: number; // how many have it on themselves
+}
+
 export type AutomaticPost = { channelId: string; ids: number[] } & (
   | { category: 'summary'; items: WeeklySummary[] }
   | { category: 'blueprints'; items: { username: string; blueprints: string[] }[] }
@@ -145,6 +159,13 @@ export async function confirmPosted(ids: number[]): Promise<void> {
   await request('POST', '/api/discord/posted', { ids });
 }
 
+export const fetchPostSettings = () =>
+  get<{ posts: Record<PostCategory, PostSetting>; nextSummaryAt: string }>('/api/discord');
+export const savePostSetting = (category: PostCategory, setting: PostSetting) =>
+  request('PATCH', '/api/discord', { [category]: setting });
+export const fetchOrgSettings = () => get<OrgSettings>('/api/settings');
+export const setAnonymousFleet = (anonymousFleet: boolean) => request('PATCH', '/api/settings', { anonymousFleet });
+
 export const fetchMembers = () => request<Member[]>('GET', '/api/members?status=all&limit=500');
 export const fetchRequests = () => request<MemberRequest[]>('GET', '/api/requests');
 
@@ -191,6 +212,8 @@ export const fetchWipeCounts = (wipedAt: string) =>
   get<{ counts: { blueprints: number; ships: number } }>(`/api/wipe?wipedAt=${encodeURIComponent(wipedAt)}`);
 export const wipeGameData = (wipe: { wipedAt: string; blueprints: boolean; ships: boolean }) =>
   request<{ blueprints: number; ships: number }>('POST', '/api/wipe', wipe);
+/** Returns null if there is nothing to undo. */
+export const undoWipe = () => request<{ ok: true }>('POST', '/api/wipe/undo').catch(nullOn(409));
 
 function nullOn(status: number) {
   return (err: unknown): null => {

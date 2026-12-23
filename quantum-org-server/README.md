@@ -186,14 +186,14 @@ This is for servers that accept the shared token. When a member connects the des
 
 ### Game wipe
 
-When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe` in Discord, to clear what everyone lost. You pick when the wipe was, and whether to clear blueprints, ships or both. Sessions, activity, leaderboards, totals, members and operations stay.
+When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe clear` in Discord, to clear what everyone lost. You pick when the wipe was, and whether to clear blueprints, ships or both. Sessions, activity, leaderboards, totals, members and operations stay.
 
 - **Blueprints** unlocked before the wipe are deleted, and the server leaves them out if an app uploads them again.
 - **Ships** are all deleted, because apps don't tell the server which ones were bought in game. Each app then sends its ships again within about five minutes, or when it is next opened, without the in-game ships from before the wipe. Whatever comes back was therefore pledged, not labelled yet, or bought after the wipe.
 - This needs version 2.0 of the app. An older app sends its ships only when one changes, and then sends all of them.
 - Members keep the data in their own app, which asks them whether to clear it too.
 
-**Undo** in **Settings** goes back one wipe. The server keeps no copy, so blueprints and ships come back as members' apps send them again. What a member cleared in their own app doesn't.
+**Undo** in **Settings**, or `/wipe undo` in Discord, goes back one wipe. The server keeps no copy, so blueprints and ships come back as members' apps send them again. What a member cleared in their own app doesn't.
 
 ### Anonymous fleet
 
@@ -232,7 +232,7 @@ Paste a bot token under **Settings** and the server runs the bot for you. [Disco
 
 ### Discord posts
 
-With the bot connected, the **Settings** tab can switch on three kinds of automatic post. Each has its own switch and its own channel:
+With the bot connected, the **Settings** tab can switch on three kinds of automatic post. Each has its own switch and its own channel. Officers can also change these with `/settings posts` in Discord:
 
 | Post | When |
 |---|---|

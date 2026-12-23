@@ -53,12 +53,16 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | `/token` | Get everything to paste into the app, with your own new token, which replaces the one you had. Only you see it. |
 | `/members pending` | Officers: approve or reject who is waiting. |
 | `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. To erase someone's data for good, use the dashboard. |
-| `/wipe [clear] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |
+| `/wipe clear [what] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |
+| `/wipe undo` | Officers: undo the last wipe. |
+| `/settings show` | Officers: the current settings. Only you see them. |
+| `/settings posts <post> <switch>` | Officers: switch an automatic post on in this channel, or off. |
+| `/settings anonymous-fleet <switch>` | Officers: hide or show who owns the org's ships. Switching it on says what changes and asks you to confirm. Owners stay hidden while any member has it on in their own app. |
 | `/help` | List all available commands and what they do. |
 
 ## Officers
 
-`/members`, `/op create`, `/op cancel`, `/wipe` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
+`/members`, `/op create`, `/op cancel`, `/wipe`, `/settings` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
 
 Before approving a `/link` request, check that the person really is that member. It lets them upload under that name.
 
@@ -68,6 +72,6 @@ Before approving a `/link` request, check that the person really is that member.
 
 ## Automatic posts
 
-The bot can post a weekly summary, new blueprint unlocks, and requests from people waiting for approval. Each has its own on/off switch and channel under **Settings**, and all are off to begin with. See [Discord posts](README.md#discord-posts) for when each one is sent.
+The bot can post a weekly summary, new blueprint unlocks, and requests from people waiting for approval. Each has its own on/off switch and channel under **Settings**, or with `/settings posts` in the channel you want, and all are off to begin with. See [Discord posts](README.md#discord-posts) for when each one is sent.
 
 The bot needs **View Channel**, **Send Messages** and **Embed Links** in those channels. The dashboard marks channels where it can't post.
