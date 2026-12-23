@@ -107,7 +107,9 @@ else
   cp "$old"/*-Portable-x64.exe "$app"
   portable_is_new() { is_release "$app" -Portable-x64.exe; }
   update "portable app" portable_is_new "$stop" "$app"
-  cp "$old"/*-Portable-x64.exe "$app"
+  # Windows frees the file a moment after the app has closed.
+  copy_old_again() { cp "$old"/*-Portable-x64.exe "$app" 2>/dev/null; }
+  wait_for "the portable app's file is still in use" 30 copy_old_again
   close_with="taskkill //IM 'Quantum Ledger.exe'" update "portable app" portable_is_new "$stop" "$app"
 
   # The Start menu shortcut is made for the user, so this is the usual installation.
