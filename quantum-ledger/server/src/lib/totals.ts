@@ -25,10 +25,38 @@ const SALE_RUN = `COALESCE(s.run_id, (
 /** SQL for the sales of a run, as `s`. The cast is for ids from a URL, because SQLite never finds the text '1' equal to this 1. */
 export const RUN_SALES = (runId: string) => `sales s WHERE ${SALE_RUN} = CAST(${runId} AS INTEGER)`;
 
-/** SQL for what a run cost: its expenses, and the cargo that was bought to trade. */
-export const RUN_COSTS = (runId: string) => `(
+/**
+ * SQL for what each refining job cost. A session has one fee for ore that can come from several
+ * runs, so each job gets a part of it by how much went in.
+ */
+const REFINERY_FEES = `(
+  SELECT rj.id, COALESCE(me.run_id, mb.run_id) AS run_id, rs.game_id, rj.session_id, rj.output_material,
+    COALESCE(rj.started_at, rs.started_at, rs.created_at) AS time,
+    COALESCE(rs.total_cost, 0) * CASE WHEN t.input > 0 THEN rj.input_quantity / t.input ELSE 1.0 / t.jobs END AS session_part,
+    COALESCE(rj.cost_to_refine, 0)
+      + COALESCE(rs.total_cost * CASE WHEN t.input > 0 THEN rj.input_quantity / t.input ELSE 1.0 / t.jobs END, 0) AS fee
+  FROM refining_jobs rj
+  LEFT JOIN mining_entries me ON rj.mining_entry_id = me.id
+  LEFT JOIN mining_bags mb ON rj.bag_id = mb.id
+  LEFT JOIN refinery_sessions rs ON rs.id = rj.session_id
+  LEFT JOIN (SELECT session_id, SUM(input_quantity) AS input, COUNT(*) AS jobs FROM refining_jobs GROUP BY session_id) t
+    ON t.session_id = rj.session_id)`;
+
+/** SQL for the refining jobs of a run with their `fee`, as `f`. */
+export const RUN_FEES = (runId: string) => `${REFINERY_FEES} f WHERE f.run_id = CAST(${runId} AS INTEGER)`;
+
+/** SQL for what a run cost: its expenses, its refinery fees, and the cargo that was bought to trade. */
+export const RUN_COSTS = (runId: string, fees = `(SELECT SUM(f.fee) FROM ${RUN_FEES(runId)})`) => `(
   COALESCE((SELECT SUM(amount) FROM expenses WHERE run_id = ${runId}), 0)
+  + COALESCE(${fees}, 0)
   + COALESCE((SELECT SUM(total_cost) FROM trading_entries WHERE run_id = ${runId}), 0))`;
+
+// For a list of runs `r`: works out the sales and fees of all runs once, instead of again for each run.
+export const LIST_JOINS = `
+  LEFT JOIN (SELECT ${SALE_RUN} AS run_id, SUM(s.total_revenue) AS total FROM sales s GROUP BY 1) run_sales ON run_sales.run_id = r.id
+  LEFT JOIN (SELECT run_id, SUM(fee) AS total FROM ${REFINERY_FEES} GROUP BY run_id) run_fees ON run_fees.run_id = r.id`;
+export const LIST_SALES = 'COALESCE(run_sales.total, 0)';
+export const LIST_COSTS = RUN_COSTS('r.id', 'run_fees.total');
 
 const RUN_TIME = 'COALESCE(r.ended_at, r.started_at, r.created_at)';
 
@@ -62,6 +90,16 @@ const MONEY = `
   SELECT COALESCE(r.game_id, e.game_id), e.run_id, 'expense', e.category, COALESCE(NULLIF(e.item_name, ''), e.notes),
          e.amount, e.date
   FROM expenses e LEFT JOIN runs r ON e.run_id = r.id
+  UNION ALL
+  SELECT COALESCE(r.game_id, f.game_id, (SELECT MIN(id) FROM games)), f.run_id, 'expense', 'refining', f.output_material,
+         f.fee, COALESCE(f.time, r.started_at, r.created_at, datetime('now'))
+  FROM ${REFINERY_FEES} f LEFT JOIN runs r ON r.id = f.run_id WHERE f.fee <> 0
+  UNION ALL
+  -- A session whose jobs were all removed still cost something.
+  SELECT COALESCE(rs.game_id, (SELECT MIN(id) FROM games)), NULL, 'expense', 'refining', rs.station,
+         rs.total_cost, COALESCE(rs.started_at, rs.created_at)
+  FROM refinery_sessions rs
+  WHERE rs.total_cost <> 0 AND NOT EXISTS (SELECT 1 FROM refining_jobs WHERE session_id = rs.id)
   UNION ALL
   -- When cargo was bought isn't saved, so it counts when the run started.
   SELECT r.game_id, te.run_id, 'expense', 'cargo', te.commodity, te.total_cost, COALESCE(r.started_at, r.created_at)
@@ -115,7 +153,7 @@ export async function runsReport(filter: { gameId?: unknown; type?: unknown } = 
       r.id, r.title, r.type, r.status, r.location, r.notes, r.started_at, r.ended_at,
       g.name as game_name, g.currency,
       v.name as vehicle_name,
-      COALESCE((SELECT SUM(s.total_revenue) FROM ${RUN_SALES('r.id')}), 0)
+      ${LIST_SALES}
         + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
                     FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
         + COALESCE((SELECT SUM(
@@ -126,7 +164,7 @@ export async function runsReport(filter: { gameId?: unknown; type?: unknown } = 
             FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
         + ${MISSION_INCOME('r.id')}
         as revenue,
-      ${RUN_COSTS('r.id')} as expenses,
+      ${LIST_COSTS} as expenses,
       COALESCE((SELECT SUM(actual_payout) FROM run_crew WHERE run_id = r.id AND payout_settled = 1), 0)
         + COALESCE((SELECT SUM(amount) FROM ledger_entries WHERE run_id = r.id AND type = 'crew_payout'), 0)
         as crew_payouts,
@@ -137,6 +175,7 @@ export async function runsReport(filter: { gameId?: unknown; type?: unknown } = 
     FROM runs r
     JOIN games g ON r.game_id = g.id
     LEFT JOIN vehicles v ON r.vehicle_id = v.id
+    ${LIST_JOINS}
     WHERE 1=1
   `;
   const args: unknown[] = [];

@@ -86,19 +86,16 @@ export function Refining() {
     qc.invalidateQueries({ queryKey: ['refinery-sessions'] });
     qc.invalidateQueries({ queryKey: ['committed-bags'] });
     qc.invalidateQueries({ queryKey: ['inventory'] });
-  };
-  // A sale counts in the totals and in the run that the ore came from.
-  const invSale = () => {
-    inv();
+    // Fees and sales count in the totals and in the run that the ore came from.
     for (const key of ['accounting-summary', 'runs-report', 'runs', 'run']) qc.invalidateQueries({ queryKey: [key] });
   };
 
   // ── Mutations ────────────────────────────────────────────────────────────────
   const createSession = useMutation({ mutationFn: (d: unknown) => refinerySessionsApi.create(d), onSuccess: inv });
-  const updateSession = useMutation({ mutationFn: ({ id, d }: { id: number; d: unknown }) => refinerySessionsApi.update(id, d), onSuccess: invSale });
+  const updateSession = useMutation({ mutationFn: ({ id, d }: { id: number; d: unknown }) => refinerySessionsApi.update(id, d), onSuccess: inv });
   const deleteSession = useMutation({ mutationFn: (id: number) => refinerySessionsApi.remove(id), onSuccess: inv });
-  const updateLine    = useMutation({ mutationFn: ({ sid, lid, d }: { sid: number; lid: number; d: unknown }) => refinerySessionsApi.updateLine(sid, lid, d), onSuccess: invSale });
-  const addSale       = useMutation({ mutationFn: (d: unknown) => salesApi.create(d), onSuccess: invSale });
+  const updateLine    = useMutation({ mutationFn: ({ sid, lid, d }: { sid: number; lid: number; d: unknown }) => refinerySessionsApi.updateLine(sid, lid, d), onSuccess: inv });
+  const addSale       = useMutation({ mutationFn: (d: unknown) => salesApi.create(d), onSuccess: inv });
 
   const now = useNow();
 

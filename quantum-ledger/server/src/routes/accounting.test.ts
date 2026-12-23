@@ -80,7 +80,10 @@ async function main(): Promise<void> {
   // Ore of this run, sold on the Refining page the next day, and a job that came from no run
   const bag = await add("INSERT INTO mining_bags (run_id) VALUES (?)", run);
   const job = await add("INSERT INTO refining_jobs (bag_id, input_quantity, output_material) VALUES (?, 1, 'Gold')", bag);
-  const session = await add('INSERT INTO refinery_sessions (game_id) VALUES (1)');
+  const session = await add("INSERT INTO refinery_sessions (game_id, total_cost, started_at) VALUES (1, 400, '2026-07-24T21:00:00.000Z')");
+  // One fee of 400 for this run's 3 SCU and 1 SCU from no run, and a job with a fee of its own
+  await db.run('UPDATE refining_jobs SET session_id = ?, input_quantity = 3, cost_to_refine = 50 WHERE id = ?', [session, job]);
+  await add('INSERT INTO refinery_sessions (game_id, total_cost, started_at) VALUES (1, 5, \'2026-07-24T21:00:00.000Z\')'); // its jobs were removed
   const loose = await add("INSERT INTO refining_jobs (session_id, input_quantity, output_material) VALUES (?, 1, 'Gold')", session);
   for (const [id, amount] of [[job, 800], [loose, 90]]) {
     await add("INSERT INTO sales (refining_job_id, commodity, quantity_sold, price_per_unit, total_revenue, sold_at) VALUES (?, 'Gold', 1, 1, ?, '2026-07-25T10:00:00.000Z')", id, amount);
@@ -90,10 +93,10 @@ async function main(): Promise<void> {
   const close = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 0.01, `${what}: ${a} is not ${b}`);
   const runIncome = 100000 + 2500 + 1000 / 3 + 6000 + 800;
   close(summary.total_income, runIncome + 777 + 90, 'income');
-  assert.equal(summary.total_expenses, 12350);
+  assert.equal(summary.total_expenses, 12350 + 455);
   assert.equal(summary.total_investment, 40000);
   assert.equal(summary.total_crew_payouts, 10000);
-  close(summary.net, runIncome + 777 + 90 - 12350 - 40000 - 10000, 'net');
+  close(summary.net, runIncome + 777 + 90 - 12805 - 40000 - 10000, 'net');
 
   const days = await get('/days?gameId=1');
   assert.deepEqual(days.map((d: any) => d.day), ['2026-07-01', '2026-07-02', '2026-07-20', '2026-07-24', '2026-07-25']);
@@ -103,17 +106,18 @@ async function main(): Promise<void> {
   const [report] = await get('/runs?gameId=1');
   close(report.revenue, runIncome, 'run revenue');
   assert.equal(report.crew_payouts, 10000, 'what the crew was paid comes off the run, as it does in the totals');
-  close(report.profit, runIncome - 5000 - 7000 - 10000, 'run profit');
+  close(report.profit, runIncome - 5000 - 7000 - 350 - 10000, 'run profit');
   assert.equal(report.profitPerHour, Math.round(report.profit / 2.5));
 
   // The run's own page, the list and the crew shares say the same.
   const detail = await get(`/api/runs/${run}`);
   close(detail.revenue, runIncome, 'run page revenue');
-  assert.equal(detail.costs, 12000);
+  assert.equal(detail.costs, 12350);
+  assert.equal(detail.refineryFees, 350);
   assert.equal(detail.cargoCost, 7000);
-  close(detail.profit, runIncome - 12000, 'run page profit');
-  const inGame = detail.profit - 800;
-  close(detail.loggedChange, inGame, 'the balance check leaves out what was sold after the run, and counts cargo once');
+  close(detail.profit, runIncome - 12350, 'run page profit');
+  const inGame = detail.profit - 800 + 350;
+  close(detail.loggedChange, inGame, 'the balance check leaves out what was refined and sold after the run, and counts cargo once');
   const [listed] = await get('/api/runs?gameId=1');
   close(listed.total_revenue - listed.total_expenses, detail.profit, 'run list');
 

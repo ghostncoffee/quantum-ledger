@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { MISSION_INCOME } from './payouts';
-import { RUN_COSTS, RUN_SALES } from './totals';
+import { RUN_COSTS, RUN_FEES, RUN_SALES } from './totals';
 
 interface StockChange {
   id: number;
@@ -112,7 +112,7 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
     sales: { count: Number(sales.count), total: Number(sales.total) },
     totals: {
       income,
-      expenses: await sum(`SELECT ${RUN_COSTS('?')} AS total`, [runId, runId]),
+      expenses: await sum(`SELECT ${RUN_COSTS('?1')} AS total`),
       crewPayouts: await sum(
         'SELECT COALESCE(SUM(actual_payout), 0) AS total FROM run_crew WHERE run_id = ? AND payout_settled = 1'),
     },
@@ -145,6 +145,13 @@ export async function deleteRun(runId: number): Promise<void> {
     { sql: 'DELETE FROM expenses WHERE run_id = ?', args: [runId] },
     { sql: 'UPDATE missions SET run_id = NULL WHERE run_id = ?', args: [runId] },
     { sql: 'UPDATE ledger_entries SET run_id = NULL WHERE run_id = ?', args: [runId] },
+    // A session shared with other runs loses this run's part of its fee, so the others don't pay for it.
+    {
+      sql: `UPDATE refinery_sessions SET total_cost = total_cost - p.part
+            FROM (SELECT f.session_id, SUM(f.session_part) AS part FROM ${RUN_FEES('?')} GROUP BY f.session_id) p
+            WHERE p.session_id = refinery_sessions.id`,
+      args: [runId],
+    },
     // Refinery sessions that would be left with no jobs. The rest keep their other jobs.
     {
       sql: `DELETE FROM refinery_sessions

@@ -166,7 +166,7 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - All time adds up to the net profit at the top of the page. A crew payout counts on the day its run ended, and cargo you bought on the day its run started.
 - Profit per hour is all profit of the finished runs divided by all their hours. A run without an end time, or without a ship in the ship chart, is left out.
 - What you paid for cargo counts as an expense of the run right away, so a run with unsold cargo shows a lower profit until you sell it.
-- A sale recorded on the Refining page counts in the run that the ore came from.
+- Sales and fees on the Refining page count in the run that the ore came from. If one refinery job has ore from several runs, each pays for its part.
 
 **Export…** on Accounting or All Runs saves a CSV file with your runs, or with everything that counts in your totals. In the accounting file costs are negative, so the amounts add up to your net profit.
 

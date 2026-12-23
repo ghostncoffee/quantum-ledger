@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { MISSION_INCOME } from '../lib/payouts';
-import { RUN_COSTS, RUN_SALES } from '../lib/totals';
+import { LIST_COSTS, LIST_JOINS, LIST_SALES, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
 import { parseTime } from '../lib/time';
 import { deleteRun, previewRunDeletion } from '../lib/deleteRun';
 import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
@@ -26,7 +26,7 @@ router.get('/', async (req, res) => {
         g.currency,
         v.name as vehicle_name,
         v.type as vehicle_type,
-        COALESCE((SELECT SUM(s.total_revenue) FROM ${RUN_SALES('r.id')}), 0)
+        ${LIST_SALES}
           + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
                       FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
           + COALESCE((SELECT SUM(
@@ -37,7 +37,7 @@ router.get('/', async (req, res) => {
               FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
           + ${MISSION_INCOME('r.id')}
           as total_revenue,
-        ${RUN_COSTS('r.id')} as total_expenses,
+        ${LIST_COSTS} as total_expenses,
         (SELECT COUNT(*) FROM run_crew WHERE run_id = r.id) as crew_count,
         CASE
           WHEN r.started_at IS NOT NULL AND r.ended_at IS NOT NULL
@@ -47,6 +47,7 @@ router.get('/', async (req, res) => {
       FROM runs r
       LEFT JOIN games g ON r.game_id = g.id
       LEFT JOIN vehicles v ON r.vehicle_id = v.id
+      ${LIST_JOINS}
       WHERE 1=1
     `;
     const args: unknown[] = [];
@@ -93,15 +94,20 @@ router.get('/:id', async (req, res) => {
       }, 0);
     const { missionRevenue } = await db.get(`SELECT ${MISSION_INCOME('?')} AS missionRevenue`, [req.params.id]);
     const revenue = salesRevenue + haulingRevenue + contractRevenue + missionRevenue;
-    const { costs } = await db.get(`SELECT ${RUN_COSTS('?')} AS costs`, [req.params.id, req.params.id]);
-    const cargoCost = costs - (expenses as any[]).reduce((s: number, e: any) => s + e.amount, 0);
+    const { costs } = await db.get(`SELECT ${RUN_COSTS('?1')} AS costs`, [req.params.id]);
+    const fees = await db.all(`SELECT f.fee, f.time FROM ${RUN_FEES('?')}`, [req.params.id]);
+    const refineryFees = fees.reduce((s: number, f: any) => s + f.fee, 0);
+    const { cargoCost } = await db.get(
+      'SELECT COALESCE(SUM(total_cost), 0) AS cargoCost FROM trading_entries WHERE run_id = ?', [req.params.id]);
     const profit = revenue - costs;
 
     // What the player's balance should have moved by, for comparison with the game's own figure.
-    // Refined ore is often sold on the Refining page after the run, when its end balance is already known.
-    const soldLater = (sales as any[])
-      .filter(s => s.run_id == null && run.ended_at && parseTime(s.sold_at) > parseTime(run.ended_at))
-      .reduce((sum: number, s: any) => sum + s.total_revenue, 0);
+    // Ore is often refined and sold on the Refining page after the run, when its end balance is already known.
+    const afterRun = (time: string | null) => time != null && run.ended_at && parseTime(time) > parseTime(run.ended_at);
+    const later = (sales as any[])
+      .filter(s => s.run_id == null && afterRun(s.sold_at))
+      .reduce((sum: number, s: any) => sum + s.total_revenue, 0)
+      - fees.filter(f => afterRun(f.time)).reduce((sum: number, f: any) => sum + f.fee, 0);
     // Changes from this run that were recorded on the Accounting page instead.
     // Payouts of linked missions are in `profit` already.
     const ledger = await db.get(
@@ -111,7 +117,7 @@ router.get('/:id', async (req, res) => {
          AND NOT EXISTS (SELECT 1 FROM missions m WHERE m.ledger_entry_id = le.id AND m.run_id = bc.run_id)`,
       [req.params.id],
     );
-    const loggedChange = profit - soldLater + (ledger?.t ?? 0);
+    const loggedChange = profit - later + (ledger?.t ?? 0);
     const latestBalance = run.status === 'active' ? balanceSince(run.started_at) : run.end_balance;
 
     let durationHours: number | null = null;
@@ -120,7 +126,7 @@ router.get('/:id', async (req, res) => {
       durationHours = Math.round((ms / 3600000) * 100) / 100;
     }
 
-    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, profit, durationHours, loggedChange, latestBalance });
+    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, durationHours, loggedChange, latestBalance });
   } catch (e: unknown) { routeError(res, e); }
 });
 

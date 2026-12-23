@@ -552,7 +552,10 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
   const { data } = useQuery({ queryKey: ['mining', runId], queryFn: () => miningApi.getPipeline(runId) });
   const { bags = [], refiningJobs = [], sales = [] } = (data as any) || {};
 
-  const inv = () => qc.invalidateQueries({ queryKey: ['mining', runId] });
+  const inv = () => {
+    qc.invalidateQueries({ queryKey: ['mining', runId] });
+    qc.invalidateQueries({ queryKey: ['run', runId] });
+  };
   const invAll = () => {
     qc.invalidateQueries({ queryKey: ['mining', runId] });
     qc.invalidateQueries({ queryKey: ['run', runId] });
@@ -2776,7 +2779,7 @@ function BalanceCheck({ start, latest, logged, active, currency }: {
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Logged is revenue minus expenses and trade cargo bought, plus this run's balance changes recorded in Accounting. Crew payouts and money moved outside this run also show up as not logged.
+        Logged is revenue minus expenses, refinery fees and trade cargo bought, plus this run's balance changes recorded in Accounting. Crew payouts and money moved outside this run also show up as not logged.
       </p>
     </Card>
   );
@@ -2889,7 +2892,10 @@ export function RunDetail() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Revenue" value={fmtCurrency(r.revenue, currency)} trend="up" />
         <StatCard label="Expenses" value={fmtCurrency(r.costs, currency)} trend="down"
-          sub={r.cargoCost >= 1 ? `${fmtCurrency(r.cargoCost, currency)} of it for cargo` : undefined} />
+          sub={[
+            r.cargoCost > 0 && `${fmtCurrency(r.cargoCost, currency)} for cargo`,
+            r.refineryFees > 0 && `${fmtCurrency(r.refineryFees, currency)} for refining`,
+          ].filter(Boolean).join(', ') || undefined} />
         <StatCard label="Net Profit" value={fmtCurrency(r.profit, currency)} trend={r.profit >= 0 ? 'up' : 'down'} />
         <StatCard
           label={r.durationHours ? `${currency}/hr` : 'Crew'}

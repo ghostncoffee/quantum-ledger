@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { MISSION_INCOME } from '../lib/payouts';
-import { RUN_COSTS, RUN_SALES } from '../lib/totals';
+import { LIST_COSTS, LIST_JOINS, LIST_SALES } from '../lib/totals';
 
 const router = Router();
 
@@ -64,17 +64,18 @@ router.get('/:id/history', async (req, res) => {
         r.title as run_title, r.type as run_type, r.status as run_status,
         r.created_at as run_created_at, r.started_at,
         g.name as game_name, g.currency,
-        COALESCE((SELECT SUM(s.total_revenue) FROM ${RUN_SALES('r.id')}), 0)
+        ${LIST_SALES}
           + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
                       FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
           + COALESCE((SELECT SUM(c2.agreed_payout + COALESCE(c2.bonus_payout, 0))
                       FROM contracts c2 WHERE c2.run_id = r.id AND c2.status = 'complete'), 0)
           + ${MISSION_INCOME('r.id')}
-          - ${RUN_COSTS('r.id')}
+          - ${LIST_COSTS}
           as run_profit
       FROM run_crew rc
       JOIN runs r ON rc.run_id = r.id
       JOIN games g ON r.game_id = g.id
+      ${LIST_JOINS}
       WHERE rc.crew_member_id = ?
       ORDER BY r.created_at DESC
     `, [req.params.id]);
