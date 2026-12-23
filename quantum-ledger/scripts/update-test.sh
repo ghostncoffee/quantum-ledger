@@ -113,8 +113,9 @@ else
   close_with="taskkill //IM 'Quantum Ledger.exe'" update "portable app" portable_is_new "$stop" "$app"
 
   # The Start menu shortcut is made for the user, so this is the usual installation.
-  "$old"/*-Setup-x64.exe /S
-  installed="$(cygpath "$LOCALAPPDATA")/Programs/quantum-ledger/Quantum Ledger.exe"
+  # Git Bash turns //S into /S, and /S into a path, which would open the installer's window.
+  timeout 120 "$old"/*-Setup-x64.exe //S || fail "the installer did not finish"
+  installed="$(cygpath "$LOCALAPPDATA")/Programs/Quantum Ledger/Quantum Ledger.exe"
   wait_for "the installer did not install the app" 60 test -f "$installed"
   installed_version() { powershell -NoProfile -Command "(Get-Item '$(cygpath -w "$installed")').VersionInfo.ProductVersion"; }
   [[ "$(installed_version)" == 0.0.1* ]] || fail "unexpected installed version $(installed_version)"
