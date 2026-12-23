@@ -121,6 +121,8 @@ export async function undoWipe(gameId: number, id: number): Promise<any[] | null
     ...insert('inventory_transactions', transactions),
     { sql: 'UPDATE vehicles SET wipe_id = NULL WHERE wipe_id = ?', args: [id] },
     { sql: 'DELETE FROM wipes WHERE id = ?', args: [id] },
+    // Old logs that were read while the wipe was in place had their blueprints left out.
+    { sql: 'DELETE FROM read_logs WHERE game_id = ?', args: [gameId] },
     ...updateLastWipe,
   ]);
   return removed.blueprints;

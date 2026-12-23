@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import readline from 'readline';
 import { db } from '../db';
 import { syncBlueprintDiscovery, syncBlueprintsBatch, type BlueprintDiscovery } from './clanSync';
 import { matchDuePayouts, matchPayouts, requestPayoutMatch, savePayout } from './payouts';
@@ -129,8 +130,23 @@ async function isBeforeWipe(ts: number): Promise<boolean> {
   return wipe != null && ts * 1000 < Date.parse(wipe.value);
 }
 
+/**
+ * - watched: the Game.log being followed.
+ * - picked: a file the player chose to import.
+ * - backup: an old log the app found by itself. Only its blueprints are saved, because
+ *   its missions could add income for money the player already counted.
+ */
+type LogSource = 'watched' | 'picked' | 'backup';
+
+/** Whether the player removed this blueprint after they got it. A later one counts as new. */
+async function wasRemoved(gameId: number, productName: string, discoveredAt: string): Promise<boolean> {
+  return await db.get(
+    'SELECT 1 AS yes FROM removed_blueprints WHERE game_id = ? AND product_name = ? AND removed_at > ?',
+    [gameId, productName, discoveredAt]) != null;
+}
+
 /** Saves what a log line says. Returns the blueprint if the line added a new one. */
-async function processLine(line: string, state: WatcherState, gameId: number): Promise<BlueprintDiscovery | null> {
+async function processLine(line: string, state: WatcherState, gameId: number, source: LogSource): Promise<BlueprintDiscovery | null> {
   const environment = parseEnvironment(line);
   if (environment) {
     state.environment = environment;
@@ -145,12 +161,13 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
   }
 
   const ts = parseLogTimestamp(line);
+  const onlyBlueprints = source === 'backup';
 
   const markerMatch = PATTERN_MARKER.exec(line);
   if (markerMatch) {
     const defIdMatch = PATTERN_MARKER_DEF_ID.exec(line);
     const contractDefinitionId = defIdMatch ? defIdMatch[1] : null;
-    if (recordMarker(state, markerMatch[1], markerMatch[2], markerMatch[3], contractDefinitionId)) {
+    if (recordMarker(state, markerMatch[1], markerMatch[2], markerMatch[3], contractDefinitionId) && !onlyBlueprints) {
       await saveMissionMarker(gameId, markerMatch[1], { debugName: markerMatch[3], generator: markerMatch[2], contractDefinitionId });
     }
     return null;
@@ -160,6 +177,7 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
   if (acceptedMatch) {
     const guid = acceptedMatch[2];
     recordAccepted(state, guid, ts);
+    if (onlyBlueprints) return null;
     const marker = state.guidMap.get(guid); // some missions never get one
     await saveMissionAccepted(gameId, guid, ts, {
       title: cleanTitle(acceptedMatch[1]),
@@ -173,6 +191,7 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
   const endMatch = PATTERN_END_MISSION.exec(line);
   if (endMatch) {
     recordEnd(state, endMatch[1], endMatch[2], ts);
+    if (onlyBlueprints) return null;
     await saveMissionEnded(gameId, endMatch[1], ts, endMatch[2]);
     requestPayoutMatch();
     return null;
@@ -180,6 +199,7 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
 
   const awardedMatch = PATTERN_AWARDED.exec(line);
   if (awardedMatch) {
+    if (onlyBlueprints) return null;
     if (await isBeforeWipe(ts)) state.payoutsBeforeWipe++;
     else await savePayout(gameId, ts, Number(awardedMatch[2]), Number(awardedMatch[1].replace(/,/g, '')));
     return null;
@@ -197,6 +217,7 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
       state.beforeWipe++;
       return null;
     }
+    if (source !== 'picked' && await wasRemoved(gameId, productName, discoveredAt)) return null;
     // The unique index treats NULLs as different, so it can't catch a repeated
     // blueprint that has no mission. IS compares them as equal.
     const result = await db.run(
@@ -215,9 +236,13 @@ async function processLine(line: string, state: WatcherState, gameId: number): P
 }
 
 async function processLineAndSync(line: string, state: WatcherState, gameId: number): Promise<void> {
-  const discovery = await processLine(line, state, gameId);
+  const discovery = await processLine(line, state, gameId, 'watched');
   if (discovery) void syncBlueprintDiscovery(discovery);
 }
+
+const toSyncEntry = (d: BlueprintDiscovery) => ({
+  product_name: d.productName, mission_trigger: d.missionTrigger, discovered_at: d.discoveredAt,
+});
 
 export interface LogImportCounts {
   missions: number;
@@ -239,13 +264,11 @@ export async function importLogLines(gameId: number, lines: string[]): Promise<L
   const state = createWatcherState();
   const discoveries: BlueprintDiscovery[] = [];
   for (const line of lines) {
-    const discovery = await processLine(line, state, gameId);
+    const discovery = await processLine(line, state, gameId, 'picked');
     if (discovery) discoveries.push(discovery);
   }
   if (discoveries.length > 0) {
-    void syncBlueprintsBatch(discoveries.map(d => ({
-      product_name: d.productName, mission_trigger: d.missionTrigger, discovered_at: d.discoveredAt,
-    })));
+    void syncBlueprintsBatch(discoveries.map(toSyncEntry));
   }
   return {
     missions: (await countMissions()) - before,
@@ -314,6 +337,46 @@ function findGameLog(configuredPath?: string): string | null {
   return null;
 }
 
+interface BackupLog { file: string; name: string; size: number; at: number }
+
+/**
+ * The old logs the game keeps: at every start it moves the last Game.log to "logbackups" next
+ * to it. The folders beside it count too, in case the player last started a test version.
+ */
+function findBackups(logPath: string): BackupLog[] {
+  const folder = path.dirname(logPath);
+  const install = path.dirname(folder);
+  const folders = new Set([folder]);
+  try {
+    for (const e of fs.readdirSync(install, { withFileTypes: true })) {
+      if (e.isDirectory() || e.isSymbolicLink()) folders.add(path.join(install, e.name));
+    }
+  } catch { /* not readable, so only the log's own folder */ }
+
+  const found: BackupLog[] = [];
+  for (const f of folders) {
+    const backups = path.join(f, 'logbackups');
+    let names: string[];
+    try { names = fs.readdirSync(backups); } catch { continue; } // has none
+    for (const name of names) {
+      if (!name.toLowerCase().endsWith('.log')) continue;
+      const file = path.join(backups, name);
+      try {
+        const stats = fs.statSync(file);
+        if (stats.isFile()) found.push({ file, name, size: stats.size, at: stats.mtimeMs });
+      } catch { /* deleted just now */ }
+    }
+  }
+  return found.sort((a, b) => a.at - b.at);
+}
+
+export interface BackupStatus {
+  /** Old logs still to be read. */
+  left: number;
+  /** Blueprints added from old logs since the app started. */
+  blueprints: number;
+}
+
 export interface LogStatus {
   /** The Game.log being read, or null when none was found. */
   path: string | null;
@@ -321,6 +384,7 @@ export interface LogStatus {
   environment: string | null;
   /** Found in this log but not saved, because it isn't from LIVE. */
   skipped: Skipped;
+  backups: BackupStatus;
 }
 
 /**
@@ -335,6 +399,8 @@ export class LogMonitor {
   private head: Buffer = Buffer.alloc(0);
   private timer: NodeJS.Timeout | null = null;
   private stopped = false;
+  private backups: BackupStatus = { left: 0, blueprints: 0 };
+  private backupQueue: Promise<void> = Promise.resolve();
 
   constructor(private readonly gameId: number, private readonly configuredPath?: string) {}
 
@@ -349,7 +415,7 @@ export class LogMonitor {
   }
 
   status(): LogStatus {
-    return { path: this.logPath, environment: this.state.environment, skipped: this.state.skipped };
+    return { path: this.logPath, environment: this.state.environment, skipped: this.state.skipped, backups: this.backups };
   }
 
   private async poll(): Promise<void> {
@@ -358,6 +424,7 @@ export class LogMonitor {
       if (found !== this.logPath) {
         if (found) console.log(`[LogMonitor] Reading ${found}`);
         this.startOver(found);
+        this.importBackups();
       }
       if (found) await this.readNew(found);
       await matchDuePayouts(this.gameId);
@@ -365,6 +432,64 @@ export class LogMonitor {
       console.error('[LogMonitor] Error reading log:', err);
     }
     if (!this.stopped) this.timer = setTimeout(() => void this.poll(), POLL_MS);
+  }
+
+  /** Reads the old logs that weren't read before, in the background. Never throws. */
+  importBackups(): void {
+    this.backupQueue = this.backupQueue
+      .then(() => this.readBackups())
+      .catch(err => console.error('[LogMonitor] Error reading old logs:', err))
+      .then(() => { this.backups.left = 0; });
+  }
+
+  private async readBackups(): Promise<void> {
+    if (!this.logPath || this.stopped) return;
+    // Matched by name and size: the folder's name can change, and a copy the game was still writing grows.
+    const key = (name: string, size: number) => `${size} ${name}`;
+    const done = new Set((await db.all('SELECT name, size FROM read_logs WHERE game_id = ?', [this.gameId]))
+      .map(r => key(r.name, Number(r.size))));
+    const logs = findBackups(this.logPath).filter(l => !done.has(key(l.name, l.size)));
+    if (logs.length === 0) return;
+
+    console.log(`[LogMonitor] Reading ${logs.length} old log(s)`);
+    this.backups.left = logs.length;
+    const discoveries: BlueprintDiscovery[] = [];
+    try {
+      for (const log of logs) {
+        try {
+          await this.readBackup(log, discoveries);
+        } catch (err) {
+          console.error(`[LogMonitor] Could not read ${log.file}:`, err); // tried again at the next start
+        }
+        if (this.stopped) return;
+        this.backups.left--;
+      }
+    } finally {
+      // Together, because the org server limits how often an app can upload.
+      for (let i = 0; i < discoveries.length; i += 1000) {
+        await syncBlueprintsBatch(discoveries.slice(i, i + 1000).map(toSyncEntry));
+      }
+    }
+  }
+
+  private async readBackup(log: BackupLog, discoveries: BlueprintDiscovery[]): Promise<void> {
+    const state = createWatcherState();
+    const input = fs.createReadStream(log.file);
+    try {
+      for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
+        if (this.stopped) return;
+        const discovery = await processLine(line, state, this.gameId, 'backup');
+        if (discovery) {
+          discoveries.push(discovery);
+          this.backups.blueprints++;
+        }
+      }
+    } finally {
+      input.destroy();
+    }
+    // A later version of the app may know how to tell where these are from.
+    if (!state.environment && state.skipped.blueprints > 0) return;
+    await db.run('INSERT OR IGNORE INTO read_logs (game_id, name, size) VALUES (?, ?, ?)', [this.gameId, log.name, log.size]);
   }
 
   private startOver(logPath: string | null): void {
@@ -415,8 +540,13 @@ export function stopLogMonitor(): void {
   monitor = null;
 }
 
+/** Call when old logs may have something new to give, such as after a wipe was undone. */
+export function importLogBackups(): void {
+  monitor?.importBackups();
+}
+
 export function logStatus(): LogStatus {
-  return monitor?.status() ?? { path: null, environment: null, skipped: { missions: 0, blueprints: 0 } };
+  return monitor?.status() ?? { path: null, environment: null, skipped: { missions: 0, blueprints: 0 }, backups: { left: 0, blueprints: 0 } };
 }
 
 /** The test version the game was last started as, or null for LIVE or when the log doesn't say. */

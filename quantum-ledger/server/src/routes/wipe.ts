@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
 import { orgWipe, queueHangarSync, settleOrgWipe, syncBlueprintsBatch } from '../lib/clanSync';
+import { importLogBackups } from '../lib/logMonitor';
 import { routeError } from '../lib/routeError';
 import { countWipe, lastWipe, undoWipe, wipe } from '../lib/wipe';
 
@@ -80,6 +81,7 @@ router.post('/:id/undo', async (req, res) => {
     if (!restored) return res.status(409).json({ error: 'That wipe was already undone. Reopen the page to see the current state.' });
     res.json({ ok: true });
     void syncBlueprintsBatch(restored);
+    importLogBackups();
     void queueHangarSync(gameId);
   } catch (e: unknown) { routeError(res, e); }
 });

@@ -160,6 +160,8 @@ export interface LogStatus {
   path: string | null;
   environment: string | null;
   skipped: { missions: number; blueprints: number };
+  /** The game's own old logs, which the app reads by itself. */
+  backups: { left: number; blueprints: number };
 }
 
 // Missions read from the game log
