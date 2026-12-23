@@ -289,6 +289,14 @@ export const backupApi = {
   undo: () => post('/backup/undo'),
 };
 
+// Deleting everything the app keeps on this computer
+export type LocalData = { canDelete: false } | { canDelete: true; folder: string; contents: BackupContents };
+export const localDataApi = {
+  get: (): Promise<LocalData> => get('/local-data'),
+  /** Closes the app. */
+  delete: (reopen: boolean) => post('/local-data/delete', { reopen }),
+};
+
 // Accounting / Ledger
 export const accountingApi = {
   list: (params?: Record<string, unknown>) => get('/accounting', params),

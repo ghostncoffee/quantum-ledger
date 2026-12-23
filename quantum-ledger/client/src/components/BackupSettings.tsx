@@ -23,6 +23,15 @@ function today(): string {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
 
+/** Makes a backup and asks where to save it. */
+export function useSaveBackup() {
+  return useMutation({
+    meta: { showsOwnError: true },
+    mutationFn: backupApi.file,
+    onSuccess: file => saveFile(file, `Quantum-Ledger-backup-${today()}.db`),
+  });
+}
+
 export function BackupSettings() {
   const qc = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -32,11 +41,7 @@ export function BackupSettings() {
   const { data } = useQuery({ queryKey: ['backup'], queryFn: backupApi.status });
   const lastRestore = data?.lastRestore;
 
-  const save = useMutation({
-    meta: { showsOwnError: true },
-    mutationFn: backupApi.file,
-    onSuccess: file => saveFile(file, `Quantum-Ledger-backup-${today()}.db`),
-  });
+  const save = useSaveBackup();
   const pick = useMutation({
     meta: { showsOwnError: true },
     mutationFn: backupApi.pick,

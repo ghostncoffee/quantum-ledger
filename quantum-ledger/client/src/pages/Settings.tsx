@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BackupSettings } from '@/components/BackupSettings';
+import { DeleteDataSettings } from '@/components/DeleteDataSettings';
 import { GameLogSettings } from '@/components/GameLogSettings';
 import { NameSettings } from '@/components/NameSettings';
 import { OrgSyncSettings } from '@/components/OrgSyncSettings';
@@ -32,6 +33,7 @@ export function Settings() {
       <WipeSettings />
       <BackupSettings />
       <UpdateSettings settings={settings} />
+      <DeleteDataSettings />
     </div>
   );
 }

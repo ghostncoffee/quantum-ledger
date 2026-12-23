@@ -46,8 +46,8 @@ export function fmtLabel(value: string): string {
 }
 
 /** "1 ship", "2 ships" */
-export function plural(n: number, one: string): string {
-  return `${n} ${one}${n === 1 ? '' : 's'}`;
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 export function profitColor(n: number): string {
