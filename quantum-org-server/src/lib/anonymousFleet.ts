@@ -1,8 +1,7 @@
 import { createClient } from '@libsql/client';
 import crypto from 'crypto';
-import fs from 'fs';
 import { config } from '../config/env';
-import { backupFile, db } from '../db';
+import { backupFiles, db } from '../db';
 import { logger } from './logger';
 
 // The fleet is anonymous while the org's switch is on, or while any member's app uses a code. A
@@ -97,7 +96,7 @@ export const dropOldCodes = () => inTurn(async () => {
 /** Takes the owners off all ships if the fleet is anonymous, and puts them back if it isn't. */
 async function applyAnonymity(): Promise<void> {
   if (await isFleetAnonymous()) {
-    await cleanBackup(); // first, so that if this fails it is tried again
+    for (const file of backupFiles()) await cleanBackup(file); // first, so that if this fails it is tried again
     const owners = await db.all('SELECT DISTINCT member_id FROM member_ships');
     if (!owners.length) return;
     await db.batch([
@@ -134,10 +133,8 @@ export async function anonymousFleetShips(): Promise<{ name: string; type: strin
   );
 }
 
-/** The copy from before an update names ship owners too. The rest of it stays, to go back to. */
-async function cleanBackup(): Promise<void> {
-  const file = backupFile();
-  if (!fs.existsSync(file)) return;
+/** A copy from before an update names ship owners too. The rest of it stays, to go back to. */
+async function cleanBackup(file: string): Promise<void> {
   const copy = createClient({ url: `file:${file}` });
   try {
     const hasShips = (await copy.execute("SELECT 1 FROM sqlite_master WHERE name = 'member_ships'")).rows.length > 0;

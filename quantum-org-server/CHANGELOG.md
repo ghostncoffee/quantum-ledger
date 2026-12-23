@@ -5,6 +5,7 @@ All notable changes to Quantum Org Server will be documented here.
 ## [2.1.0] — Unreleased
 
 ### Added
+- Before this update changes the database, the server saves a copy next to it as `backup-before-update-3.db`. Deleting a member's data also deletes the copies from this and earlier updates
 - **Anonymous fleet:** hides who owns which ship, while everyone still sees how many of each the org has. Switch it on under **Settings**, or any member can turn it on for the whole org in version 2.1 of their app. It works with ships from older apps too. While it is on, `/ship` shows no owners, and `/me` and **Bring a ship** don't list anyone's ships. See [Anonymous fleet](README.md#anonymous-fleet)
 - **Settings in Discord**, for officers: `/settings show` lists the current settings, `/settings posts` switches an automatic post on in the channel you use it in, or off, and `/settings anonymous-fleet` hides or shows who owns the org's ships
 - `/wipe undo` in Discord undoes the last game wipe

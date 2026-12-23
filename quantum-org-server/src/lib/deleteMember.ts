@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { db, deleteBackup } from '../db';
+import { db, deleteBackups } from '../db';
 import { ownerHash } from './anonymousFleet';
 import { logger } from './logger';
 
@@ -27,7 +27,7 @@ export async function deleteMember(id: string): Promise<boolean> {
   const member = await db.get('SELECT username, discord_id FROM members WHERE id = ?', [id]);
   if (!member) return false;
   const { username, discord_id: discordId } = member;
-  deleteBackup(); // first, so that if this fails the officer sees it and can try again
+  deleteBackups(); // first, so that if this fails the officer sees it and can try again
 
   const summaryNamesThem = `category = 'summary' AND EXISTS (
     SELECT 1 FROM json_each(payload, '$.leaders') WHERE json_extract(value, '$.username') = ?)`;
