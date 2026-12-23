@@ -4,34 +4,37 @@ All notable changes to Quantum Ledger will be documented here.
 
 ## [2.1.0] — Unreleased
 
+### Before you update
+- **Update from 2.0 by hand this one time.** Download 2.1 and install it, or replace your portable file. Your data stays where it is. From 2.1 on, the app can update itself on Windows and with the Linux AppImage
+- **If you lost blueprints in an earlier game wipe,** enter that wipe in **Settings → Wipe…**. The app now reads the game's old logs by itself, and would otherwise add those blueprints again
+- **If your org hides ship owners or uses the new encrypted address,** its server needs version 2.1 too. Everything else works with a 2.0 server
+- The app first saves a copy of your data as `backup-before-update-3.db`, in case you want to [go back](README.md#download)
+- **Only lightly tested so far:** linking missions to runs during real play, wiping by game version, and desktop notifications on Windows. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
+
 ### Added
-- Before this update changes your database, the app saves a copy next to it as `backup-before-update-3.db`
-- **Get started** on the dashboard shows new users what to do first: log a run, check that the game was found, and connect to an org if they have one
-- Org sync can connect encrypted to an org server without a domain name. The address your org leader gives you then ends in a code, and the app only talks to the server that belongs to it. The org server needs version 2.1
-- **Settings → Org sync → Hide who owns which ship:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Needs version 2.1 of the org server. Other members don't have to change or update anything
-- **Settings → Back up and restore**: save all your data to one file, for a new PC or a broken disk, and restore it later. Restoring replaces the data in the app. It shows what is in the backup first, and you can undo it. Your org's auth token and the telemetry passphrase are left out of the file
-- Blueprints from the game's old logs are added automatically when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
-- Missions from the game log can be linked to a run, so their payouts count in its profit and crew shares. A mission that finishes while exactly one run is going on is linked by itself. Link, move or unlink any other on Contracts or on the run's Contracts tab. A payout still counts once in your totals, and stays there if you delete the run
-- **Settings → Your in-game name:** enter it once and you are in your own crew list, marked as you. You no longer have to add yourself, and you don't need org sync for it. If you already had a name saved for org sync, the app does this when it starts. An entry you made yourself is used and keeps its history, and changing your name updates it
-- **Wipe** can go by game version: pick the one that brought the wipe from the versions in your game logs, and the date fills itself in. Blueprints in logs from older versions then stay out. You can also do this on a new install, before there is anything to clear
-- **Update now** in the notice about a new version downloads it, installs it and opens the app again. This works for the Windows installer, the Windows portable version and the Linux AppImage. On macOS and with the `.deb`, **Download** gets the right file for your computer. Nothing is installed until you click, and the app doesn't restart by itself during an active run. Version 2.0 can't do this yet, so update from it by hand once
+- **One-click updates:** **Update now** in the notice about a new version downloads it, installs it and opens the app again. This works for the Windows installer, the Windows portable version and the Linux AppImage. On macOS and with the `.deb`, **Download** gets the right file for your computer. Nothing is downloaded or installed until you click, and the app doesn't restart by itself during an active run
+- **Back up and restore:** save all your data to one file under **Settings**, for a new PC or a broken disk. Restoring replaces the data in the app. It shows what is in the backup first, and you can undo it. Your org's auth token and the telemetry passphrase are left out of the file
+- **Missions count in runs:** link a mission from the game log to a run, and its payout counts in the run's profit and crew shares. A mission that finishes while exactly one run is going on is linked by itself. Link, move or unlink others on Contracts or on the run's Contracts tab. A payout still counts once in your totals, and stays there if you delete the run
+- **Blueprints from old game logs** are added when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
+- **Yourself in the crew:** enter your name once under **Settings → Your in-game name**, and you are in your own crew list. You don't need org sync for it. If you already use org sync, this happens by itself. An entry you made yourself is used and keeps its history
+- **Wipe by game version:** instead of a date, pick the version that brought the wipe from the ones in your game logs. You can also do this on a new install, to keep old blueprints out
+- **Hide who owns which ship,** under **Settings → Org sync:** sends your ships under a random code instead of your handle, and makes the org server hide the owner of everyone's ships. Other members don't have to change or update anything
+- **Encrypted org sync without a domain name:** the address your org leader gives you then ends in a code, and the app only talks to the server that belongs to it
+- **Get started** on the dashboard shows new users what to do first
 
 ### Changed
-- **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed
-- When connecting fails, the app says which part is wrong and what to do about it
+- **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The Server ID is no longer needed. If connecting fails, the app says which part is wrong and what to do about it
+- Before sending your token to an unencrypted `http://` address on the internet, the app asks whether you want that. It doesn't ask about home networks or a connection you already had
+- When a refinery job is ready, the app tells you on every page, until you dismiss the message or complete the job. You get one desktop notification for each job, also for one that finished while the app was closed
+- **Partial wipes are clearer:** untick what the wipe didn't take. Settings lists what the last wipe was meant to clear, and undo brings back exactly that. If your org's server cleared only blueprints or only ships, the app suggests clearing only that too
 - Settings shows which optional features are on
-- Before sending your token to an unencrypted `http://` address on the internet, Org sync asks whether you want that. Home networks and connections you already had aren't asked about
-- When a refinery job is ready, the app tells you on every page, not only on Refining. The message stays until you dismiss it or complete the job. You get one desktop notification for each job, also for one that finished while the app was closed
-- **Wipe** is clearer about partial wipes: untick what the wipe didn't take. Settings lists only what the last wipe was meant to clear, and undo brings back exactly that
-- If your org's server was cleared of only blueprints or only ships, the question to clear yours too has only that ticked
 
 ### Fixed
-- Sessions you finish and blueprints you unlock while the org server is unreachable are now sent once it is back, including after an app restart. Before, they never reached it. Those missed in earlier versions aren't sent
+- Sessions you finish and blueprints you unlock while the org server is unreachable are now sent once it is back, also after an app restart. Before, they never reached it. Those missed in earlier versions aren't sent
 - A blueprint you remove no longer comes back when the app reads the game log again. Ones you removed before this version may come back once
-- The installed Windows app identifies itself to Windows, which desktop notifications need
-- After your org's server is cleared for a wipe, an app that wasn't wiped no longer sends old in-game ships back, also not after **Keep them**. Ships marked Not set from before the wipe aren't sent either until you mark them as Pledge, and the app tells you so
+- After your org's server is cleared for a wipe, your app no longer sends it in-game ships from before the wipe, even if you chose **Keep them**. Ships from before it that are marked Not set aren't sent either until you mark them as Pledge, and the app tells you so
 - After a wipe of only blueprints, importing older logs no longer leaves out payouts from before it. A wipe of everything still does
-- After your org clears only blueprints, the app no longer asks again about ships you already chose to keep
+- After your org clears only blueprints, the app no longer asks again about ships you chose to keep
 
 ## [2.0.0] — 2026-12-22
 

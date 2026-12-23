@@ -19,7 +19,7 @@ The bot registers its commands itself. **Turn off** stops it and keeps the setti
 The server starts the bot along with itself, and starts it again if it stops. The bot is a separate process, so a problem in it doesn't affect the server.
 
 - **Docker:** the bot also comes back after a reboot, like the server.
-- **Windows .exe:** the bot is online while the program is running.
+- **Windows .exe:** the bot is online while the program is running. To have both come back after a restart, switch on [Start with Windows](README.md#option-b--windows-exe-no-docker--no-nodejs-required).
 
 ### If you already run the bot separately
 

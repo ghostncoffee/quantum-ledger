@@ -76,6 +76,8 @@ data/
   clan-data-server.db   ← the database (it keeps the project's old name)
 ```
 
+**Updating:** close the server, put the new `.exe` in the place of the old one and start it. Keep the `data` folder next to it, because it holds your members, tokens and settings.
+
 **Start with Windows:** to have the server and its Discord bot come back after a restart, open the dashboard, go to **Settings** and switch on **Start this server when you sign in to Windows**. It is off by default.
 
 - It starts in a minimized window once the Windows user who runs the server signs in, not before. On a computer that nobody signs in to, use Docker instead.

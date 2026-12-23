@@ -4,33 +4,39 @@ All notable changes to Quantum Org Server will be documented here.
 
 ## [2.1.0] — Unreleased
 
+### Before you update
+- **`/wipe` in Discord is now `/wipe clear`.** The new `/wipe undo` takes the last one back
+- **Members on version 2.0 of the app can stay connected,** but ask them to update. They need 2.1 for the new encrypted address without a domain name, and so that their app doesn't send ships back after a game wipe
+- **If the server is behind an HTTPS proxy, set `TRUST_PROXY`** to the proxy's address. Otherwise, members with the shared token share one request limit. The dashboard tells you when it is missing
+- **The shared token keeps working** on a server you already run. Once everyone has their own token, switch it off with **Only accept personal tokens** under **Settings**
+- **Docker:** you only need the new `docker-compose.yml` if you want HTTPS with a domain name
+- The server first saves a copy of the database as `backup-before-update-3.db`, in case you want to [go back](README.md#deployment)
+- **Not fully tested yet:** operation reminders and the new Discord commands have only been checked against a stand-in for Discord, and the Docker HTTPS setup hasn't been tried with a real domain name. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
+
 ### Added
-- Before this update changes the database, the server saves a copy next to it as `backup-before-update-3.db`. Deleting a member's data also deletes the copies from this and earlier updates
+- **Encrypted connections without a domain name:** the server makes its own certificate and speaks HTTPS on the same port as before. **Settings → Secure connection** gives you the address for members. Existing `http://` addresses keep working
+- **HTTPS with a domain name** in the Docker setup, with two lines in `.env`. See [Secure connection](README.md#secure-connection)
 - **Add member** in the dashboard approves someone and creates their own token in one step. It shows everything they have to fill in in the app, ready to send
-- **`/servername`** in Discord gives a member the org server's address and the steps to connect their app. Only they see it, and it never shows a token. An officer has to save the address in the dashboard first
-- **`/token`** gives everything to fill in in the app, in one piece to copy and paste. Version 2.1 of the app fills in the whole form from it
-- The dashboard tells admins when members can still pose as each other, and **Settings** lists who has no token of their own yet
-- **Encrypted connections without a domain name:** the server makes its own certificate and speaks HTTPS on the same port as before. **Settings → Secure connection** gives you the address for members, who need version 2.1 of the app. Existing `http://` addresses keep working
-- **HTTPS with a domain name** in the Docker setup: two lines in `.env` turn it on. Download the new `docker-compose.yml` for this. See [Secure connection](README.md#secure-connection)
-- The dashboard's sign-in page warns when it is opened unencrypted over the internet
-- **Anonymous fleet:** hides who owns which ship, while everyone still sees how many of each the org has. Switch it on under **Settings**, or any member can turn it on for the whole org in version 2.1 of their app. It works with ships from older apps too. While it is on, `/ship` shows no owners, and `/me` and **Bring a ship** don't list anyone's ships. See [Anonymous fleet](README.md#anonymous-fleet)
-- **Settings in Discord**, for officers: `/settings show` lists the current settings, `/settings posts` switches an automatic post on in the channel you use it in, or off, and `/settings anonymous-fleet` hides or shows who owns the org's ships
-- `/wipe undo` in Discord undoes the last game wipe
+- **`/servername`** in Discord gives a member the server's address and the steps to connect their app. Only they see it, and it never shows a token. An officer has to save the address in the dashboard first
+- **`/token`** in Discord now gives everything to fill in in the app, in one piece to copy and paste. Version 2.1 of the app fills in the whole form from it
 - **Operation reminders:** the Discord bot pings everyone who signed up for an operation 30 minutes before it starts, in the channel with the sign-up
+- **Settings in Discord**, for officers: `/settings show` lists them, `/settings posts` switches an automatic post on in the channel you use it in, or off, and `/settings anonymous-fleet` hides or shows who owns the org's ships
+- **Anonymous fleet:** hides who owns which ship, while everyone still sees how many of each the org has. Switch it on under **Settings**, or any member can turn it on for the whole org in version 2.1 of their app. It works with ships from older apps too. While it is on, `/ship` shows no owners, and `/me` and **Bring a ship** don't list anyone's ships. See [Anonymous fleet](README.md#anonymous-fleet)
 - **Start with Windows:** the Windows `.exe` can start by itself when you sign in, so the server and its Discord bot come back after a restart. Off until you switch it on under **Settings**
 
 ### Changed
-- `/wipe` in Discord is now `/wipe clear`
-- Request limits count each member with a personal token separately. Members with the shared token are still counted by IP address
-- **Behind an HTTPS proxy, set `TRUST_PROXY`** to its address, or members with the shared token share one limit. The dashboard tells you when it is missing
+- **Partial wipes are clearer:** untick what everyone kept. The dashboard and `/wipe undo` say what the last wipe cleared
+- Each member with a personal token has their own request limit. Members with the shared token are still counted by IP address
 - The dashboard shows the server's uptime in hours, days, months and years, such as `15h 51m` or `2mo 5d`, instead of only minutes
-- The game wipe is clearer about partial wipes: untick what everyone kept. The dashboard and `/wipe undo` say what the last wipe cleared
+- Deleting a member's data also deletes the copies the server saved before this and earlier updates
 
 ### Fixed
 - Someone who keeps trying wrong tokens no longer uses up the limit of members behind the same address or proxy
 
 ### Security
-- **New servers only accept personal tokens**, so nobody can upload under someone else's name or fill the approval list. Servers you already run keep accepting the shared token after the update. Once everyone has their own token, switch it off with **Only accept personal tokens** under **Settings**
+- **New servers only accept personal tokens,** so nobody can upload under someone else's name or fill the approval list
+- The dashboard tells admins when members can still pose as each other, and **Settings** lists who has no token of their own yet
+- The dashboard's sign-in page warns when it is opened unencrypted over the internet
 
 ## [2.0.0] — 2026-12-22
 
@@ -40,7 +46,7 @@ Includes everything planned for 1.2.0, which was only available as a pre-release
 - **Docker: save your Server ID and Auth Token first.** Earlier versions kept the generated values inside the container, so replacing it disconnects every member. Follow the steps under [Updating](README.md#option-a--docker-recommended-for-vps--linux)
 - **Officers need the new Admin Token** to approve members or change settings. After the first start, find `ADMIN_TOKEN` in the data folder's `.env` and sign in to the dashboard with it. Members don't need to change anything
 - **Discord bot:** it is now part of this server. If you ran the separate `quantum-discord-bot`, stop it, then paste its token into the dashboard's **Settings**. See [Discord bot](DISCORD.md)
-- **The Discord bot hasn't been tried on a real Discord server yet**, only against a stand-in. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
+- **The Discord bot was new in this version** and hadn't been tried on a real Discord server when it came out. Users have tried it since, and it works
 
 ### Added
 - Before this update changes the database, the server saves a copy next to it as `backup-before-update-2.db`. Deleting a member's data also deletes that copy

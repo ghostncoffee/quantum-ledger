@@ -13,8 +13,9 @@ Quantum Ledger is a free desktop app for Windows, Linux and macOS that tracks wh
 - **Follow your money:** see income, expenses and profit per run, and add entries of your own.
 - **Know what you have and where:** ore, cargo and items go into your inventory as you log them. **Locations** shows what is stored, refining or due at each place.
 - **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have.
-- **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. A mission's payout is added to your income when it's clear which mission it was for. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
+- **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. A mission's payout is added to your income when it's clear which mission it was for, and counts in the run you did it on. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
 - **Start over after a game wipe:** clear the blueprints, items and in-game ships you lost with one button, and undo it if needed. Org servers have the same for everyone's blueprints and ships.
+- **Keep your data safe:** back everything up to one file, and restore it on a new PC.
 - **Connect to the running game (optional, off by default):** fills in your location, records your balance at the start and end of a run, and offers to log money you spend.
 
 The [desktop app's README](quantum-ledger/README.md) explains each part.
@@ -24,14 +25,15 @@ The [desktop app's README](quantum-ledger/README.md) explains each part.
 An org leader can run this so that members' apps share their activity in one place.
 
 - **Dashboard:** an activity feed, org stats, and leaderboards for sessions, payout, hauling, contracts, mining, salvage and refining.
-- **Ships and blueprints:** see what the org has, and who has it.
+- **Ships and blueprints:** see what the org has, and who has it. If you prefer, hide who owns which ship.
 - **Members:** nobody shows up until an admin adds or approves them. Each member has their own token, so nobody can pose as someone else. Admins can also remove members and delete their data.
+- **Encrypted connections,** with or without a domain name.
 
 ### Discord bot (optional, part of the org server)
 
 - **Commands** for stats, leaderboards, ships and blueprints.
-- **Operations** that members sign up for with buttons.
-- **Officer commands** to approve, remove and restore members.
+- **Operations** that members sign up for with buttons, with a reminder half an hour before the start.
+- **Officer commands** to manage members, clear data after a game wipe and change settings.
 - **Automatic posts** for a weekly summary, new blueprints and approval requests. Each has its own switch.
 
 ## Download
@@ -141,7 +143,7 @@ Both projects share one version number, set with `node scripts/set-version.js <v
 
 ### Container images
 
-`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.0.0`):
+`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.1.0`):
 
 - `ghcr.io/ghostncoffee/quantum-org-server:<version>`
 
