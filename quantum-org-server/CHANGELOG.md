@@ -7,7 +7,7 @@ All notable changes to Quantum Org Server will be documented here.
 ### Before you update
 - **Members can stay on version 2.0 or 2.1 of the app.** What they share still arrives. Ask those on 2.0 to update: that version loses sessions and blueprints it logs while the server is off, and can send ships marked Not set back after a game wipe
 - **Don't go back to a 2.0 server while members hide which ships are theirs.** Version 2.1 of the app then sends those ships under their name. Version 2.2 waits instead
-- **The server now contacts the [Star Citizen Wiki](https://api.star-citizen.wiki)** to download lists of ships and blueprints. It sends nothing about your org. If the server has no internet access, everything else works, but blueprints are all listed under Other
+- **The server now contacts the [Star Citizen Wiki](https://api.star-citizen.wiki)** to download lists of ships and blueprints. It sends nothing about your org. If the server has no internet access, everything else works, but nearly all blueprints are listed under Other
 - The database doesn't change, so coming from 2.1 the server saves no new copy. If you come from 2.0, read **Before you update** under 2.1.0 below too
 - **Not fully tested yet:** the new Discord buttons and `/panel` have only been checked against a stand-in for Discord. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
 

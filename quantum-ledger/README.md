@@ -197,7 +197,7 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 
 Types, cargo and categories come from lists of the [Star Citizen Wiki](https://api.star-citizen.wiki). The app downloads them when it starts, at most once a week. If you have a ship or blueprint that isn't in them, it looks again, at most once a day. It sends nothing about you or your data. As with any website, the wiki sees your IP address.
 
-The lists are kept in the app's data folder and stay in use when the wiki can't be reached. The cargo and type of ships that the app already knows were checked by hand, so the wiki doesn't change them. A blueprint with a name that the wiki doesn't have is listed under **Other**.
+The lists are kept in the app's data folder and stay in use when the wiki can't be reached. The cargo and type of ships that the app already knows were checked by hand, so the wiki doesn't change them. The wiki has no blueprints for scopes and some other weapon attachments, so the app recognises those by their name. Any other blueprint that the wiki doesn't have is listed under **Other**.
 
 ---
 

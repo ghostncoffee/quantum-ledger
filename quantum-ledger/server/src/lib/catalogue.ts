@@ -259,4 +259,11 @@ export const shipType = (ship: { name: string; type: string }): string =>
 export const shipCargo = (ship: { name: string; scu_capacity?: number | null }): number | null =>
   ship.scu_capacity || (findShip(ship.name)?.scu ?? (ships.find(ship.name)?.cargo || null));
 
-export const blueprintCategory = (name: string): BlueprintCategory => blueprints.find(name)?.category ?? 'other';
+/**
+ * The wiki has no blueprints for scopes and some other attachments, but their names say what they are,
+ * such as "TS-25 Basara (2.5x Telescopic)" and "Tacit Suppressor2".
+ */
+const ATTACHMENT_NAME = /\(\d+(\.\d+)?x [a-z ]+\)$|\(\d+ cap\)$|\b(suppressor|compensator|stabilizer|flash hider)\s?\d?$|\b(flashlight|laser pointer)\b|\battachment$/i;
+
+export const blueprintCategory = (name: string): BlueprintCategory =>
+  blueprints.find(name)?.category ?? (ATTACHMENT_NAME.test(name.trim()) ? 'attachment' : 'other');

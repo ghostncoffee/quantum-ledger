@@ -53,6 +53,9 @@ async function main(): Promise<void> {
     ['armour', 'weapon', 'attachment', 'ship_weapon', 'ship_component', 'ship_tool', 'other']);
   assert.equal(wiki.blueprintCategory('fs-9 “blacklist” lmg'), 'weapon');
   assert.equal(wiki.blueprintCategory('Unheard of'), 'other');
+  for (const name of ['TS-25 Basara (2.5x Telescopic)', 'RD-1 Jaeger (1x Red Dot)', 'Tacit Suppressor2', 'Boomer Magazine (5 Cap)', 'FieldLite "Scorched" Flashlight']) {
+    assert.equal(wiki.blueprintCategory(name), 'attachment', `${name}, which the wiki has no blueprint for`);
+  }
   assert.deepEqual((await wiki.allBlueprints())[0].materials,
     [{ name: 'Agricium', quantity: 0.36, unit: 'SCU' }, { name: 'Hadanite', quantity: 7, unit: 'pieces' }]);
 
