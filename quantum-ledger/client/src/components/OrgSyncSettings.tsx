@@ -59,6 +59,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       setServerUrl(result.clanServerUrl);
       setAuthToken('');
       qc.invalidateQueries({ queryKey: ['settings'] });
+      qc.invalidateQueries({ queryKey: ['crew'] });
     },
   });
 

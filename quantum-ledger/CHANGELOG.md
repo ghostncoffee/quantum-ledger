@@ -12,6 +12,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Settings → Back up and restore**: save all your data to one file, for a new PC or a broken disk, and restore it later. Restoring replaces the data in the app. It shows what is in the backup first, and you can undo it. Your org's auth token and the telemetry passphrase are left out of the file
 - Blueprints from the game's old logs are added automatically when the app starts and when you set the game log location. Old missions still need **Import older logs**, because they can add income to Accounting
 - Missions from the game log can be linked to a run, so their payouts count in its profit and crew shares. A mission that finishes while exactly one run is going on is linked by itself. Link, move or unlink any other on Contracts or on the run's Contracts tab. A payout still counts once in your totals, and stays there if you delete the run
+- **Settings → Your in-game name:** enter it once and you are in your own crew list, marked as you. You no longer have to add yourself, and you don't need org sync for it. If you already had a name saved for org sync, the app does this when it starts. An entry you made yourself is used and keeps its history, and changing your name updates it
 
 ### Changed
 - **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed

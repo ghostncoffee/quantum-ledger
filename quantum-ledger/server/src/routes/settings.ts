@@ -1,5 +1,6 @@
 import express from 'express';
 import { db } from '../db';
+import { updateOwnCrewEntry } from '../lib/ownCrewEntry';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
 import { applyTelemetrySettings } from '../lib/telemetryMonitor';
 import {
@@ -114,6 +115,8 @@ router.put('/', async (req, res) => {
         await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [key, value]);
       }
 
+      await updateOwnCrewEntry();
+
       // Fire-and-forget initial push of all existing blueprints and vehicles
       if (enabled) {
         void pushInitialData(serverUrl);
@@ -127,6 +130,20 @@ router.put('/', async (req, res) => {
         orgName,
         clanAuthTokenSet: Boolean(authToken),
       });
+    }
+
+    if ('inGameName' in body) {
+      const name = String(body.inGameName ?? '').trim();
+      const saved = async (key: string) => (await db.get('SELECT value FROM settings WHERE key = ?', [key]))?.value;
+      const syncing = await saved('clanSyncEnabled') === 'true';
+      if (!name && syncing) {
+        return res.status(400).json({ error: 'Org sync needs your name. Turn it off first if you want to remove it' });
+      }
+      await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', ['clanHandle', name]);
+      await updateOwnCrewEntry();
+      // The org knows members by name, so it needs everything under the new one.
+      if (syncing) void pushInitialData(await saved('clanServerUrl'));
+      return res.json({ success: true, inGameName: name });
     }
 
     if ('telemetryEnabled' in body) {

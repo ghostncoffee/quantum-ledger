@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BackupSettings } from '@/components/BackupSettings';
 import { GameLogSettings } from '@/components/GameLogSettings';
+import { NameSettings } from '@/components/NameSettings';
 import { OrgSyncSettings } from '@/components/OrgSyncSettings';
 import { TelemetrySettings } from '@/components/TelemetrySettings';
 import { UpdateSettings } from '@/components/UpdateSettings';
@@ -24,6 +25,7 @@ export function Settings() {
         <h1 className="text-2xl font-bold text-slate-100">Settings</h1>
         <p className="text-sm text-slate-500 mt-0.5">Everything here is optional. The app works without changing anything.</p>
       </div>
+      <NameSettings settings={settings} />
       <GameLogSettings settings={settings} />
       <OrgSyncSettings settings={settings} />
       <TelemetrySettings settings={settings} />

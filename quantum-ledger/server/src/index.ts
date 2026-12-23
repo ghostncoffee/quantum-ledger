@@ -7,6 +7,7 @@ import { startBackgroundWork, stopBackgroundWork } from './lib/backgroundWork';
 import { removeLeftovers } from './lib/dataBackup';
 import { stopLogMonitor } from './lib/logMonitor';
 import { ownHostOnly } from './lib/ownHostOnly';
+import { updateOwnCrewEntry } from './lib/ownCrewEntry';
 
 import gamesRouter from './routes/games';
 import crewRouter from './routes/crew';
@@ -107,6 +108,7 @@ export async function startServer(port?: number, clientDist?: string): Promise<v
 
   await initDb();
   removeLeftovers();
+  await updateOwnCrewEntry(); // for a name from before the app did this
 
   await startBackgroundWork();
 
