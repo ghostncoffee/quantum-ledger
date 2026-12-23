@@ -6,6 +6,7 @@ All notable changes to Quantum Ledger will be documented here.
 
 ### Added
 - **Leave your org:** **Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you, then disconnects the app. Your data in the app stays. It needs version 2.2 of the org server and a token of your own. Otherwise the app tells you to ask an officer, and can still disconnect
+- **Delete all local data:** **Settings → Delete all local data** removes everything the app keeps on this computer, after it shows what goes and offers a backup. The Windows uninstaller can do it too: tick **Delete all my data** when it asks. It is off by default, and updates never delete your data
 
 ## [2.1.1] — 2026-12-23
 
