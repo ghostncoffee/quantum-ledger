@@ -29,6 +29,7 @@ async function main(): Promise<void> {
   const answers: Record<string, () => object[]> = {
     commodities_prices_all: () => [
       row('Gold', 1, 'TDD Area 18', gold, 1),
+      row('Gold', 6, 'Admin Ruin 2', 5000, 3),
       row('Gold', 2, 'Admin Ruin', 5000, 2),
       row('Gold', 3, 'Old Outpost', 9000, 90), // higher, but nobody confirmed it lately
       row('Gold', 4, 'Closed Shop', 9999, 0),
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
   const offers = (p: any, name: string) => p.commodities.find((c: any) => c.name === name).offers
     .map((o: any) => [o.terminal, o.system, o.price]);
   assert.deepEqual(offers(ready, 'Gold'), [
-    ['TDD Area 18', 'Stanton', 6000], ['Admin Ruin', 'Pyro', 5000], ['Old Outpost', null, 9000],
+    ['TDD Area 18', 'Stanton', 6000], ['Admin Ruin', 'Pyro', 5000], ['Admin Ruin 2', null, 5000], ['Old Outpost', null, 9000],
   ]);
   assert.deepEqual(offers(ready, 'Gold (Ore)'), [['TDD Area 18', 'Stanton', 700]]);
   assert.equal(ready.commodities[0].offers[0].reportedAt, daysAgo(1) * 1000);

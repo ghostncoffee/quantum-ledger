@@ -25,7 +25,7 @@ export interface SellOffer {
 export interface CommodityOffers {
   /** As UEX spells it. Unrefined ore has a name of its own, such as "Gold (Ore)". */
   name: string;
-  /** Best first. */
+  /** Best first, and the newest report first where prices are equal. */
   offers: SellOffer[];
 }
 
@@ -147,7 +147,7 @@ function bestOffers({ rows, terminals }: Saved): CommodityOffers[] {
   return [...byName]
     .map(([name, offers]) => ({
       name,
-      offers: offers.sort((a, b) => isOld(a) - isOld(b) || b.price - a.price).slice(0, OFFERS_PER_COMMODITY),
+      offers: offers.sort((a, b) => isOld(a) - isOld(b) || b.price - a.price || b.reportedAt - a.reportedAt).slice(0, OFFERS_PER_COMMODITY),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

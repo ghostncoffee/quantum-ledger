@@ -46,7 +46,7 @@ export function SellPriceHint({ commodity, currency, onUse, useLabel = 'Use', cl
         <div key={`${offer.terminal}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <TrendingUp size={12} className={i === 0 ? 'text-emerald-400' : 'invisible'} />
           <span className="font-semibold text-emerald-400">{fmtCurrency(offer.price, currency)}/SCU</span>
-          <span className="text-slate-200">{offer.terminal}{offer.system && ` (${offer.system})`}</span>
+          <span className="text-slate-200">{offer.terminal}{offer.system && !offer.terminal.includes(`(${offer.system})`) && ` (${offer.system})`}</span>
           <span className={isOldPrice(offer.reportedAt, now) ? 'text-amber-400' : undefined}>
             reported {priceAge(offer.reportedAt, now)}{isOldPrice(offer.reportedAt, now) && ', may be outdated'}
           </span>
