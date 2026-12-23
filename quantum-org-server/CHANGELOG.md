@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [Unreleased]
+
+### Added
+- **Start with Windows:** the Windows `.exe` can start by itself when you sign in, so the server and its Discord bot come back after a restart. Off until you switch it on under **Settings**
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

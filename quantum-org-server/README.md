@@ -74,6 +74,12 @@ data/
   clan-data-server.db   ← the database (it keeps the project's old name)
 ```
 
+**Start with Windows:** to have the server and its Discord bot come back after a restart, open the dashboard, go to **Settings** and switch on **Start this server when you sign in to Windows**. It is off by default.
+
+- It starts in a minimized window once the Windows user who runs the server signs in, not before. On a computer that nobody signs in to, use Docker instead.
+- If you move the `.exe` or download a newer one, start it once yourself, and Windows uses that one from then on.
+- Windows also lists it under **Startup apps** in Task Manager. Switch it off in the dashboard before you delete the server.
+
 ---
 
 ### Option C — Development / manual Node.js
@@ -108,7 +114,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
-| **Settings** | Org name, member tokens, the Discord bot and its posts (admin only) |
+| **Settings** | Org name, starting with Windows (`.exe` only), member tokens, the Discord bot and its posts (admin only) |
 
 ### Member approval
 
@@ -259,6 +265,8 @@ Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also en
 
 | Route | Body | Description |
 |---|---|---|
+| `GET /api/start-with-windows` | — | Whether the server can start with Windows, and whether it does |
+| `PATCH /api/start-with-windows` | `{ enabled }` | Turns that on or off. `409` if this isn't the Windows `.exe` |
 | `GET /api/wipe` | — | What a wipe would clear, optionally at `?wipedAt=`, and the last one if it can be undone |
 | `POST /api/wipe` | `{ wipedAt?, blueprints, ships }` | Clears blueprints from before a game wipe, and all ships |
 | `POST /api/wipe/undo` | — | Undoes the last wipe and has apps send everything again |

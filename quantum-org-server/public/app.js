@@ -255,6 +255,9 @@
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
+      const windows = await api('/api/start-with-windows');
+      el('windows-section').hidden = !windows.supported;
+      el('windows-start').checked = windows.enabled;
     } catch (e) { handleAuthError(e); }
   }
 
@@ -343,6 +346,18 @@
       e.target.checked = !on;
       if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
     }
+  });
+
+  document.getElementById('windows-start').addEventListener('change', async e => {
+    const on = e.target.checked;
+    e.target.disabled = true;
+    try {
+      await api('/api/start-with-windows', { method: 'PATCH', body: JSON.stringify({ enabled: on }) });
+      el('windows-status').textContent = on ? 'Saved. The server starts the next time you sign in.' : 'Saved. The server no longer starts by itself.';
+    } catch (err) {
+      e.target.checked = !on;
+      if (!handleAuthError(err)) el('windows-status').textContent = 'Not saved: ' + err.message;
+    } finally { e.target.disabled = false; }
   });
 
   const postRows = [...document.querySelectorAll('.post-row')].map(el => ({
