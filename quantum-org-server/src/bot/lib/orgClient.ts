@@ -64,6 +64,7 @@ export type AutomaticPost = { channelId: string; ids: number[] } & (
   | { category: 'summary'; items: WeeklySummary[] }
   | { category: 'blueprints'; items: { username: string; blueprints: string[] }[] }
   | { category: 'approvals'; items: MemberRequest[] }
+  | { category: 'reminders'; items: Operation[] }
 );
 
 export interface MemberRequest {

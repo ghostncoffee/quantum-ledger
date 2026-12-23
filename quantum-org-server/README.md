@@ -157,7 +157,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Members** | Approved members. Admins also see who is waiting and who was removed, and can add, approve, remove, restore, create personal tokens and delete someone's data |
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
-| **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
+| **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord. The bot reminds everyone who signed up |
 | **Settings** | Org name, the address members connect to, member tokens, anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
 
 ### Adding members

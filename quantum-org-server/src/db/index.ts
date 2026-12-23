@@ -201,5 +201,7 @@ async function migrate(): Promise<void> {
     .catch(() => { /* column already exists — safe to ignore */ });
   await db.run('ALTER TABLE members ADD COLUMN discord_id TEXT')
     .catch(() => { /* column already exists — safe to ignore */ });
+  await db.run('ALTER TABLE ops ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0')
+    .catch(() => { /* column already exists — safe to ignore */ });
   await db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_members_discord ON members(discord_id)');
 }

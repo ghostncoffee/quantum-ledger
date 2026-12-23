@@ -23,6 +23,7 @@ async function main(): Promise<void> {
   const app = express().use(express.json(), requireAuth);
   app.use('/upload', (await import('./upload')).default);
   app.use('/settings', (await import('./settings')).default);
+  app.use('/ops', (await import('./ops')).default);
   app.use('/discord', requireAdmin, (await import('./discord')).default);
   const server = express().use('/api', app).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -110,6 +111,40 @@ async function main(): Promise<void> {
     { metric: 'payout', unit: 'UEC', username: 'ana', value: 5000 },
   ]);
   await call('POST', '/discord/posted', { ids: posts[0].ids });
+  assert.deepEqual(await poll(), []);
+
+  // Everyone who signed up for an operation is reminded once, half an hour before, with every other post off.
+  for (const category of ['summary', 'blueprints', 'approvals']) await call('PATCH', '/discord', { [category]: { enabled: false, channelId: null } });
+  const plan = async (minutes: number, ...signups: string[]) => {
+    const at = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+    const { id } = (await call('POST', '/ops', { title: 'Ore run', startsAt: at(minutes), endsAt: at(minutes + 60), roles: [{ name: 'Crew', slots: null }] })).body;
+    await call('PATCH', `/ops/${id}`, { channelId: '33', messageId: '44', eventId: null });
+    for (const user of signups) await signUp(id, user);
+    return id as string;
+  };
+  const signUp = (id: string, user: string) => call('PUT', `/ops/${id}/signups/${user}`, { name: `user${user}`, roleIndex: 0 });
+  const startIn = (id: string, minutes: number) =>
+    db.run('UPDATE ops SET starts_at = ? WHERE id = ?', [new Date(Date.now() + minutes * 60_000).toISOString(), id]);
+
+  const op = await plan(60, '5', '6');
+  await plan(20, '5'); // planned too late for a reminder
+  await startIn(op, 31);
+  assert.deepEqual(await poll(), []);
+  await startIn(op, 29);
+  posts = await poll();
+  assert.deepEqual(posts.map((p: any) => [p.category, p.channelId, p.items[0].signups.map((s: any) => s.discordId)]), [['reminders', '33', ['5', '6']]]);
+  await call('DELETE', `/ops/${op}/signups/6`);
+  posts = await poll(); // not confirmed yet, so it's offered again, without who left
+  assert.deepEqual(posts[0].items[0].signups.map((s: any) => s.discordId), ['5']);
+  await call('POST', '/discord/posted', { ids: posts[0].ids });
+  assert.deepEqual(await poll(), []);
+
+  const [cancelled, started, empty] = [await plan(60, '5'), await plan(60, '5'), await plan(60)];
+  for (const id of [cancelled, started, empty]) await startIn(id, 29);
+  assert.equal((await poll()).length, 2); // nobody signed up for the third
+  await call('POST', `/ops/${cancelled}/cancel`);
+  await startIn(started, -1); // the bot was offline until after the start
+  await signUp(empty, '5');
   assert.deepEqual(await poll(), []);
 
   // The dashboard gets the bot's channels. Members don't see any of it in the org settings.

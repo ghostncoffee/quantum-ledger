@@ -5,6 +5,7 @@ import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from '../lib/logger';
 import { isPostChannel, POST_PERMISSIONS } from './lib/postChannel';
+import { buildReminder } from './ops';
 import { registerCommands } from './register';
 import { buildRequests } from './requests';
 
@@ -112,12 +113,16 @@ function listChannels(client: Client<true>): BotChannel[] {
 async function send(client: Client<true>, post: AutomaticPost): Promise<void> {
   const channel = client.channels.cache.get(post.channelId);
   if (!channel?.isSendable()) throw new Error('the channel is gone or the bot cannot see it');
+  if (post.category === 'reminders') {
+    for (const message of buildReminder(post.items[0])) await channel.send(message);
+    return;
+  }
   // Names come from members' apps, so never let one ping anybody.
   const content = post.category === 'approvals' ? buildRequests(post.items) : { embeds: [buildEmbed(post)] };
   await channel.send({ ...content, allowedMentions: { parse: [] } });
 }
 
-function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' }>): EmbedBuilder {
+function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' | 'reminders' }>): EmbedBuilder {
   const embed = new EmbedBuilder().setColor(EMBED_COLOR).setFooter({ text: 'Quantum Org Server' }).setTimestamp();
 
   switch (post.category) {

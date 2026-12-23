@@ -5,8 +5,10 @@ import {
 import { fetchLinkedMember, joinOp, leaveOp, Operation, OrgServerError, setOpShip } from './lib/orgClient';
 import { plain, truncate } from './lib/format';
 import { EMBED_COLOR } from './lib/labels';
+import { config } from './config';
 
 const NO_SHIP = 'none';
+const MENTIONS_PER_MESSAGE = 60; // a message holds 2000 characters
 
 /** Discord shows this in each reader's own time zone. */
 export const discordTime = (iso: string, style: string) => `<t:${Math.floor(Date.parse(iso) / 1000)}:${style}>`;
@@ -52,6 +54,20 @@ export function buildOp(op: Operation) {
     ),
   );
   return { embeds: [embed], components };
+}
+
+/** Pings everyone who signed up, and nobody else. Only a very large operation needs more than one message. */
+export function buildReminder(op: Operation) {
+  const link = `https://discord.com/channels/${config.guildId}/${op.channelId}/${op.messageId}`;
+  const messages = [];
+  for (let i = 0; i < op.signups.length; i += MENTIONS_PER_MESSAGE) {
+    const users = op.signups.slice(i, i + MENTIONS_PER_MESSAGE).map((s) => s.discordId);
+    messages.push({
+      content: `⏰ **${plain(op.title)}** starts ${discordTime(op.startsAt, 'R')}: ${link}\n${users.map((id) => `<@${id}>`).join(' ')}`,
+      allowedMentions: { users },
+    });
+  }
+  return messages;
 }
 
 const displayName = (interaction: ButtonInteraction) =>

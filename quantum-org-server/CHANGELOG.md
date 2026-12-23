@@ -15,11 +15,10 @@ All notable changes to Quantum Org Server will be documented here.
 - **Anonymous fleet:** hides who owns which ship, while everyone still sees how many of each the org has. Switch it on under **Settings**, or any member can turn it on for the whole org in version 2.1 of their app. It works with ships from older apps too. While it is on, `/ship` shows no owners, and `/me` and **Bring a ship** don't list anyone's ships. See [Anonymous fleet](README.md#anonymous-fleet)
 - **Settings in Discord**, for officers: `/settings show` lists the current settings, `/settings posts` switches an automatic post on in the channel you use it in, or off, and `/settings anonymous-fleet` hides or shows who owns the org's ships
 - `/wipe undo` in Discord undoes the last game wipe
+- **Operation reminders:** the Discord bot pings everyone who signed up for an operation 30 minutes before it starts, in the channel with the sign-up
 
 ### Changed
 - `/wipe` in Discord is now `/wipe clear`
-
-### Changed
 - Request limits count each member with a personal token separately. Members with the shared token are still counted by IP address
 - **Behind an HTTPS proxy, set `TRUST_PROXY`** to its address, or members with the shared token share one limit. The dashboard tells you when it is missing
 

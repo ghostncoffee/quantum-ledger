@@ -70,6 +70,8 @@ Before approving a `/link` request, check that the person really is that member.
 
 `/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar, unless the [fleet is anonymous](README.md#anonymous-fleet). Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
 
+Half an hour before the start, the bot pings everyone who signed up, once, in the same channel. An operation planned less than half an hour ahead gets no reminder. If the bot is offline at that moment, the reminder comes when it is back, unless the operation has started by then.
+
 ## Automatic posts
 
 The bot can post a weekly summary, new blueprint unlocks, and requests from people waiting for approval. Each has its own on/off switch and channel under **Settings**, or with `/settings posts` in the channel you want, and all are off to begin with. See [Discord posts](README.md#discord-posts) for when each one is sent.
