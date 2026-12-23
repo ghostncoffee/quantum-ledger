@@ -196,8 +196,8 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           <strong className="text-slate-400">How long it is kept:</strong> sessions for 90 days unless your org
           changes that, and the activity feed for 30 days. Your all-time totals, blueprints and ships stay on the server.
           Turning this off stops new uploads but doesn't remove what was already sent. To have it deleted, leave the org
-          with the button below, or ask your org's officers. Ships sent under a random code are removed when you turn this off, or a month after the app last
-          reached the server. Messages already posted in Discord stay there.
+          with the button below, or ask your org's officers. Ships sent under a random code are removed when you turn this
+          off, or a month after the app last reached the server. Messages already posted in Discord stay there.
         </p>
       </div>
     </SettingsSection>

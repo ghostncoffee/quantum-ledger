@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     const { status, body } = await call('POST', '/clan/leave');
     assert.equal(status, 409);
     assert.match(body.error, message);
-    if (!asked) assert.match(body.error, /still on the server/);
+    if (!asked) assert.match(body.error, /Nothing was deleted this time/);
     assert.equal(log.includes('DELETE membership'), asked);
     const after = await saved();
     for (const key of ['clanSyncEnabled', 'clanServerUrl', 'clanAuthToken']) assert.equal(after[key], before[key]);
