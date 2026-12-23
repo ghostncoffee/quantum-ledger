@@ -6,22 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { backupApi, type PickedBackup } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { saveFile } from '@/lib/files';
+import { toDay } from '@/lib/profit';
 import { fmtDatetime } from '@/lib/utils';
-
-/** Hands a file to the user, who is asked where to save it. */
-function saveFile(file: Blob, name: string) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  // Not right away, because the download still has to read it.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
-
-function today(): string {
-  const now = new Date();
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-}
 
 export function BackupSettings() {
   const qc = useQueryClient();
@@ -35,7 +22,7 @@ export function BackupSettings() {
   const save = useMutation({
     meta: { showsOwnError: true },
     mutationFn: backupApi.file,
-    onSuccess: file => saveFile(file, `Quantum-Ledger-backup-${today()}.db`),
+    onSuccess: file => saveFile(file, `Quantum-Ledger-backup-${toDay(new Date())}.db`),
   });
   const pick = useMutation({
     meta: { showsOwnError: true },

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { DayTotals } from './profit';
 
 // X-Quantum-Ledger marks requests as coming from the app itself — the server
 // rejects API requests without it (see server/src/index.ts) so a malicious
@@ -290,11 +291,19 @@ export const backupApi = {
 };
 
 // Accounting / Ledger
+export type ExportKind = 'runs' | 'accounting';
+export interface CsvFormat { separator: ',' | ';'; decimal: ',' | '.' }
+
 export const accountingApi = {
   list: (params?: Record<string, unknown>) => get('/accounting', params),
   summary: (params?: Record<string, unknown>) => get('/accounting/summary', params),
   breakdown: (params?: Record<string, unknown>) => get('/accounting/breakdown', params),
   runsReport: (params?: Record<string, unknown>) => get('/accounting/runs', params),
+  days: (gameId: number): Promise<DayTotals[]> => get('/accounting/days', { gameId }),
+  /** How spreadsheets on this computer read a CSV file. */
+  exportFormat: (): Promise<CsvFormat> => get('/accounting/export'),
+  exportCsv: (kind: ExportKind, gameId: number, format: CsvFormat): Promise<Blob> =>
+    api.get(`/accounting/export/${kind}`, { params: { gameId, ...format }, responseType: 'blob' }).then(r => r.data, readBlobError),
   create: (d: unknown) => post('/accounting', d),
   update: (id: number, d: unknown) => put(`/accounting/${id}`, d),
   remove: (id: number) => del(`/accounting/${id}`),

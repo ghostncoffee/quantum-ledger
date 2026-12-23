@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
+import { ExportModal } from '@/components/ExportModal';
+import { ProfitCharts } from '@/components/ProfitCharts';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { cn, fmtCurrency, fmtLabel, fmtDatetime, profitColor, findStarCitizenGame } from '@/lib/utils';
 import { useBalanceChanges, type BalanceChange } from '@/hooks/useTelemetry';
-import { Plus, Trash2, BookOpen } from 'lucide-react';
+import { Plus, Trash2, BookOpen, Download } from 'lucide-react';
 
 const LEDGER_TYPES = ['income', 'expense', 'investment', 'crew_payout'] as const;
 const INCOME_CATS = ['mining_sale', 'trading_sale', 'contract', 'crafting_sale', 'other'];
@@ -140,6 +142,7 @@ function NewEntryModal({ open, onClose, defaultGameId }: { open: boolean; onClos
 export function Accounting() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: gamesApi.list });
   const scGame = findStarCitizenGame(games as any[]);
@@ -151,7 +154,7 @@ export function Accounting() {
 
   const remove = useMutation({
     mutationFn: (id: number) => accountingApi.remove(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['ledger'] }); qc.invalidateQueries({ queryKey: ['accounting-summary'] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['ledger'] }); qc.invalidateQueries({ queryKey: ['accounting-summary'] }); qc.invalidateQueries({ queryKey: ['runs-report'] }); },
   });
 
   const curr = scGame?.currency || 'UEC';
@@ -166,7 +169,8 @@ export function Accounting() {
           <p className="text-sm text-slate-500 mt-0.5">Full ledger & P&L</p>
         </div>
         <div className="flex gap-2">
-              <Button onClick={() => setNewOpen(true)}><Plus size={15} /> Add Entry</Button>
+          {scGameId && <Button variant="secondary" onClick={() => setExportOpen(true)}><Download size={15} /> Export…</Button>}
+          <Button onClick={() => setNewOpen(true)}><Plus size={15} /> Add Entry</Button>
         </div>
       </div>
 
@@ -178,6 +182,8 @@ export function Accounting() {
         <StatCard label="Crew Payouts" value={fmtCurrency(totals.total_crew_payouts, curr)} />
         <StatCard label="Net Profit" value={fmtCurrency(totals.net, curr)} trend={totals.net >= 0 ? 'up' : 'down'} />
       </div>
+
+      {scGameId && <ProfitCharts gameId={scGameId} currency={curr} />}
 
       {/* Per-run P&L */}
       <Card>
@@ -238,6 +244,7 @@ export function Accounting() {
       </Card>
 
       <NewEntryModal open={newOpen} onClose={() => setNewOpen(false)} defaultGameId={scGameId} />
+      {exportOpen && scGameId && <ExportModal gameId={scGameId} kind="accounting" onClose={() => setExportOpen(false)} />}
     </div>
   );
 }

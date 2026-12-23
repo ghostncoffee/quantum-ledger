@@ -64,6 +64,8 @@ app.whenReady().then(async () => {
   // Data lives in the OS user-data folder so it survives app updates
   const dataDir = path.join(app.getPath('userData'), 'data');
   process.env.DATA_DIR = dataDir;
+  // For CSV exports: the region decides how Excel reads them, not the language
+  process.env.SYSTEM_LOCALE = app.getSystemLocale();
 
   const isPackaged = app.isPackaged;
 

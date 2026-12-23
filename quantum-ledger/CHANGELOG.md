@@ -2,6 +2,15 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.2.0] — unreleased
+
+### Added
+- **Profit charts** on Accounting: your profit per day, week, month or year, and which activity and which ship earn the most per hour. Pick all time or a shorter period. The charts use the same totals as the rest of the app, including mission payouts linked to runs
+- **Export to CSV,** with **Export…** on Accounting and All Runs: open your runs, or everything that counts in your totals, in Excel or Google Sheets. The app writes the file the way your computer's Excel reads it, so it also opens in columns with Dutch or German settings
+
+### Fixed
+- What you marked as paid to crew now comes off a run's profit in **P&L by Run** and on the dashboard. The Crew column always showed 0. Your total net profit already counted it
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version.

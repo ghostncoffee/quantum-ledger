@@ -21,7 +21,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Locations** | What you have stored, waiting or due at each place |
-| **Accounting** | Full ledger, run P&L reports, expense tracking |
+| **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
 | **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
@@ -156,6 +156,22 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
   - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
   - Payouts from test versions or from before your last full wipe are left out, and payouts from the log or your balance are never sent to the org server.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
+
+---
+
+## Profit charts and CSV export
+
+**Accounting** shows your profit over time, and which activity and ship earn the most per hour. Pick a period above the charts.
+
+- All time adds up to the net profit at the top of the page. A crew payout counts on the day its run ended.
+- Profit per hour is all profit of the finished runs divided by all their hours. A run without an end time, or without a ship in the ship chart, is left out.
+- What you paid for cargo isn't subtracted from a trading run's profit, so trading looks better than it is.
+
+**Export…** on Accounting or All Runs saves a CSV file with your runs, or with everything that counts in your totals. In the accounting file costs are negative, so the amounts add up to your net profit.
+
+- **Excel:** open the file. The app picks the signs your computer uses, such as semicolons and a decimal comma with Dutch settings. For another computer, change **Number format** first.
+- **Google Sheets:** use **File → Import**. If amounts look wrong, choose the number format of the sheet's own country (**File → Settings → Locale**).
+- Text that starts with `=`, `+`, `-` or `@` gets a `'` in front, so that it can't run as a formula.
 
 ---
 

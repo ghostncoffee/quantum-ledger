@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { localDay, parseTime } from './time';
 
 // Star Citizen only sometimes logs "Awarded 28375 aUEC", and never says for which
 // mission. Without that line, the balance from telemetry shows the same money. Either
@@ -20,14 +21,6 @@ const BALANCE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const SAME_MONEY_MS = 24 * 60 * 60 * 1000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
-// Times are stored both as ISO and in SQLite's own format, which is UTC without saying so.
-const parseTime = (t: string) => Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(t) ? `${t.replace(' ', 'T')}Z` : t);
-
-/** The player's own calendar day, as entries added by hand have. */
-function localDay(ms: number): string {
-  const d = new Date(ms);
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-}
 
 export async function savePayout(gameId: number, ts: number, noticeId: number, amount: number): Promise<void> {
   await db.run(
