@@ -69,7 +69,7 @@ export function WipeModal({ gameId, wipedAt: known, initial, onClose }: WipeModa
     <Modal open onClose={onClose} title="Clear data after a game wipe">
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); clear.mutate(); }}>
         {versions.length > 0 && (
-          <Field label="Which game version brought the wipe?" hint="From your game logs. Blueprints from older versions won't come back.">
+          <Field label="Which game version brought the wipe?" hint="From your game logs. Fills in the date you first started it.">
             <select value={version} onChange={e => pickVersion(e.target.value)}>
               <option value="">I'll enter a date</option>
               {versions.map(v => <option key={v.version} value={v.since}>{v.version}, first started {fmtDatetime(v.since)}</option>)}

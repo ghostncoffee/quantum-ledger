@@ -45,6 +45,8 @@ async function main(): Promise<void> {
   await send('POST', '/inventory', { gameId: otherGame, item: 'Tritanium', quantity: 5 });
   await db.run(`INSERT INTO blueprints (game_id, product_name, discovered_at) VALUES
     (?, 'Before', '2026-01-01T00:00:00.000Z'), (?, 'After', '2026-02-01 00:00:00')`, [gameId, gameId]);
+  // The same as below, or the test fails when the clock moves on to the next second in between.
+  await db.run("UPDATE vehicles SET added_at = (SELECT added_at FROM inventory LIMIT 1)");
   const original = await dump();
 
   // ── What would go ──
