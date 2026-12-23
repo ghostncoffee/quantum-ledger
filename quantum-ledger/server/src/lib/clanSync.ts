@@ -581,8 +581,6 @@ export type Membership =
   | { canLeave: true; username: string; orgName: string }
   | { canLeave: false; error: string };
 
-const STILL_THERE = 'Nothing was deleted, and your data is still on the server.';
-
 /** Asks the server whose token this is. It has to be the server from the settings, because the address may have been edited since. */
 async function checkMembership(config: ClanSyncConfig): Promise<Membership> {
   const no = (error: string): Membership => ({ canLeave: false, error });
@@ -649,10 +647,10 @@ export const leaveOrg = (): Promise<{ ok: true } | { ok: false; error: string }>
   const config = await loadClanSyncConfig({ evenIfOff: true });
   if (!config) return failed("The app isn't connected to an org.");
   const member = await checkMembership(config);
-  if (!member.canLeave) return failed(`${member.error} ${STILL_THERE}`);
+  if (!member.canLeave) return failed(`${member.error} Nothing was deleted this time.`);
 
   // First, because the server can't tell whose code it is, and the token stops working below.
-  if (!await withdrawFleetCode(config)) return failed(`The server stopped answering. ${STILL_THERE}`);
+  if (!await withdrawFleetCode(config)) return failed('The server stopped answering before it deleted your data. Try again in a minute.');
   try {
     const res = await fetch(`${config.serverUrl}/api/membership`, {
       method: 'DELETE',
