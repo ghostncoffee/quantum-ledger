@@ -1,9 +1,12 @@
-import { ChatInputCommandInteraction, EmbedBuilder, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonInteraction, ButtonStyle, ChatInputCommandInteraction, EmbedBuilder, MessageFlags,
+  PermissionFlagsBits, SlashCommandBuilder,
+} from 'discord.js';
 import { config } from '../config';
 import { plain } from '../lib/format';
 import { EMBED_COLOR } from '../lib/labels';
 import { officerProblem } from '../lib/officer';
-import { fetchOrgSettings, fetchPostSettings, PostCategory, savePostSetting } from '../lib/orgClient';
+import { fetchOrgSettings, fetchPostSettings, OrgSettings, PostCategory, savePostSetting, setAnonymousFleet } from '../lib/orgClient';
 import { isPostChannel, POST_PERMISSIONS } from '../lib/postChannel';
 
 const POSTS: Record<PostCategory, string> = {
@@ -26,6 +29,14 @@ export const data = new SlashCommandBuilder()
       .addStringOption((o) =>
         o.setName('switch').setDescription('On posts it in the channel you use this in').setRequired(true)
           .addChoices({ name: 'On, in this channel', value: 'on' }, { name: 'Off', value: 'off' })),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('anonymous-fleet')
+      .setDescription('Choose whether the org\'s ships show who owns them')
+      .addStringOption((o) =>
+        o.setName('switch').setDescription('On hides the owners').setRequired(true)
+          .addChoices({ name: 'On, hide owners', value: 'on' }, { name: 'Off', value: 'off' })),
   );
 // As with /members: hidden from everyone else, unless officers are recognised by a role Discord can't check.
 if (!config.officerRoleId) data.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
@@ -37,7 +48,11 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     return;
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  await (interaction.options.getSubcommand() === 'posts' ? changePost(interaction) : show(interaction));
+  switch (interaction.options.getSubcommand()) {
+    case 'posts': return changePost(interaction);
+    case 'anonymous-fleet': return changeAnonymousFleet(interaction);
+    default: return show(interaction);
+  }
 }
 
 async function show(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -51,6 +66,7 @@ async function show(interaction: ChatInputCommandInteraction): Promise<void> {
     .setColor(EMBED_COLOR)
     .addFields(
       { name: 'Automatic posts', value: `${postLines.join('\n')}\nChange these with \`/settings posts\`.` },
+      { name: 'Anonymous fleet', value: `${describeFleet(org)}\nChange this with \`/settings anonymous-fleet\`.` },
       {
         name: 'Only in the dashboard',
         value: [
@@ -89,4 +105,45 @@ async function changePost(interaction: ChatInputCommandInteraction): Promise<voi
     ? ` The first one comes <t:${Math.floor(Date.parse((await fetchPostSettings()).nextSummaryAt) / 1000)}:F>.`
     : '';
   await interaction.editReply(`**${name}** is on, in this channel.${next}`);
+}
+
+/** Members can ask for this too, and the fleet stays anonymous while anyone does. */
+function describeFleet({ anonymousFleet, anonymousFleetMembers: members }: OrgSettings): string {
+  if (anonymousFleet === 'true') return 'On for the org.';
+  if (!members) return 'Off.';
+  return `Off for the org, but owners stay hidden because ${members === 1 ? '1 member has' : `${members} members have`} it on in their app.`;
+}
+
+async function changeAnonymousFleet(interaction: ChatInputCommandInteraction): Promise<void> {
+  if (interaction.options.getString('switch', true) === 'off') {
+    await setAnonymousFleet(false);
+    await interaction.editReply(`**Anonymous fleet:** ${describeFleet(await fetchOrgSettings())}`);
+    return;
+  }
+  if ((await fetchOrgSettings()).anonymousFleet === 'true') {
+    await interaction.editReply('**Anonymous fleet** is already on for the org.');
+    return;
+  }
+  await interaction.editReply({
+    content: '**Hide who owns the org\'s ships?**\nThis deletes the owner names stored on the org server. The ships themselves stay.',
+    components: [new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId('settings:anonymous-fleet:on').setLabel('Hide owners').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId('settings:cancel').setLabel('Cancel').setStyle(ButtonStyle.Secondary),
+    )],
+  });
+}
+
+export async function handleSettingsButton(interaction: ButtonInteraction): Promise<void> {
+  const problem = officerProblem(interaction); // they may have lost the role since
+  if (problem) {
+    await interaction.reply({ content: problem, flags: MessageFlags.Ephemeral });
+    return;
+  }
+  await interaction.deferUpdate();
+  if (interaction.customId !== 'settings:anonymous-fleet:on') {
+    await interaction.editReply({ content: 'Nothing was changed.', components: [] });
+    return;
+  }
+  await setAnonymousFleet(true);
+  await interaction.editReply({ content: '**Anonymous fleet** is on. The stored owner names are deleted.', components: [] });
 }

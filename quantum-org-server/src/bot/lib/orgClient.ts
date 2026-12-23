@@ -53,6 +53,13 @@ export interface PostSetting {
   channelId: string | null;
 }
 
+export interface OrgSettings {
+  clanName: string;
+  personalTokensOnly: string; // 'true' or 'false', like the next one
+  anonymousFleet: string;
+  anonymousFleetMembers: number; // how many have it on themselves
+}
+
 export type AutomaticPost = { channelId: string; ids: number[] } & (
   | { category: 'summary'; items: WeeklySummary[] }
   | { category: 'blueprints'; items: { username: string; blueprints: string[] }[] }
@@ -154,7 +161,8 @@ export const fetchPostSettings = () =>
   get<{ posts: Record<PostCategory, PostSetting>; nextSummaryAt: string }>('/api/discord');
 export const savePostSetting = (category: PostCategory, setting: PostSetting) =>
   request('PATCH', '/api/discord', { [category]: setting });
-export const fetchOrgSettings = () => get<{ clanName: string; personalTokensOnly: string }>('/api/settings');
+export const fetchOrgSettings = () => get<OrgSettings>('/api/settings');
+export const setAnonymousFleet = (anonymousFleet: boolean) => request('PATCH', '/api/settings', { anonymousFleet });
 
 export const fetchMembers = () => request<Member[]>('GET', '/api/members?status=all&limit=500');
 export const fetchRequests = () => request<MemberRequest[]>('GET', '/api/requests');

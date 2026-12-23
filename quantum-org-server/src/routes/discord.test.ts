@@ -149,6 +149,28 @@ async function main(): Promise<void> {
   assert.match(shown, /Weekly summary: off\\nBlueprint unlocks: on, in <#33>\\nApproval requests: on, in <#22>/);
   assert.match(shown, /Officer role: <@&2>/);
 
+  // Hiding ship owners asks first, and showing them doesn't.
+  const { handleSettingsButton } = await import('../bot/commands/settings');
+  const press = async (customId: string, roles = ['2']) => {
+    let reply: any;
+    const answer = async (r: any) => { reply = r; };
+    await handleSettingsButton({
+      guildId: '1', member: { roles }, memberPermissions: null, customId, deferUpdate: async () => {}, reply: answer, editReply: answer,
+    } as any);
+    return reply.content;
+  };
+  const anonymous = async () => (await call('GET', '/settings')).body.anonymousFleet;
+  const hide = { subcommand: 'anonymous-fleet', switch: 'on' };
+  const confirm = (await settings(hide)).components[0].components[0].data.custom_id;
+  assert.match(await press(confirm, []), /Only officers/);
+  assert.match(await press('settings:cancel'), /Nothing was changed/);
+  assert.equal(await anonymous(), 'false');
+  assert.match(await press(confirm), /is on/);
+  assert.equal(await anonymous(), 'true');
+  assert.match(await settings(hide), /already on/);
+  assert.match(await settings({ ...hide, switch: 'off' }), /Off\./);
+  assert.equal(await anonymous(), 'false');
+
   // The bot's own settings are checked, and its token is never sent back.
   assert.equal((await call('PATCH', '/discord/bot', { token: 'nonsense' })).status, 400);
   assert.equal((await call('PATCH', '/discord/bot', { timeZone: 'Mars/Olympus' })).status, 400);
