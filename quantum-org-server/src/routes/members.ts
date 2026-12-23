@@ -5,9 +5,11 @@ import { config } from '../config/env';
 import { db } from '../db';
 import { routeError } from '../lib/routeError';
 import { logger } from '../lib/logger';
+import { appOf } from '../lib/appVersions';
 import { hasToken, issueToken, revokeToken } from '../lib/memberTokens';
 import { allowNameStatement, deleteMember } from '../lib/deleteMember';
-import { anonymousFleetShips, isFleetAnonymous } from '../lib/anonymousFleet';
+import { lookUpShips, shipCargo, shipType } from '../lib/catalogue';
+import { orgShips } from '../lib/orgLists';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
@@ -50,7 +52,7 @@ router.get('/', async (req, res) => {
         LIMIT ? OFFSET ?`,
       params,
     );
-    res.json(rows);
+    res.json(res.locals.isAdmin ? rows.map(row => ({ ...row, ...appOf(row.id) })) : rows);
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -58,29 +60,7 @@ router.get('/', async (req, res) => {
 // Nobody is listed as an owner while the fleet is anonymous.
 router.get('/ships', async (_req, res) => {
   try {
-    if (await isFleetAnonymous()) {
-      res.json((await anonymousFleetShips()).map(ship => ({ ...ship, owners: [] })));
-      return;
-    }
-    const rows = await db.all(`
-      SELECT sh.name, sh.type, m.username,
-             COALESCE(MAX(sh.scu_capacity), 0) AS scu_capacity,
-             COUNT(*) AS count
-      FROM member_ships sh
-      JOIN members m ON sh.member_id = m.id
-      WHERE m.status = 'approved'
-      GROUP BY sh.name, m.id
-      ORDER BY count DESC, m.username
-    `);
-    const ships = new Map<string, any>();
-    for (const { name, type, username, scu_capacity, count } of rows) {
-      const ship = ships.get(name) ?? { name, type, scu_capacity: 0, count: 0, owners: [] };
-      ship.scu_capacity = Math.max(ship.scu_capacity, scu_capacity);
-      ship.count += count;
-      ship.owners.push({ username, count });
-      ships.set(name, ship);
-    }
-    res.json([...ships.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)));
+    res.json((await orgShips()).ships);
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -181,7 +161,11 @@ router.get('/:username', async (req, res) => {
       ),
     ]);
 
-    res.json({ ...member, sessionCounts, recentActivity, ships });
+    await lookUpShips(ships.map(ship => ship.name));
+    res.json({
+      ...member, sessionCounts, recentActivity,
+      ships: ships.map(ship => ({ ...ship, type: shipType(ship), scu_capacity: shipCargo(ship) })),
+    });
   } catch (e: unknown) { routeError(res, e); }
 });
 

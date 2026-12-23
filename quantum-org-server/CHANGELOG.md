@@ -2,6 +2,30 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [2.2.0] — 2026-12-23
+
+### Before you update
+- **Members can stay on version 2.0 or 2.1 of the app.** What they share still arrives. Ask those on 2.0 to update: that version loses sessions and blueprints it logs while the server is off, and can send ships marked Not set back after a game wipe
+- **Don't go back to a 2.0 server while members hide which ships are theirs.** Version 2.1 of the app then sends those ships under their name. Version 2.2 waits instead
+- **The server now contacts the [Star Citizen Wiki](https://api.star-citizen.wiki)** to download lists of ships and blueprints. It sends nothing about your org. If the server has no internet access, everything else works, but nearly all blueprints are listed under Other
+- The database doesn't change, so coming from 2.1 the server saves no new copy. If you come from 2.0, read **Before you update** under 2.1.0 below too
+- **Not fully tested yet:** the new Discord buttons and `/panel` have only been checked against a stand-in for Discord. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
+
+### Added
+- **Categories for ships and blueprints in the dashboard:** buttons show one category at a time, and clicking a column heading sorts by it. This also works for what members uploaded before, and for members on older apps. Salvage, medical, support (refuelling and repair) and racing ships are no longer under Other
+- **Buttons in Discord:** `/fleet` and `/blueprint` have a button for each category, and **Previous** and **Next** instead of ending in "…and 40 more". `/leaderboard` has buttons for the board and the period. If you press a button on someone else's message, you get your own copy that only you see
+- **`/panel`** in Discord, for officers: posts a message with buttons for the fleet, blueprints, leaderboard and operations in the channel you use it in. Only the person who presses a button sees the answer. The bot needs no new permissions
+- **Members see the org's ships and blueprints in their app,** on its new Org page. It shows what the dashboard already shows them, only works for approved members, and leaves out ship owners while the fleet is anonymous. Apps ask only when a member opens the page or refreshes it, and get an empty answer if nothing changed. Members need version 2.2 of the app
+- **Members can leave by themselves:** version 2.2 of the app has **Leave org…** under **Settings → Org sync**. It deletes everything the server stores about them, like **Delete data** in the dashboard, and the ships they sent under a code. It needs a personal token, because the shared one doesn't show who is asking. Those members still have to ask an officer
+- **See who has an old app:** officers see each member's app version under **Members** in the dashboard, and who should update. The server doesn't save it, so after a restart it fills in again as members use their app. Apps before 2.2 show as "2.1 or older" once they upload something
+
+### Changed
+- `/blueprint` without a name lists at most five members for each blueprint. `/blueprint <name>` shows everyone who has it
+- Types and cargo of ships that are newer than the server, and all blueprint categories, come from the wiki's lists. The server downloads those at most once a week, and sooner when a member has a ship or blueprint that isn't in them
+
+### Fixed
+- Ships written without their "Mk", such as Constellation Andromeda or Zeus CL, are recognised and show their type and cargo
+
 ## [2.1.1] — 2026-12-23
 
 The first full release of 2.1. If you come from 2.0, read **Before you update** under 2.1.0 below: everything there is part of this version. If you already run the 2.1.0 Docker image, update to this one.

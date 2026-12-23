@@ -13,7 +13,7 @@ async function main(): Promise<void> {
   // Stand-in org server that records uploads, next to the real routes.
   const uploads: any[] = [];
   const app = express().use(express.json());
-  app.post('/api/upload/session', (req, res) => { uploads.push(req.body); res.json({}); });
+  app.post('/api/upload/session', (req, res) => { uploads.push(req.body); res.json({ ok: true }); });
   app.use('/hauling', (await import('./hauling')).default);
   app.use('/mining', (await import('./mining')).default);
   app.use('/salvage', (await import('./salvage')).default);

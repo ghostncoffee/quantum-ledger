@@ -1,4 +1,6 @@
 import axios from 'axios';
+import type { DayTotals } from './profit';
+import type { SellPrices } from './sellPrices';
 
 // X-Quantum-Ledger marks requests as coming from the app itself — the server
 // rejects API requests without it (see server/src/index.ts) so a malicious
@@ -112,7 +114,10 @@ export const craftingApi = {
   list: (params?: Record<string, unknown>) => get('/crafting/jobs', params),
   getForRun: (runId: number) => get(`/crafting/run/${runId}`),
   createJob: (d: unknown) => post('/crafting/jobs', d),
-  updateJob: (id: number, d: unknown) => put(`/crafting/jobs/${id}`, d),
+  materials: (params: Record<string, unknown>) => get('/crafting/materials', params),
+  materialNames: () => get('/crafting/material-names'),
+  finish: (id: number, d: unknown) => post(`/crafting/jobs/${id}/finish`, d),
+  undoFinish: (id: number) => post(`/crafting/jobs/${id}/undo`),
   removeJob: (id: number) => del(`/crafting/jobs/${id}`),
   addInput: (jobId: number, d: unknown) => post(`/crafting/jobs/${jobId}/inputs`, d),
   updateInput: (id: number, d: unknown) => put(`/crafting/inputs/${id}`, d),
@@ -289,22 +294,50 @@ export const backupApi = {
   undo: () => post('/backup/undo'),
 };
 
+// Deleting everything the app keeps on this computer
+export type LocalData = { canDelete: false } | { canDelete: true; folder: string; contents: BackupContents };
+export const localDataApi = {
+  get: (): Promise<LocalData> => get('/local-data'),
+  /** Closes the app. */
+  delete: (reopen: boolean) => post('/local-data/delete', { reopen }),
+};
+
 // Accounting / Ledger
+export type ExportKind = 'runs' | 'accounting';
+export interface CsvFormat { separator: ',' | ';'; decimal: ',' | '.' }
+
 export const accountingApi = {
   list: (params?: Record<string, unknown>) => get('/accounting', params),
   summary: (params?: Record<string, unknown>) => get('/accounting/summary', params),
   breakdown: (params?: Record<string, unknown>) => get('/accounting/breakdown', params),
   runsReport: (params?: Record<string, unknown>) => get('/accounting/runs', params),
+  days: (gameId: number): Promise<DayTotals[]> => get('/accounting/days', { gameId }),
+  /** How spreadsheets on this computer read a CSV file. */
+  exportFormat: (): Promise<CsvFormat> => get('/accounting/export'),
+  exportCsv: (kind: ExportKind, gameId: number, format: CsvFormat): Promise<Blob> =>
+    api.get(`/accounting/export/${kind}`, { params: { gameId, ...format }, responseType: 'blob' }).then(r => r.data, readBlobError),
   create: (d: unknown) => post('/accounting', d),
   update: (id: number, d: unknown) => put(`/accounting/${id}`, d),
   remove: (id: number) => del(`/accounting/${id}`),
+};
+
+// Sell prices
+export const pricesApi = {
+  sell: (): Promise<SellPrices> => get('/prices/sell'),
 };
 
 // Clan server (proxied through local server — auth token never reaches the client)
 export const clanApi = {
   members: () => get('/clan/members'),
   blueprints: () => get('/clan/blueprints'),
+  org: () => get('/clan/org'),
+  versionNotice: (): Promise<{ blocked: boolean; text: string } | null> => get('/clan/version-notice'),
+  membership: (): Promise<Membership> => get('/clan/membership'),
+  leave: () => post('/clan/leave'),
+  disconnect: () => post('/clan/disconnect'),
 };
+/** Whether the org server can delete this member's data on request, and if not, why. */
+export type Membership = { canLeave: true; username: string; orgName: string } | { canLeave: false; error: string };
 
 // Game telemetry
 export const telemetryApi = {

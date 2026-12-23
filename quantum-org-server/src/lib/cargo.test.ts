@@ -41,7 +41,13 @@ async function main(): Promise<void> {
   await call('/upload/hangar', { username: 'ana', ships }); // from an app before 2.1.1
   assert.deepEqual(await fleet(), [['400i', 'multi', 42], ['Mystery', 'other', 0]]);
   await call('/upload/hangar', { username: 'ana', ships, cargo_checked: true }); // someone typed these in
-  assert.deepEqual(await fleet(), [['400i', 'other', 8], ['Mystery', 'other', 8]]);
+  assert.deepEqual(await fleet(), [['400i', 'multi', 8], ['Mystery', 'other', 8]]); // "other" gives way to a known type
+
+  // Version 2.1.1 of the app has no salvage or racing, and version 2.2 sends them.
+  await call('/upload/hangar', { username: 'ana', cargo_checked: true, ships: [
+    { name: 'Vulture', type: 'other', scu_capacity: 12 }, { name: 'Mustang Gamma', type: 'combat', scu_capacity: 0 }, { name: 'M50', type: 'racing', scu_capacity: 0 },
+  ] });
+  assert.deepEqual(await fleet(), [['M50', 'racing', 0], ['Mustang Gamma', 'combat', 0], ['Vulture', 'salvage', 12]]);
   server.close();
   console.log('cargo: ok');
 }

@@ -294,6 +294,7 @@
       (isAdmin
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
           '<td>' + (m.has_token ? 'Yes' : '—') + '</td>' +
+          '<td>' + esc(m.app_version || '—') + '</td>' +
           '<td>' + button('pending', 'token', m.id, m.has_token ? 'Replace token' : 'Create token') +
             button('reject', 'remove', m.id, 'Remove') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
         : '')
@@ -301,6 +302,7 @@
     document.querySelectorAll('.admin-only').forEach(el => { el.hidden = !isAdmin; });
 
     refreshTokenAdvice(members);
+    showOldApps(members.filter(m => m.status === 'approved' && m.app_is_old).map(m => m.username));
 
     const removed = members.filter(m => m.status === 'rejected');
     document.getElementById('removed-section').hidden = !removed.length;
@@ -309,6 +311,14 @@
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       '<td>' + button('approve', 'restore', m.id, 'Restore') + button('reject', 'delete', m.id, 'Delete data') + '</td>'
     );
+  }
+
+  function showOldApps(names) {
+    const hint = document.getElementById('old-apps');
+    hint.hidden = !isAdmin || !names.length;
+    hint.textContent = 'Still on an older version of the app: ' +
+      names.slice(0, 10).join(', ') + (names.length > 10 ? ' and ' + (names.length - 10) + ' more' : '') +
+      '. What they share still arrives, but they miss what is new. Ask them to update.';
   }
 
   function renderDeleted({ count }) {
@@ -806,6 +816,72 @@
   boardMetric.addEventListener('change', refreshLeaderboard);
   boardPeriod.addEventListener('change', refreshLeaderboard);
 
+  // ── Ships and blueprints ───────────────────────────────────────────────────
+
+  // Turns "ship_weapon" into "Ship weapon".
+  const categoryLabel = c => { const words = String(c).replace(/_/g, ' '); return words.charAt(0).toUpperCase() + words.slice(1); };
+
+  // A table with a button for each category and headings that sort it. Keeps both when the data is refreshed.
+  function categoryTable({ id, nameKey, categoryKey, categories, sort, mapper }) {
+    const buttons = document.getElementById(id + '-categories');
+    const headings = document.querySelectorAll('#' + id + '-table th[data-sort]');
+    let rows = [];
+    let category = '';
+
+    function render() {
+      const count = c => rows.filter(r => r[categoryKey] === c).length;
+      const shown = categories.filter(c => count(c) || c === category);
+      const hadFocus = buttons.contains(document.activeElement);
+      buttons.hidden = shown.length < 2 && !category;
+      buttons.innerHTML = ['', ...shown].map(c =>
+        '<button type="button" data-category="' + esc(c) + '" aria-pressed="' + (c === category) + '">' +
+        esc(c ? categoryLabel(c) : 'All') + ' <small>' + (c ? count(c) : rows.length) + '</small></button>').join('');
+      if (hadFocus) buttons.querySelector('[aria-pressed="true"]').focus();
+
+      headings.forEach(th => {
+        if (th.dataset.sort === sort.key) th.setAttribute('aria-sort', sort.descending ? 'descending' : 'ascending');
+        else th.removeAttribute('aria-sort');
+      });
+      const byName = (a, b) => a[nameKey].localeCompare(b[nameKey], undefined, { numeric: true });
+      const order = (a, b) => (typeof a[sort.key] === 'number' ? a[sort.key] - b[sort.key] : String(a[sort.key]).localeCompare(String(b[sort.key]), undefined, { numeric: true }));
+      renderRows(id + '-table', id + '-empty', rows
+        .filter(r => !category || r[categoryKey] === category)
+        .sort((a, b) => order(a, b) * (sort.descending ? -1 : 1) || byName(a, b)), mapper);
+      if (rows.length) document.getElementById(id + '-empty').hidden = true; // that text is for when there is nothing at all
+    }
+
+    buttons.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (button) { category = button.dataset.category; render(); }
+    });
+    headings.forEach(th => th.querySelector('button').addEventListener('click', () => {
+      sort = { key: th.dataset.sort, descending: sort.key === th.dataset.sort && !sort.descending };
+      render();
+    }));
+    return { show(newRows) { rows = newRows; render(); } };
+  }
+
+  const shipsTable = categoryTable({
+    id: 'ships', nameKey: 'name', categoryKey: 'type', sort: { key: 'count', descending: true },
+    categories: ['combat', 'trading', 'mining', 'salvage', 'medical', 'support', 'racing', 'multi', 'other'], // ShipType in ships.ts
+    mapper: s =>
+      '<td>' + esc(s.name) + '</td>' +
+      '<td>' + esc(categoryLabel(s.type)) + '</td>' +
+      '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
+      '<td>' + esc(s.count) + '</td>' +
+      '<td>' + (s.owners.length ? esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) : '—') + '</td>',
+  });
+
+  const blueprintsTable = categoryTable({
+    id: 'blueprints', nameKey: 'product_name', categoryKey: 'category', sort: { key: 'product_name', descending: false },
+    categories: ['armour', 'weapon', 'attachment', 'ship_weapon', 'ship_component', 'ship_tool', 'other'], // BlueprintCategory in catalogue.ts
+    mapper: b =>
+      '<td>' + esc(b.product_name) + '</td>' +
+      '<td>' + esc(categoryLabel(b.category)) + '</td>' +
+      '<td>' + esc(b.owners) + '</td>' +
+      '<td>' + esc((b.members || []).join(', ')) + '</td>',
+  });
+
   // Runs every 5 min — members (all statuses), ships, blueprints, leaderboard
   async function refreshSlow() {
     try {
@@ -826,19 +902,8 @@
       renderOps(ops);
 
       document.getElementById('ships-anonymous').hidden = !settings.fleetIsAnonymous;
-      renderRows('ships-table', 'ships-empty', ships, s =>
-        '<td>' + esc(s.name) + '</td>' +
-        '<td>' + esc(s.type) + '</td>' +
-        '<td>' + (s.scu_capacity ? esc(s.scu_capacity) : '—') + '</td>' +
-        '<td>' + esc(s.count) + '</td>' +
-        '<td>' + (s.owners.length ? esc(s.owners.map(o => o.username + (o.count > 1 ? ' ×' + o.count : '')).join(', ')) : '—') + '</td>'
-      );
-
-      renderRows('blueprints-table', 'blueprints-empty', blueprints, b =>
-        '<td>' + esc(b.product_name) + '</td>' +
-        '<td>' + esc((b.members || []).length) + '</td>' +
-        '<td>' + esc((b.members || []).join(', ')) + '</td>'
-      );
+      shipsTable.show(ships);
+      blueprintsTable.show(blueprints.map(b => ({ ...b, owners: (b.members || []).length })));
     } catch (e) { handleAuthError(e); }
   }
 

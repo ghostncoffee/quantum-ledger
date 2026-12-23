@@ -1,9 +1,10 @@
 import { MathInput } from '@/components/ui/MathInput';
 import { useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { craftingApi, gamesApi, blueprintsApi, clanApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { FinishJobModal, fmtAmount, InStock, MATERIAL_LIST, MaterialNames, MaterialsPreview, UndoFinishButton, UndoneNotice, useRefreshCrafting } from '@/components/CraftingJob';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { formProblem } from '@/lib/formProblem';
 import { Badge } from '@/components/ui/Badge';
@@ -12,9 +13,10 @@ import { fmtCurrency, profitColor, findStarCitizenGame } from '@/lib/utils';
 import { Plus, Trash2, CheckCircle, ChevronRight } from 'lucide-react';
 
 export function Crafting() {
-  const qc = useQueryClient();
   const [jobForm, setJobForm] = useState({ outputItem: '', outputQuantity: '', estimatedValue: '' });
   const [inputForms, setInputForms] = useState<Record<number, { material: string; quantityRequired: string; costPerUnit: string }>>({});
+  const [finishing, setFinishing] = useState<any>(null);
+  const [undone, setUndone] = useState<any>(null);
   const [expandedJobs, setExpandedJobs] = useState<Record<number, boolean>>({});
 
   const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: gamesApi.list });
@@ -82,7 +84,7 @@ export function Crafting() {
       .map(g => ({ ...g, options: g.options.sort((a, b) => a.value.localeCompare(b.value)) }));
   }, [localBlueprints, defaultBlueprints, blueprintMatrix, clanBlueprints]);
 
-  const inv = () => qc.invalidateQueries({ queryKey: ['crafting-jobs'] });
+  const inv = useRefreshCrafting();
 
   const addJob = useMutation({
     mutationFn: (d: unknown) => craftingApi.createJob(d),
@@ -90,10 +92,6 @@ export function Crafting() {
   });
   const removeJob = useMutation({
     mutationFn: (id: number) => craftingApi.removeJob(id),
-    onSuccess: inv,
-  });
-  const completeJob = useMutation({
-    mutationFn: (id: number) => craftingApi.updateJob(id, { status: 'complete', completedAt: new Date().toISOString() }),
     onSuccess: inv,
   });
   const addInput = useMutation({
@@ -153,6 +151,7 @@ export function Crafting() {
             onChange={e => setJobForm(f => ({ ...f, estimatedValue: e.target.value }))}
           />
         </div>
+        <MaterialsPreview gameId={scGameId} item={jobForm.outputItem} quantity={jobForm.outputQuantity} currency={scGame?.currency ?? 'UEC'} />
         <SubmitButton
           className="mt-2"
           size="sm"
@@ -166,12 +165,17 @@ export function Crafting() {
               outputItem: jobForm.outputItem,
               outputQuantity: Number(jobForm.outputQuantity),
               estimatedValue: jobForm.estimatedValue ? Number(jobForm.estimatedValue) : undefined,
+              fillMaterials: true,
             }, { onSuccess: () => setJobForm(f => ({ ...f, outputItem: '', outputQuantity: '', estimatedValue: '' })) });
           }}
         >
           <Plus size={13} /> Create Job
         </SubmitButton>
       </Card>
+
+      <MaterialNames />
+      {finishing && <FinishJobModal job={finishing} onClose={() => setFinishing(null)} />}
+      {undone && <UndoneNotice undone={undone} />}
 
       {/* ── In-progress jobs ── */}
       {inProgress.length === 0 && completed.length === 0 && (
@@ -207,8 +211,8 @@ export function Crafting() {
                   </button>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <Badge label={job.status} />
-                    <Button size="sm" variant="secondary" onClick={() => completeJob.mutate(job.id)}>
-                      <CheckCircle size={12} /> Complete
+                    <Button size="sm" variant="secondary" onClick={() => { setUndone(null); setFinishing(job); }}>
+                      <CheckCircle size={12} /> Finish…
                     </Button>
                     <Button variant="danger" size="sm" onClick={() => removeJob.mutate(job.id)}>
                       <Trash2 size={12} />
@@ -244,7 +248,8 @@ export function Crafting() {
                         <thead>
                           <tr>
                             <Th>Material</Th>
-                            <Th>Qty req.</Th>
+                            <Th>Needed</Th>
+                            <Th>In inventory</Th>
                             <Th>Cost/unit</Th>
                             <Th>Total</Th>
                             <Th />
@@ -254,7 +259,8 @@ export function Crafting() {
                           {(job.inputs as any[]).map((inp: any) => (
                             <Tr key={inp.id}>
                               <Td>{inp.material}</Td>
-                              <Td>{inp.quantity_required}</Td>
+                              <Td>{fmtAmount(inp.quantity_required, inp.unit)}</Td>
+                              <Td><InStock needed={inp.quantity_required} inStock={inp.in_stock} unit={inp.unit} /></Td>
                               <Td className="text-slate-400">
                                 {inp.cost_per_unit != null ? fmtCurrency(inp.cost_per_unit, currency) : '—'}
                               </Td>
@@ -276,6 +282,7 @@ export function Crafting() {
                     <div className="flex gap-2 mt-2 flex-wrap">
                       <input
                         placeholder="Material"
+                        list={MATERIAL_LIST}
                         className="flex-1 min-w-[120px]"
                         value={inf.material}
                         onChange={ev => setInputForms(f => ({ ...f, [job.id]: { ...f[job.id], material: ev.target.value } }))}
@@ -354,9 +361,12 @@ export function Crafting() {
                         {margin != null ? fmtCurrency(margin, currency) : '—'}
                       </Td>
                       <Td>
-                        <Button variant="danger" size="sm" onClick={() => removeJob.mutate(job.id)}>
-                          <Trash2 size={12} />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <UndoFinishButton job={job} onUndone={setUndone} />
+                          <Button variant="danger" size="sm" onClick={() => removeJob.mutate(job.id)}>
+                            <Trash2 size={12} />
+                          </Button>
+                        </div>
                       </Td>
                     </Tr>
                   );

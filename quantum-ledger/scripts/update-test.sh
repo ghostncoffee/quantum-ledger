@@ -57,6 +57,7 @@ update() {
   else
     [ "$(api updates | field canInstall)" = true ] || fail "$name can't install the newest release"
     ! $is_new || fail "$name is already the newest release"
+    api crew -d '{"gameId":1,"name":"Still here"}' >/dev/null || fail "$name could not save anything"
     api updates/install -d '{}' >/dev/null || fail "$name refused to download the update"
     wait_for "$name did not finish the download" 300 is_ready
     if [ -n "${close_with:-}" ]; then
@@ -70,6 +71,8 @@ update() {
     wait_for "$name did not close" 30 is_down
     wait_for "$name did not open again" 180 is_up
     $is_new || fail "$name opened again without the update"
+    # The update runs the old version's uninstaller, which can also delete all data.
+    api crew | grep -q "Still here" || fail "$name lost its data in the update"
     sleep 5
     is_up || fail "the updated $name stopped by itself"
     echo "OK: $name updated itself"

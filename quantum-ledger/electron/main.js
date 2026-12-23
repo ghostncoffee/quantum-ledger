@@ -11,6 +11,26 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+// The user asked to delete everything, and the app closed for that. Must come before
+// anything in the folder is opened.
+if (app.isPackaged) {
+  const { finishDeletion } = require('./server-dist/lib/deleteData.js');
+  const folder = app.getPath('userData');
+  const deletion = finishDeletion(folder);
+  if (deletion?.left.length) {
+    dialog.showErrorBox('Some files could not be deleted', deletion.dataLeft
+      ? `Another program is using them:\n\n${deletion.left.join('\n')}\n\nClose that program and open Quantum Ledger again to delete the rest, or delete the files yourself.`
+      : `Your data is deleted, but these files are still there:\n\n${deletion.left.join('\n')}\n\nYou can delete them yourself.`);
+  }
+  if (deletion && (deletion.dataLeft || !deletion.reopen)) {
+    app.releaseSingleInstanceLock();
+    // Only works if it is empty by now.
+    try { fs.rmdirSync(folder); } catch { /* something is left, or the system removes its own file later */ }
+    app.exit(0);
+    process.exit(0);
+  }
+}
+
 // Windows only shows notifications from an app whose ID matches its Start menu
 // shortcut. The installer gives the shortcut the appId from package.json.
 app.setAppUserModelId('io.quantumledger.app');
@@ -64,6 +84,8 @@ app.whenReady().then(async () => {
   // Data lives in the OS user-data folder so it survives app updates
   const dataDir = path.join(app.getPath('userData'), 'data');
   process.env.DATA_DIR = dataDir;
+  // For CSV exports: the region decides how Excel reads them, not the language
+  process.env.SYSTEM_LOCALE = app.getSystemLocale();
 
   const isPackaged = app.isPackaged;
 

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import { appVersion, VERSION_HEADER } from './orgVersion';
 
 // Stand-in org server: records the uploads it accepts and answers with `status`.
 let status = 200;
@@ -18,7 +19,7 @@ const org = http.createServer((req, res) => {
     if (req.method === 'GET') { res.end('{}'); return; }
     requests.push(req.url!);
     if (status === 200) received.push({ url: req.url!, body: JSON.parse(body) });
-    res.writeHead(status).end('{}');
+    res.writeHead(status, { [VERSION_HEADER]: appVersion }).end('{"ok":true}');
   });
 });
 
@@ -65,7 +66,7 @@ async function main(): Promise<void> {
   ]);
   assert.equal(await waiting(), 0);
 
-  // An upload the server will never accept is dropped, so it can't hold up the rest.
+  // An upload that a server of the same version refuses is dropped, so it can't hold up the rest.
   reset(400);
   await syncSession(session(3));
   assert.equal(await waiting(), 0);

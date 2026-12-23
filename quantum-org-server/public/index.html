@@ -117,8 +117,9 @@
         </form>
         <p class="hint admin-only" id="add-hint" hidden>This approves them and creates their own token. With the Discord bot, people can also join with <code>/link</code>, and then get their token with <code>/token</code>.</p>
         <p class="err-text" id="add-error" role="alert"></p>
+        <p class="hint" id="old-apps" hidden></p>
         <table id="members-table">
-          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only">Actions</th></tr></thead>
+          <thead><tr><th>Username</th><th>Sessions</th><th>Ships</th><th>Last seen</th><th class="admin-only">Discord</th><th class="admin-only">Own token</th><th class="admin-only" title="What each member's app last said since this server started">App</th><th class="admin-only">Actions</th></tr></thead>
           <tbody></tbody>
         </table>
         <div class="empty" id="members-empty" hidden>No approved members yet.</div>
@@ -161,20 +162,35 @@
       <section class="panel tab-content" id="tab-ships">
         <h2>Org Hangar</h2>
         <p class="hint" id="ships-anonymous" hidden>The fleet is anonymous, so it doesn't show who owns which ship.</p>
+        <div class="categories" id="ships-categories" role="group" aria-label="Type"></div>
         <table id="ships-table">
-          <thead><tr><th>Ship</th><th>Type</th><th>SCU</th><th>Count</th><th>Owners</th></tr></thead>
+          <thead><tr>
+            <th data-sort="name"><button type="button">Ship</button></th>
+            <th data-sort="type"><button type="button">Type</button></th>
+            <th data-sort="scu_capacity"><button type="button">SCU</button></th>
+            <th data-sort="count"><button type="button">Count</button></th>
+            <th>Owners</th>
+          </tr></thead>
           <tbody></tbody>
         </table>
+        <p class="hint">Ship data: <a href="https://api.star-citizen.wiki" target="_blank" rel="noreferrer">Star Citizen Wiki</a></p>
         <div class="empty" id="ships-empty" hidden>No ships synced yet. Members need to sync their hangar from the offline tool.</div>
       </section>
 
       <!-- Blueprints -->
       <section class="panel tab-content" id="tab-blueprints">
         <h2>Org Blueprints</h2>
+        <div class="categories" id="blueprints-categories" role="group" aria-label="Category"></div>
         <table id="blueprints-table">
-          <thead><tr><th>Blueprint</th><th>Owners</th><th>Members</th></tr></thead>
+          <thead><tr>
+            <th data-sort="product_name"><button type="button">Blueprint</button></th>
+            <th data-sort="category"><button type="button">Category</button></th>
+            <th data-sort="owners"><button type="button">Owners</button></th>
+            <th>Members</th>
+          </tr></thead>
           <tbody></tbody>
         </table>
+        <p class="hint">Blueprint data: <a href="https://api.star-citizen.wiki" target="_blank" rel="noreferrer">Star Citizen Wiki</a></p>
         <div class="empty" id="blueprints-empty" hidden>No blueprints synced yet.</div>
       </section>
 

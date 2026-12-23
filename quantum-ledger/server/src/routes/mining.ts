@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
+import { REFINERY_FEES } from '../lib/totals';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { NOT_WIPED } from '../lib/wipe';
@@ -45,6 +46,7 @@ router.get('/run/:runId', async (req, res) => {
     const refiningJobs = await db.all(`
       SELECT rj.*,
         COALESCE(mb.label, me.raw_material) as source_label,
+        (SELECT f.fee FROM ${REFINERY_FEES} f WHERE f.id = rj.id) as fee,
         (SELECT COALESCE(SUM(s.total_revenue), 0) FROM sales s WHERE s.refining_job_id = rj.id) as sale_revenue
       FROM refining_jobs rj
       LEFT JOIN mining_entries me ON rj.mining_entry_id = me.id

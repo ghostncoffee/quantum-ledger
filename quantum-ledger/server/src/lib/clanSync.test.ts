@@ -14,15 +14,16 @@ let sentBlueprints: any[] = [];
 let requests = 0;
 let uploads: string[] = []; // who sent which ships
 let approved = true;
+let version = {}; // the header that says it, which servers before 2.2 don't send
 const org = http.createServer((req, res) => {
   requests++;
   let body = '';
   req.on('data', chunk => { body += chunk; });
   req.on('end', async () => {
-    if (req.method === 'GET') { res.end(JSON.stringify({ wipe })); return; }
+    if (req.method === 'GET') { res.end(JSON.stringify({ wipe, anonymousFleet: 'false' })); return; }
     if (req.url === '/api/upload/blueprints') {
       if (status === 200) sentBlueprints.push(...JSON.parse(body).blueprints);
-      res.writeHead(status).end('{}');
+      res.writeHead(status, version).end('{"ok":true}');
       return;
     }
     const hook = onRequest;
@@ -32,7 +33,7 @@ const org = http.createServer((req, res) => {
     if (status === 200) uploads.push(`${username}${stop ? ' stops' : ''}: ${ships.map((s: any) => s.name + (s.nickname ? ` "${s.nickname}"` : '')).join(', ')}`);
     if (ships.length) sentFields = Object.keys(ships[0]).sort();
     if (status === 200) received.push(ships.map((s: any) => s.name));
-    res.writeHead(status).end(username === 'me' ? JSON.stringify({ approved }) : '{}');
+    res.writeHead(status, version).end(JSON.stringify({ ok: true, ...(username === 'me' && { approved }) }));
   });
 });
 
@@ -40,6 +41,7 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
   const { queueHangarSync, flushUploads, orgWipe, settleOrgWipe, unsharedShips, startUploadRetry, stopUploadRetry, leaveAnonymousFleet } = await import('./clanSync');
+  const { appVersion, VERSION_HEADER } = await import('./orgVersion');
   await initDb();
   await new Promise<void>(resolve => org.listen(0, '127.0.0.1', resolve));
 
@@ -100,10 +102,12 @@ async function main(): Promise<void> {
   await flushUploads();
   assert.deepEqual(received, [[]]);
 
-  // An invalid list is dropped instead of being resent forever.
+  // A list that a server of the same version calls invalid is dropped instead of being resent forever.
   status = 400;
+  version = { [VERSION_HEADER]: appVersion };
   await queueHangarSync(game.id);
   assert.equal(await pending(), null);
+  version = {};
 
   // ── A wipe on the org server ──
   // Everything is sent again by itself, without in-game ships from before the wipe, and
@@ -251,7 +255,7 @@ async function main(): Promise<void> {
   await sync();
   const thirdCode = await code();
   uploads = [];
-  await leaveAnonymousFleet();
+  await leaveAnonymousFleet({ forNewServer: false });
   await set('clanSyncEnabled', 'false');
   await flushUploads();
   assert.deepEqual(uploads, [`${thirdCode} stops: `]);

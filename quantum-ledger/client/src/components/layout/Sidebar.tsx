@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { NewRunModal } from '@/pages/Runs';
 import {
   LayoutDashboard, Pickaxe, TrendingUp, Wrench, FileText,
   Package, MapPin, Users, Car, BookOpen, ChevronDown, Gamepad2,
-  FlaskConical, Recycle, Zap, List, Plus, Info,
+  FlaskConical, Recycle, Zap, List, Plus, Info, Building2,
 } from 'lucide-react';
+import { settingsApi } from '@/lib/api';
 import { cn, GITHUB_URL } from '@/lib/utils';
 import { TelemetryIndicator } from './TelemetryIndicator';
 import logoSvg from '@/assets/logo.svg';
@@ -58,6 +60,7 @@ export function Sidebar() {
   );
   const [runsOpen, setRunsOpen] = useState(isRunActive);
   const [newRunOpen, setNewRunOpen] = useState(false);
+  const { data: settings } = useQuery<any>({ queryKey: ['settings'], queryFn: settingsApi.get });
 
   useEffect(() => {
     if (isRunActive) setRunsOpen(true);
@@ -129,6 +132,7 @@ export function Sidebar() {
 
         <NavItem to="/crew"     icon={Users} label="Crew"     />
         <NavItem to="/vehicles" icon={Car}   label="Vehicles" />
+        {settings?.clanSyncEnabled === 'true' && <NavItem to="/org" icon={Building2} label="Org" />}
 
         <Divider />
 

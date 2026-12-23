@@ -64,6 +64,14 @@ export function About() {
           <ExternalLink href="https://github.com/Axiomancer/star-citizen-ledger">Star Citizen Ledger</ExternalLink>
           {' '}by Axiomancer.
         </p>
+        <p>
+          Ship and blueprint data comes from the{' '}
+          <ExternalLink href="https://api.star-citizen.wiki">Star Citizen Wiki</ExternalLink>.
+        </p>
+        <p>
+          Sell prices are reported by players and come from{' '}
+          <ExternalLink href="https://uexcorp.space">UEX</ExternalLink>.
+        </p>
       </Card>
 
       <p className="text-xs text-slate-500">

@@ -163,8 +163,8 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Overview** | Org stats (last 7 days) + a leaderboard for sessions, payout, hauling, contracts, mining, salvage or refining |
 | **Activity** | Incoming activity feed (last 50 entries) |
 | **Members** | Approved members. Admins also see who is waiting and who was removed, and can add, approve, remove, restore, create personal tokens and delete someone's data |
-| **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
-| **Blueprints** | Blueprint catalogue with owner count and member list |
+| **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners. Filter by type, or click a heading to sort |
+| **Blueprints** | Blueprint catalogue with category, owner count and member list. Categories come from the [Star Citizen Wiki](https://api.star-citizen.wiki), which the server asks at most once a week, or once a day while a member has a ship or blueprint it doesn't know |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord. The bot reminds everyone who signed up |
 | **Settings** | Org name, starting with Windows (`.exe` only), the address members connect to, member tokens, anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
 
@@ -187,8 +187,12 @@ This is for servers that accept the shared token. When a member connects the des
 
 **Delete data** erases a member for good, for example when they ask you to. It deletes their sessions, activity, all-time totals, ships, blueprints, operation sign-ups, Discord link and personal token, and can't be undone.
 
+**Leaving:** members with a personal token can delete their own data the same way, with **Leave org…** under **Settings → Org sync** in version 2.2 of their app. It also removes the ships they sent under a code. Members on the shared token have to ask you, because it doesn't show who is asking. The server never tells you who left; they are just no longer in the list.
+
+After both:
+
 - Their app may still be syncing, so the server refuses uploads under that name from then on. It keeps only a hash of the name for this, not the name itself.
-- To let them back in, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
+- To let them back in, use **Add member** if they need a personal token, type their name under **Deleted Members**, or approve their `/link` request in Discord. They start from nothing.
 - The copies the server saved before updates are deleted too, because they still hold their data.
 - Some copies are out of the server's reach: messages already posted in Discord, your own backups of the data folder, and names in the server's log output. If they never linked their Discord account, operation sign-ups they made under their Discord name stay too.
 
@@ -217,7 +221,7 @@ That member's app sends its ships under a random code, such as `anonymous#123456
 - Nicknames of ships are deleted. They come back when a member's app next sends its ships.
 - Once nobody asks for it any more, owners come back by themselves.
 - An app repeats its code every day. After 30 days without, the server drops the code and its ships, so an uninstalled app doesn't keep the fleet anonymous forever.
-- **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days.
+- **Delete data** can't find ships sent under a code. The member's own app takes them back the next time it connects, or they go after those 30 days. If the member leaves from their app instead, it takes them back right away.
 
 **What it doesn't do:** it hides owners from members, officers and Discord, not from whoever runs the server. To replace a member's earlier list, the server has to recognise it, so it stores those ships under a hash of the member's id, made with `FLEET_KEY` from the data folder's `.env`. Someone with both that key and the database can work out the owners, and someone who watches the traffic or changes the server's code can see who sends a code. If only one member uses a code, they are also the only one without ships under their own name. The server keeps ship uploads out of its log by name, and clears deleted ship lists from the database file. Your own backups from before still name owners. The copies the server made before updates don't.
 
@@ -302,7 +306,8 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/stats/clan` | `period=today\|week\|month\|all_time` | Org-wide activity summary |
 | `/api/stats/member/:username` | — | Session and activity counts for one approved member |
 | `/api/stats/activity/recent` | `limit` | Recent activity log entries |
-| `/api/blueprints` | — | Blueprint catalogue with per-blueprint member list |
+| `/api/blueprints` | — | Blueprint catalogue with each blueprint's category and member list |
+| `/api/org` | `username` | What the app's Org page shows: `orgName`, `fleetIsAnonymous`, `ships` and `blueprints`, the last two as in `/api/members/ships` and `/api/blueprints`. Only for approved members. `username` says who is asking when the shared token is used. Send the `ETag` back as `If-None-Match` to get an empty `304` if nothing changed |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
 | `/api/leaderboard/activity` | `period`, `limit` | Top members by activity events |
 | `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |
@@ -344,6 +349,13 @@ Every field is optional. The bot restarts with the new settings.
 ```
 
 Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also ends the member's personal token.
+
+### Leaving (`/api/membership`)
+
+| Route | Description |
+|---|---|
+| `GET /api/membership` | The `username` that the personal token belongs to. `null` for the shared and the admin token |
+| `DELETE /api/membership` | Deletes everything stored about that member, for good, and blocks their name. `403` without a personal token |
 
 ### Other routes (*admin*)
 
@@ -406,3 +418,9 @@ These `node-cron` jobs run automatically in the background:
 | Jobs | node-cron |
 | Packaging | Docker (Linux/VPS) · `@yao-pkg/pkg` (Windows exe) |
 | Dashboard | Vanilla HTML + CSS + JS (no build step) |
+
+---
+
+## Credits
+
+Ship and blueprint data comes from the [Star Citizen Wiki](https://api.star-citizen.wiki) (api.star-citizen.wiki).

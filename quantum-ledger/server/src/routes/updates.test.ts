@@ -9,7 +9,7 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { initDb } = await import('../db');
   await initDb();
-  const { isNewer } = await import('../lib/updateCheck');
+  const { isNewer } = await import('../lib/version');
 
   assert.equal(isNewer('2.0.1', '2.0.0'), true);
   assert.equal(isNewer('2.10.0', '2.9.9'), true);

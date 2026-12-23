@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
+import { LogOut } from 'lucide-react';
+import { LeaveOrgModal } from '@/components/LeaveOrgModal';
+import { OrgVersionNotice } from '@/components/OrgVersionNotice';
 import { SettingsSection } from '@/components/SettingsSection';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
@@ -31,6 +34,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   const [authToken, setAuthToken] = useState('');
   const [askedAbout, setAskedAbout] = useState('');
   const [anonymous, setAnonymous] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     setEnabled(savedEnabled);
@@ -60,6 +64,8 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       setAuthToken('');
       qc.invalidateQueries({ queryKey: ['settings'] });
       qc.invalidateQueries({ queryKey: ['crew'] });
+      qc.invalidateQueries({ queryKey: ['org-version'] });
+      qc.removeQueries({ queryKey: ['org'] }); // it may be another org now, or another token
     },
   });
 
@@ -98,7 +104,15 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
         <>Connected to {save.data.orgName}. If you're new there, an officer has to approve you before your org sees anything.</>
       )}
       error={save.error && (problem?.unencrypted ? null : problem?.error ?? 'Failed to save org sync settings.')}
+      footer={(leaving || (hasToken && savedUrl)) && ( // stays while the dialog shows its result
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Button type="button" variant="danger" onClick={() => setLeaving(true)}><LogOut size={15} /> Leave org…</Button>
+          <span className="text-slate-400">Deletes what your org's server stores about you, and disconnects the app.</span>
+          {leaving && <LeaveOrgModal onClose={() => setLeaving(false)} onLeft={() => save.reset()} />}
+        </div>
+      )}
     >
+      {savedEnabled && <OrgVersionNotice />}
       {!savedEnabled && (
         <div className="rounded-lg border border-[#1e2d4f] bg-[#0f1629] p-3 text-sm text-slate-300">
           <p className="font-medium text-slate-200">Your org gives you what goes in here</p>
@@ -176,18 +190,18 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           <strong className="text-slate-400">What is shared:</strong> your handle, blueprints and ships, and
           your completed mining, salvage, refining, hauling and contract sessions with their materials, costs
           and payouts. That includes run names, labels, client names, and the places and notes you type on hauls. Your
-          balance and your check-in and refinery locations are never sent.
+          balance and your check-in and refinery locations are never sent. The app also tells the server which version it is.
         </p>
         <p>
-          <strong className="text-slate-400">Who sees it:</strong> anyone with access to your org's server. If
+          <strong className="text-slate-400">Who sees it:</strong> anyone with access to your org's server, and members on the <strong>Org</strong> page of their app. If
           your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
         </p>
         <p>
           <strong className="text-slate-400">How long it is kept:</strong> sessions for 90 days unless your org
           changes that, and the activity feed for 30 days. Your all-time totals, blueprints and ships stay on the server.
-          Turning this off stops new uploads but doesn't remove what was already sent. To have it deleted, ask your org's
-          officers. Ships sent under a random code are removed when you turn this off, or a month after the app last
-          reached the server. Messages already posted in Discord stay there.
+          Turning this off stops new uploads but doesn't remove what was already sent. To have it deleted, leave the org
+          with the button below, or ask your org's officers. Ships sent under a random code are removed when you turn this
+          off, or a month after the app last reached the server. Messages already posted in Discord stay there.
         </p>
       </div>
     </SettingsSection>

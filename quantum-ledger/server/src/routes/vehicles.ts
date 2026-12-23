@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { getShipMatrix } from '../lib/shipMatrix';
+import { allShips, lookUpShips, shipCargo, shipType } from '../lib/catalogue';
 import { queueHangarSync } from '../lib/clanSync';
-import { findShip } from '../lib/ships';
 
 const router = Router();
 
@@ -12,23 +11,21 @@ const toOrigin = (value: unknown) => (value === 'pledge' || value === 'in_game' 
 
 router.get('/', async (req, res) => {
   try {
-    const { gameId, type } = req.query;
+    const { gameId } = req.query;
     let q = 'SELECT v.*, g.name as game_name FROM vehicles v LEFT JOIN games g ON v.game_id = g.id WHERE v.wipe_id IS NULL';
     const args: unknown[] = [];
     if (gameId) { q += ' AND v.game_id = ?'; args.push(gameId); }
-    if (type) { q += ' AND v.type = ?'; args.push(type); }
     q += ' ORDER BY v.name';
     const vehicles = await db.all(q, args);
-    // 0 means that nobody entered an amount. Stays null for ships that aren't known.
-    res.json(vehicles.map(v => ({ ...v, scu_capacity: v.scu_capacity || (findShip(v.name)?.scu ?? null) })));
+    await lookUpShips(vehicles.map(v => v.name));
+    res.json(vehicles.map(v => ({ ...v, type: shipType(v), scu_capacity: shipCargo(v) })));
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// GET /vehicles/ship-matrix — proxies & caches the Star Citizen Wiki ship matrix
-// so the client can enrich tracked vehicles with Foci/Cargo/Crew without CORS issues.
+// GET /vehicles/ship-matrix — the Star Citizen Wiki's list of ships, with their foci and crew
 router.get('/ship-matrix', async (_req, res) => {
   try {
-    res.json(await getShipMatrix());
+    res.json(await allShips());
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -40,6 +37,7 @@ router.post('/hangar', async (req, res) => {
     return res.status(400).json({ error: 'gameId and ships[] required' });
   }
   try {
+    await lookUpShips(ships.map(ship => String(ship.name ?? '')));
     await db.run("DELETE FROM vehicles WHERE game_id = ? AND origin IS NOT 'in_game'", [gameId]);
 
     let count = 0;
@@ -48,7 +46,7 @@ router.post('/hangar', async (req, res) => {
       if (!name) continue;
       await db.run(
         "INSERT INTO vehicles (name, type, game_id, notes, nickname, origin, added_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
-        [name, findShip(name)?.type ?? 'other', gameId, notes ?? null, nickname ?? null, toOrigin(origin)]
+        [name, shipType({ name, type: 'other' }), gameId, notes ?? null, nickname ?? null, toOrigin(origin)]
       );
       count++;
     }

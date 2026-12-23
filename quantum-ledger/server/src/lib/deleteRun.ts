@@ -1,7 +1,8 @@
 import { db } from '../db';
 import { MISSION_INCOME } from './payouts';
+import { RUN_COSTS, RUN_FEES, RUN_SALES } from './totals';
 
-interface StockChange {
+export interface StockChange {
   id: number;
   item: string;
   from: number;
@@ -20,8 +21,9 @@ export interface RunDeletion {
   ledgerEntries: number;
 }
 
-interface Transaction {
+export interface Transaction {
   run_id: number | null;
+  crafting_job_id?: number | null;
   type: string;
   quantity: number;
   unit_cost: number | null;
@@ -34,19 +36,19 @@ const JOBS = `SELECT id FROM refining_jobs
 // Sales made on the Refining page have no run, only a refining job, which is deleted with the run.
 const SALES = `FROM sales WHERE run_id = ? OR (run_id IS NULL AND refining_job_id IN (${JOBS}))`;
 
-/** Only stock that a run brought in changes an item's average cost. */
-const changesCost = (t: Transaction) => t.type === 'in' && t.run_id != null && (t.unit_cost ?? 0) > 0;
+/** Only stock that a run or a crafting job brought in changes an item's average cost. */
+const changesCost = (t: Transaction) => t.type === 'in' && (t.run_id != null || t.crafting_job_id != null) && (t.unit_cost ?? 0) > 0;
 
-const round = (n: number) => Math.round(n * 1e6) / 1e6;
+export const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /**
- * What an item's stock would be if the run had never touched it. Its history is walked back to
- * the start, then forward again without the run, so stock is never taken below zero.
+ * What an item's stock would be if a run or crafting job had never touched it. Its history is walked
+ * back to the start, then forward again without the changes that `isUndone` picks, so stock is never taken below zero.
  */
-export function stockWithoutRun(
+export function stockWithout(
   current: { quantity: number; unitCost: number | null },
   history: Transaction[],
-  runId: number,
+  isUndone: (t: Transaction) => boolean,
 ): { quantity: number; unitCost: number | null } {
   let quantity = current.quantity;
   let cost = current.unitCost ?? 0;
@@ -59,7 +61,7 @@ export function stockWithoutRun(
   quantity = Math.max(0, quantity);
 
   for (const t of history) {
-    if (t.run_id === runId) continue;
+    if (isUndone(t)) continue;
     if (t.type !== 'in') { quantity = Math.max(0, quantity - t.quantity); continue; }
     const after = quantity + t.quantity;
     if (changesCost(t)) cost = (cost * quantity + t.quantity * t.unit_cost!) / after;
@@ -67,30 +69,36 @@ export function stockWithoutRun(
   }
 
   // A cost of nothing or less means it was edited by hand since, so the walk back can't be trusted.
-  const costChanged = history.some(t => t.run_id === runId && changesCost(t));
+  const costChanged = history.some(t => isUndone(t) && changesCost(t));
   return {
     quantity: round(quantity),
     unitCost: costChanged && quantity > 0 && cost > 1e-6 ? round(cost) : current.unitCost,
   };
 }
 
-async function stockChanges(runId: number): Promise<StockChange[]> {
+/** What undoing everything a run or crafting job did to the stock would change. */
+export async function stockChanges(column: 'run_id' | 'crafting_job_id', id: number): Promise<StockChange[]> {
   const items = await db.all(
     `SELECT id, item, quantity, unit_cost FROM inventory
-     WHERE id IN (SELECT inventory_id FROM inventory_transactions WHERE run_id = ?) ORDER BY item`,
-    [runId],
+     WHERE id IN (SELECT inventory_id FROM inventory_transactions WHERE ${column} = ?) ORDER BY item`,
+    [id],
   );
   const changes: StockChange[] = [];
   for (const i of items) {
     const history = await db.all(
-      'SELECT run_id, type, quantity, unit_cost FROM inventory_transactions WHERE inventory_id = ? ORDER BY id',
+      'SELECT run_id, crafting_job_id, type, quantity, unit_cost FROM inventory_transactions WHERE inventory_id = ? ORDER BY id',
       [i.id],
     );
-    const to = stockWithoutRun({ quantity: i.quantity, unitCost: i.unit_cost }, history as Transaction[], runId);
+    const to = stockWithout({ quantity: i.quantity, unitCost: i.unit_cost }, history as Transaction[], t => t[column] === id);
     changes.push({ id: i.id, item: i.item, from: i.quantity, to: to.quantity, unitCost: to.unitCost });
   }
   return changes;
 }
+
+export const setStock = (s: StockChange) => ({
+  sql: "UPDATE inventory SET quantity = ?, unit_cost = ?, updated_at = datetime('now') WHERE id = ?",
+  args: [s.to, s.unitCost, s.id],
+});
 
 /** What deleting a run would do to sales, totals and stock, or null if there is no such run. */
 export async function previewRunDeletion(runId: number): Promise<RunDeletion | null> {
@@ -101,7 +109,7 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
     `SELECT COUNT(*) AS count, COALESCE(SUM(total_revenue), 0) AS total ${SALES}`, [runId, runId, runId]);
   // The same income as the Accounting summary counts
   const income =
-    await sum('SELECT COALESCE(SUM(total_revenue), 0) AS total FROM sales WHERE run_id = ?')
+    await sum(`SELECT COALESCE(SUM(s.total_revenue), 0) AS total FROM ${RUN_SALES('?')}`)
     + await sum(`SELECT COALESCE(SUM(agreed_payout + COALESCE(bonus_payout, 0)), 0) AS total
                  FROM hauling_jobs WHERE run_id = ? AND status = 'delivered'`)
     + await sum(`SELECT COALESCE(SUM((agreed_payout + COALESCE(bonus_payout, 0))
@@ -111,11 +119,11 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
     sales: { count: Number(sales.count), total: Number(sales.total) },
     totals: {
       income,
-      expenses: await sum('SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE run_id = ?'),
+      expenses: await sum(`SELECT ${RUN_COSTS('?1')} AS total`),
       crewPayouts: await sum(
         'SELECT COALESCE(SUM(actual_payout), 0) AS total FROM run_crew WHERE run_id = ? AND payout_settled = 1'),
     },
-    stock: (await stockChanges(runId)).filter(s => s.from !== s.to),
+    stock: (await stockChanges('run_id', runId)).filter(s => s.from !== s.to),
     missions: {
       count: await sum(`SELECT COUNT(*) AS total FROM missions m JOIN ledger_entries le ON le.id = m.ledger_entry_id
                         WHERE m.run_id = ? AND le.type = 'income'`),
@@ -130,20 +138,24 @@ export async function previewRunDeletion(runId: number): Promise<RunDeletion | n
 
 /** Deletes a run with everything recorded on it, and undoes what it did to the stock. */
 export async function deleteRun(runId: number): Promise<void> {
-  const stock = await stockChanges(runId);
+  const stock = await stockChanges('run_id', runId);
   await db.batch([
     { sql: `DELETE ${SALES}`, args: [runId, runId, runId] },
     // A sale on another run keeps its income there.
     { sql: `UPDATE sales SET refining_job_id = NULL WHERE refining_job_id IN (${JOBS})`, args: [runId, runId] },
-    ...stock.map(s => ({
-      sql: "UPDATE inventory SET quantity = ?, unit_cost = ?, updated_at = datetime('now') WHERE id = ?",
-      args: [s.to, s.unitCost, s.id],
-    })),
+    ...stock.map(setStock),
     { sql: 'DELETE FROM inventory_transactions WHERE run_id = ?', args: [runId] },
     // Without this they would lose their run but still count in the totals.
     { sql: 'DELETE FROM expenses WHERE run_id = ?', args: [runId] },
     { sql: 'UPDATE missions SET run_id = NULL WHERE run_id = ?', args: [runId] },
     { sql: 'UPDATE ledger_entries SET run_id = NULL WHERE run_id = ?', args: [runId] },
+    // A session shared with other runs loses this run's part of its fee, so the others don't pay for it.
+    {
+      sql: `UPDATE refinery_sessions SET total_cost = total_cost - p.part
+            FROM (SELECT f.session_id, SUM(f.session_part) AS part FROM ${RUN_FEES('?')} GROUP BY f.session_id) p
+            WHERE p.session_id = refinery_sessions.id`,
+      args: [runId],
+    },
     // Refinery sessions that would be left with no jobs. The rest keep their other jobs.
     {
       sql: `DELETE FROM refinery_sessions

@@ -1,6 +1,6 @@
 # Quantum Ledger
 
-> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details and checking for new versions.
+> A free, local-first desktop app for tracking your Star Citizen economy — hauling contracts, mining runs, trading, refining, salvage, blueprints, crew payouts and more. Your data is stored on your machine and no account is required, with optional sync to a self-hosted org server. It works offline, apart from looking up ship and blueprint details, getting sell prices and checking for new versions.
 
 See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
@@ -16,17 +16,19 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
 | **Salvaging** | Haul tracking, commit hauls to stations |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
-| **Crafting** | Job + input materials with blueprint selection, optional inventory deduction |
+| **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
+| **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
 | **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
-| **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name |
+| **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Locations** | What you have stored, waiting or due at each place |
-| **Accounting** | Full ledger, run P&L reports, expense tracking |
+| **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
 | **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
+| **Org** | With org sync on: your org's ships and blueprints by category, and who has them |
 
 ---
 
@@ -54,7 +56,7 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 >
-> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-4.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-5.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
 
 ### Back up and restore
 
@@ -66,6 +68,21 @@ To move to a new PC, install the app there, click **Restore…** and pick the fi
 - **Your org's auth token and the telemetry passphrase aren't in the file.** On a new PC, org sync and telemetry stay off until you enter them again. On a PC where they are already set up, those settings stay as they are.
 - **The file isn't encrypted.** Anyone who has it can read your runs, crew names and accounting.
 - A backup from an older version works in a newer one, but one from a newer version may need you to update first.
+
+### Delete all local data
+
+**Settings → Delete all local data** removes everything the app keeps on this computer: your data, the copies it made by itself, settings, tokens, and downloaded lists and updates. It first shows what goes and offers a backup. Then the app closes, deletes it, and either opens again empty or stays closed.
+
+| You use | To remove the app with its data |
+|---|---|
+| Windows installer | Uninstall it as usual, and tick **Delete all my data** when it asks. The tick is off by default. An update or a silent uninstall never deletes your data |
+| Windows portable, Linux, macOS | Delete the data in Settings first and choose **Close the app**. Then delete the app, or remove the `.deb` package |
+
+- **This can't be undone** without a backup.
+- **What stays:** Star Citizen's own files, backups you saved in another folder, and what was already sent to your org's server. [Leave your org](#leave-your-org) first to have that deleted too.
+- A backup you saved in the app's own folder is deleted with it. On Windows that folder is `%APPDATA%\Quantum Ledger`.
+- The installed and portable versions share their data, so deleting it in one deletes it for both.
+- If you open the app again, it finds the blueprints in your game's logs again.
 
 ### New versions
 
@@ -159,6 +176,43 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 
 ---
 
+## Profit charts and CSV export
+
+**Accounting** shows your profit over time, and which activity and ship earn the most per hour. Pick a period above the charts.
+
+- All time adds up to the net profit at the top of the page. A crew payout counts on the day its run ended, and cargo you bought on the day its run started.
+- Profit per hour is all profit of the finished runs divided by all their hours. A run without an end time, or without a ship in the ship chart, is left out.
+- What you paid for cargo counts as an expense of the run right away, so a run with unsold cargo shows a lower profit until you sell it.
+- Sales and fees on the Refining page count in the run that the ore came from. If one refinery job has ore from several runs, each pays for its part.
+
+**Export…** on Accounting or All Runs saves a CSV file with your runs, or with everything that counts in your totals. In the accounting file costs are negative, so the amounts add up to your net profit.
+
+- **Excel:** open the file. The app picks the signs your computer uses, such as semicolons and a decimal comma with Dutch settings. For another computer, change **Number format** first.
+- **Google Sheets:** use **File → Import**. If amounts look wrong, choose the number format of the sheet's own country (**File → Settings → Locale**).
+- Text that starts with `=`, `+`, `-` or `@` gets a `'` in front, so that it can't run as a formula.
+
+---
+
+## Ship and blueprint lists
+
+Types, cargo and categories come from lists of the [Star Citizen Wiki](https://api.star-citizen.wiki). The app downloads them when it starts, at most once a week. If you have a ship or blueprint that isn't in them, it looks again, at most once a day. It sends nothing about you or your data. As with any website, the wiki sees your IP address.
+
+The lists are kept in the app's data folder and stay in use when the wiki can't be reached. The cargo and type of ships that the app already knows were checked by hand, so the wiki doesn't change them. The wiki has no blueprints for scopes and some other weapon attachments, so the app recognises those by their name. Any other blueprint that the wiki doesn't have is listed under **Other**.
+
+---
+
+## Crafting
+
+Pick a blueprint on the **Crafting** page, or type its name on a run's **Crafting** tab. The materials it needs appear next to what is in your inventory, and are added to the job when you create it. They come from the Star Citizen Wiki. You can remove materials and add your own, also for items the wiki doesn't know.
+
+**Finish…** shows what would change in your inventory: the materials that are taken out, and the crafted item that is added. Untick what you don't want. If you have less than a job needs, only what is there is taken out. **Undo** puts the job back in progress and your inventory back as it was. Deleting a finished job leaves your inventory alone.
+
+- Give items in your inventory the same name as in the game. Refined material and ore are different things, so `Iron (ore)` doesn't count as `Iron`.
+- Refined materials are counted in SCU and hand-mined gems such as Hadanite in pieces, so enter those amounts in your inventory.
+- The cost of materials shows on the job, but isn't an expense in **Accounting**. What you paid for them already counted when you bought them.
+
+---
+
 ## Importing your hangar
 
 **Vehicles → Import HangarXPLOR .json** loads your pledged ships from the [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) browser extension.
@@ -204,9 +258,11 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Each checked-in mining bag or salvage haul, delivered haul, completed contract and finished refining job is uploaded immediately in the background.
 - Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
-- Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
-- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
+- Anyone with access to the org's server can see what you share, and members see your ships and blueprints on the **Org** page of their app. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
+- The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until you [leave the org](#leave-your-org) or an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent.
 - **Hide who owns which ship** sends your ships under a random code instead of your handle, and without their nicknames. While you or anyone else in the org has it on, the server hides the owner of every ship, and only shows how many of each the org has. Whoever runs the server could still work out who sent what. The ships sent under the code are removed when you turn it or org sync off, or a month after the app last reached the server. It needs version 2.1 of the org server.
+- The **Org** page shows the ships and blueprints of all approved members, and who has them unless the org hides ship owners. The app asks the server only when you open the page or click **Refresh**. Opening it again within 5 minutes shows the same answer. Nothing of it is saved on your computer. It needs version 2.2 of the org server, and an officer must have approved you.
+- The app and the server don't have to be the same version. If one is older, **Settings → Org sync** says which to update and what doesn't work until then. Anything the server doesn't accept because of that stays in the app and is sent after the update. For this they tell each other their version. The server shows officers which version you have, but doesn't save it.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Sessions, blueprints and ship changes it missed are kept and sent once it is back, also after an app restart. The app tries again after a minute and then less often, up to every 15 minutes. If you switch to another org's server, sessions the old one missed aren't sent to the new one.
 
@@ -225,6 +281,15 @@ The auth token is saved in the app's local database and sent only to that server
 An `https://` address is encrypted. Before the app sends your token to an `http://` address on the internet, it asks whether you want that, because others could read it on the way. A connection you already had keeps working.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
+
+### Leave your org
+
+**Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you: sessions, activity, totals, ships, blueprints, operation sign-ups, your Discord link and your token. Ships sent under a random code go too. Then the app turns org sync off and forgets the server's address and your token. Everything in the app itself stays.
+
+- It needs version 2.2 of the org server and a token of your own, such as the one from `/token`. With the token a whole org shares, the server can't tell who is asking, so ask an officer to delete your data instead.
+- If the server is off, too old or doesn't confirm it, the app says so and stays connected, so you can try again. You can also only disconnect. Your data then stays on the server until an officer deletes it.
+- Messages already posted in Discord and the org's own backups aren't deleted.
+- To join again, connect the same way as before. An officer has to let you in, and your old token no longer works. The app then sends your blueprints and ships again, but not old sessions.
 
 ---
 
@@ -259,6 +324,17 @@ This project is unofficial and independent. It is neither endorsed nor supported
 
 ---
 
+## Sell prices
+
+When you record a sale, or a purchase you want to sell on, the app shows where players got the best price for it, how long ago that was reported, and up to four other places. **Use** fills in the price and location. Nothing is filled in by itself, and you can always enter your own.
+
+- The prices come from [UEX](https://uexcorp.space), where players report them. They can be outdated or wrong. A price that is a week old or more is marked, and one that nobody has reported for 30 days comes after the newer ones. The app doesn't know how much a place still wants to buy.
+- The app suggests nothing for things UEX has no price for. Refined and unrefined ore have separate prices, so write `Gold (Ore)` for the unrefined one.
+- The app downloads the whole price list when you fill in a sale, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
+- It needs no account and sends nothing about you or what you sell. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Suggest sell prices from UEX**.
+
+---
+
 ## Tech stack
 
 | Layer | Technology |
@@ -280,6 +356,12 @@ server/   Express + SQLite backend
 electron/ Electron shell + build config
 scripts/  Build helpers (icon generation, prepare-electron)
 ```
+
+---
+
+## Credits
+
+Ship and blueprint data comes from the [Star Citizen Wiki](https://api.star-citizen.wiki) (api.star-citizen.wiki). Sell prices are reported by players and come from [UEX](https://uexcorp.space).
 
 ---
 

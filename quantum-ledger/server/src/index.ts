@@ -2,7 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
-import { initDb } from './db';
+import { DB_PATH, initDb } from './db';
+import { startCatalogue } from './lib/catalogue';
 import { startBackgroundWork, stopBackgroundWork } from './lib/backgroundWork';
 import { removeLeftovers } from './lib/dataBackup';
 import { stopLogMonitor } from './lib/logMonitor';
@@ -33,6 +34,8 @@ import telemetryRouter from './routes/telemetry';
 import wipeRouter from './routes/wipe';
 import updatesRouter from './routes/updates';
 import backupRouter from './routes/backup';
+import pricesRouter from './routes/prices';
+import localDataRouter from './routes/localData';
 
 export { installOnClose } from './lib/updateInstall';
 
@@ -91,6 +94,8 @@ export async function startServer(port?: number, clientDist?: string, control?: 
   app.use('/api/wipe', wipeRouter);
   app.use('/api/updates', updatesRouter);
   app.use('/api/backup', backupRouter);
+  app.use('/api/prices', pricesRouter);
+  app.use('/api/local-data', localDataRouter);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
@@ -112,6 +117,7 @@ export async function startServer(port?: number, clientDist?: string, control?: 
 
   await initDb();
   removeLeftovers();
+  startCatalogue(path.dirname(DB_PATH));
   await updateOwnCrewEntry(); // for a name from before the app did this
   if (control) await prepareUpdates(control);
 

@@ -8,6 +8,7 @@ import { apiLimiter, uploadLimiter, healthLimiter } from './middleware/rateLimit
 import { logger } from './lib/logger';
 import { loadCertificate } from './lib/certificate';
 import { createServer } from './lib/listen';
+import { startCatalogue } from './lib/catalogue';
 import { startCleanupJob } from './jobs/cleanupOldData';
 import { botProcess, getBotConfig } from './lib/botProcess';
 import { startWithWindows } from './lib/startWithWindows';
@@ -15,8 +16,10 @@ import { startWithWindows } from './lib/startWithWindows';
 import healthRouter      from './routes/health';
 import uploadRouter      from './routes/upload';
 import membersRouter     from './routes/members';
+import membershipRouter  from './routes/membership';
 import statsRouter       from './routes/stats';
 import blueprintsRouter  from './routes/blueprints';
+import orgRouter         from './routes/org';
 import leaderboardRouter from './routes/leaderboard';
 import settingsRouter    from './routes/settings';
 import discordRouter     from './routes/discord';
@@ -30,6 +33,8 @@ import startWithWindowsRouter from './routes/startWithWindows';
 async function main(): Promise<void> {
   if (await initDb()) await startWithPersonalTokens();
   const sharedTokenIsOff = await personalTokensOnly();
+
+  startCatalogue(config.dataDir);
 
   const certificate = await loadCertificate();
 
@@ -65,8 +70,10 @@ async function main(): Promise<void> {
   });
   app.use('/api/upload',      requireAuth, uploadLimiter, readBody, uploadRouter);
   app.use('/api/members',     signedIn, membersRouter);
+  app.use('/api/membership',  signedIn, membershipRouter);
   app.use('/api/stats',       signedIn, statsRouter);
   app.use('/api/blueprints',  signedIn, blueprintsRouter);
+  app.use('/api/org',         signedIn, orgRouter);
   app.use('/api/leaderboard', signedIn, leaderboardRouter);
   app.use('/api/settings',   signedIn, settingsRouter);
   app.use('/api/discord',    signedIn, requireAdmin, discordRouter);

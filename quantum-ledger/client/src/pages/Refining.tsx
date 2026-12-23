@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { LocationInput } from '@/components/ui/LocationInput';
+import { SellPriceHint } from '@/components/SellPriceHint';
 import { miningApi, refinerySessionsApi, salesApi, inventoryApi } from '@/lib/api';
 import { mergeOreNames } from '@/lib/ores';
 import { isReady, readyAt } from '@/lib/refineryJobs';
@@ -86,15 +88,16 @@ export function Refining() {
     qc.invalidateQueries({ queryKey: ['refinery-sessions'] });
     qc.invalidateQueries({ queryKey: ['committed-bags'] });
     qc.invalidateQueries({ queryKey: ['inventory'] });
+    // Fees and sales count in the totals and in the run that the ore came from.
+    for (const key of ['accounting-summary', 'runs-report', 'runs', 'run']) qc.invalidateQueries({ queryKey: [key] });
   };
-  const invSale = () => { inv(); qc.invalidateQueries({ queryKey: ['inventory'] }); };
 
   // ── Mutations ────────────────────────────────────────────────────────────────
   const createSession = useMutation({ mutationFn: (d: unknown) => refinerySessionsApi.create(d), onSuccess: inv });
-  const updateSession = useMutation({ mutationFn: ({ id, d }: { id: number; d: unknown }) => refinerySessionsApi.update(id, d), onSuccess: invSale });
+  const updateSession = useMutation({ mutationFn: ({ id, d }: { id: number; d: unknown }) => refinerySessionsApi.update(id, d), onSuccess: inv });
   const deleteSession = useMutation({ mutationFn: (id: number) => refinerySessionsApi.remove(id), onSuccess: inv });
-  const updateLine    = useMutation({ mutationFn: ({ sid, lid, d }: { sid: number; lid: number; d: unknown }) => refinerySessionsApi.updateLine(sid, lid, d), onSuccess: invSale });
-  const addSale       = useMutation({ mutationFn: (d: unknown) => salesApi.create(d), onSuccess: invSale });
+  const updateLine    = useMutation({ mutationFn: ({ sid, lid, d }: { sid: number; lid: number; d: unknown }) => refinerySessionsApi.updateLine(sid, lid, d), onSuccess: inv });
+  const addSale       = useMutation({ mutationFn: (d: unknown) => salesApi.create(d), onSuccess: inv });
 
   const now = useNow();
 
@@ -498,6 +501,11 @@ export function Refining() {
                                 <MathInput value={qs.price} placeholder={currency}
                                   onChange={e => setQuickSaleLn(f => ({ ...f, [line.id]: { ...f[line.id]!, price: e.target.value } }))} />
                               </div>
+                              <div className="w-36">
+                                <p className="text-xs text-slate-500 mb-0.5">Location (opt.)</p>
+                                <LocationInput value={qs.location} placeholder="Where sold"
+                                  onChange={v => setQuickSaleLn(f => ({ ...f, [line.id]: { ...f[line.id]!, location: v } }))} />
+                              </div>
                               {qs.qty && qs.price && (
                                 <span className="text-sm text-emerald-400 font-semibold pb-0.5">
                                   = {fmtCurrency(Number(qs.qty) * Number(qs.price), currency)}
@@ -513,6 +521,8 @@ export function Refining() {
                                 }}><CheckCircle size={12} /> Save</SubmitButton>
                                 <Button size="sm" variant="secondary" onClick={() => setQuickSaleLn(f => ({ ...f, [line.id]: null }))}>✕</Button>
                               </div>
+                              <SellPriceHint className="basis-full" commodity={qs.commodity} currency={currency}
+                                onUse={o => setQuickSaleLn(f => ({ ...f, [line.id]: { ...f[line.id]!, price: String(o.price), location: o.terminal } }))} />
                             </div>
                           </td>
                         </tr>

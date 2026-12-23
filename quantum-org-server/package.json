@@ -1,13 +1,13 @@
 {
   "name": "quantum-org-server",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "tsx src/bot/commands/setup.test.ts && tsx src/routes/approval.test.ts && tsx src/routes/admin.test.ts && tsx src/routes/discord.test.ts && tsx src/routes/members.test.ts && tsx src/routes/deleteMember.test.ts && tsx src/routes/wipe.test.ts && tsx src/routes/upload.test.ts && tsx src/routes/anonymousFleet.test.ts && tsx src/db/backup.test.ts && tsx src/lib/botProcess.test.ts && tsx src/lib/startWithWindows.test.ts && tsx src/connection.test.ts && tsx src/startup.test.ts",
+    "test": "tsx src/bot/commands/setup.test.ts && tsx src/bot/views.test.ts && tsx src/routes/approval.test.ts && tsx src/routes/admin.test.ts && tsx src/routes/discord.test.ts && tsx src/routes/members.test.ts && tsx src/routes/deleteMember.test.ts && tsx src/routes/wipe.test.ts && tsx src/routes/upload.test.ts && tsx src/routes/anonymousFleet.test.ts && tsx src/routes/org.test.ts && tsx src/routes/appVersions.test.ts && tsx src/db/backup.test.ts && tsx src/lib/botProcess.test.ts && tsx src/lib/startWithWindows.test.ts && tsx src/lib/cargo.test.ts && tsx src/lib/catalogue.test.ts && tsx src/connection.test.ts && tsx src/startup.test.ts",
     "package:exe": "npm run build && pkg .",
     "list-users": "tsx src/scripts/dev-cli.ts list-users",
     "list-ships": "tsx src/scripts/dev-cli.ts list-ships",

@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   const totalsWith = await summary();
   const preview = await send('GET', `/runs/${run}/deletion`);
   assert.deepEqual(preview.sales, { count: 3, total: 1759 });
-  assert.deepEqual(preview.totals, { income: 1750, expenses: 30, crewPayouts: 40 });
+  assert.deepEqual(preview.totals, { income: 1759, expenses: 30 + 1500 + 24, crewPayouts: 40 });
   assert.equal(preview.ledgerEntries, 1);
   assert.deepEqual(preview.stock.map((s: any) => [s.item, s.from, s.to]),
     [['Agricium', 0, 10], ['Gold', 30, 80], ['Quantanium', 4, 0], ['Titanium', 8, 0]]);
@@ -105,6 +105,19 @@ async function main(): Promise<void> {
   await send('DELETE', `/trading/${entry.id}`);
   await send('DELETE', `/runs/${undone}`);
   assert.equal((await stock()).Gold[0], stockBefore.Gold[0]);
+
+  // A refinery fee shared by two runs: deleting one takes only its own part.
+  const bagOf = async (runId: number) => (await db.run('INSERT INTO mining_bags (run_id) VALUES (?)', [runId])).lastInsertRowid;
+  const shared = await newRun();
+  await send('POST', '/mining/refining/sessions', { gameId, totalCost: 100, lines: [
+    { bagId: await bagOf(shared), inputQuantity: 30, outputMaterial: 'Iron' }, { bagId: await bagOf(other), inputQuantity: 10, outputMaterial: 'Iron' },
+  ] });
+  const withFee = (await summary()).total_expenses;
+  assert.equal((await send('GET', `/runs/${shared}/deletion`)).totals.expenses, 75);
+  await send('DELETE', `/runs/${shared}`);
+  assert.equal((await summary()).total_expenses, withFee - 75);
+  assert.equal((await send('GET', `/runs/${other}`)).refineryFees, 25);
+  assert.equal((await send('GET', `/mining/run/${other}`)).refiningJobs[0].fee, 25);
 
   console.log('deleteRun: ok');
 }

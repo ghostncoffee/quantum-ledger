@@ -1,24 +1,23 @@
 import express from 'express';
 import { db } from '../db';
-import { getDefaultBlueprints } from '../lib/defaultBlueprints';
-import { getBlueprintMatrix } from '../lib/blueprintMatrix';
+import { allBlueprints, blueprintCategory, lookUpBlueprints } from '../lib/catalogue';
 
 const router = express.Router();
 
-// GET /blueprints/defaults — proxies & caches the SC Wiki list of always-available blueprints
+// GET /blueprints/defaults — blueprints that everyone has from the start
 router.get('/defaults', async (_req, res) => {
   try {
-    res.json(await getDefaultBlueprints());
+    res.json((await allBlueprints()).filter(bp => bp.is_default));
   } catch (e) {
     console.error('[blueprints GET /defaults]', e);
     res.status(500).json({ error: 'Failed to fetch default blueprints' });
   }
 });
 
-// GET /blueprints/matrix — proxies & caches the SC Wiki blueprint catalogue (item types, craft times)
+// GET /blueprints/matrix — the Star Citizen Wiki's list of blueprints (item types, craft times)
 router.get('/matrix', async (_req, res) => {
   try {
-    res.json(await getBlueprintMatrix());
+    res.json(await allBlueprints());
   } catch (e) {
     console.error('[blueprints GET /matrix]', e);
     res.status(500).json({ error: 'Failed to fetch blueprint matrix' });
@@ -44,7 +43,8 @@ router.get('/', async (req, res) => {
 
     sql += ' ORDER BY b.discovered_at DESC';
     const blueprints = await db.all(sql, params);
-    res.json(blueprints);
+    await lookUpBlueprints(blueprints.map(bp => bp.product_name));
+    res.json(blueprints.map(bp => ({ ...bp, category: blueprintCategory(bp.product_name) })));
   } catch (err) {
     console.error('[blueprints GET]', err);
     res.status(500).json({ error: 'Failed to fetch blueprints' });

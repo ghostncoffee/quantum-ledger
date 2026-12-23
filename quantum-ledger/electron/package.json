@@ -1,7 +1,7 @@
 {
   "name": "quantum-ledger",
   "productName": "Quantum Ledger",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Track your Star Citizen economy — hauling, mining, trading, refining and crew payouts in one offline desktop app.",
   "repository": {
     "type": "git",
@@ -80,6 +80,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Quantum Ledger",
+      "include": "installer.nsh",
       "artifactName": "${productName}-${version}-Setup-${arch}.${ext}"
     },
     "portable": {

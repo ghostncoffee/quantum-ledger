@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { MISSION_INCOME } from '../lib/payouts';
+import { computerFormat, toCsv, type CsvFormat } from '../lib/csv';
+import { localMinute } from '../lib/time';
+import { allMoney, dailyTotals, runsReport, totals } from '../lib/totals';
 
 const router = Router();
 
@@ -30,76 +32,20 @@ router.get('/summary', async (req, res) => {
     const { gameId } = req.query;
     const gId = gameId ? Number(gameId) : null;
 
-    // Revenue and costs come from the operational tables, plus the ledger entries added by hand.
-    // Nothing is counted twice. Two kinds of ledger entry are automatic: a sale to a player from
-    // inventory, which has no run, so the sales query below leaves it out, and a mission payout
-    // from the game log, which only counts here, even when the mission is linked to a run.
     const games = await db.all(
       `SELECT id as game_id, name as game_name, currency FROM games ${gId ? 'WHERE id = ?' : ''}`,
       gId ? [gId] : []
     );
 
-    const result = await Promise.all((games as any[]).map(async (g: any) => {
-      // Sales revenue (mining, trading)
-      const [salesRow] = await db.all(
-        `SELECT COALESCE(SUM(s.total_revenue), 0) as total
-         FROM sales s JOIN runs r ON s.run_id = r.id WHERE r.game_id = ?`,
-        [g.game_id]
-      );
-      // Hauling revenue (delivered jobs)
-      const [haulingRow] = await db.all(
-        `SELECT COALESCE(SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0)), 0) as total
-         FROM hauling_jobs hj JOIN runs r ON hj.run_id = r.id
-         WHERE r.game_id = ? AND hj.status = 'delivered'`,
-        [g.game_id]
-      );
-      // Contract revenue (completed)
-      const [contractRow] = await db.all(
-        `SELECT COALESCE(SUM(
-           CASE WHEN c.is_shared = 1 AND c.shared_player_count > 0
-                THEN (c.agreed_payout + COALESCE(c.bonus_payout, 0)) / c.shared_player_count
-                ELSE c.agreed_payout + COALESCE(c.bonus_payout, 0)
-           END), 0) as total
-         FROM contracts c JOIN runs r ON c.run_id = r.id
-         WHERE r.game_id = ? AND c.status = 'complete'`,
-        [g.game_id]
-      );
-      // Expenses (linked to a run in this game, or directly tagged with game_id)
-      const [expRow] = await db.all(
-        `SELECT COALESCE(SUM(e.amount), 0) as total
-         FROM expenses e
-         LEFT JOIN runs r ON e.run_id = r.id
-         WHERE COALESCE(r.game_id, e.game_id) = ?`,
-        [g.game_id]
-      );
-      // Crew payouts (settled)
-      const [crewRow] = await db.all(
-        `SELECT COALESCE(SUM(rc.actual_payout), 0) as total
-         FROM run_crew rc JOIN runs r ON rc.run_id = r.id
-         WHERE r.game_id = ? AND rc.payout_settled = 1`,
-        [g.game_id]
-      );
-
-      const ledgerRows = await db.all(
-        'SELECT type, SUM(amount) as total FROM ledger_entries WHERE game_id = ? GROUP BY type',
-        [g.game_id]
-      );
-      const ledger: Record<string, number> = Object.fromEntries(ledgerRows.map(l => [l.type, l.total || 0]));
-
-      const income = (salesRow?.total || 0) + (haulingRow?.total || 0) + (contractRow?.total || 0) + (ledger.income || 0);
-      const exp = (expRow?.total || 0) + (ledger.expense || 0);
-      const investment = ledger.investment || 0;
-      const crewPay = (crewRow?.total || 0) + (ledger.crew_payout || 0);
-
+    const result = await Promise.all(games.map(async g => {
+      const t = await totals(g.game_id);
       return {
-        game_id: g.game_id,
-        game_name: g.game_name,
-        currency: g.currency,
-        total_income: income,
-        total_expenses: exp,
-        total_investment: investment,
-        total_crew_payouts: crewPay,
-        net: income - exp - investment - crewPay,
+        ...g,
+        total_income: t.income,
+        total_expenses: t.expense,
+        total_investment: t.investment,
+        total_crew_payouts: t.crew_payout,
+        net: t.net,
       };
     }));
 
@@ -125,47 +71,63 @@ router.get('/breakdown', async (req, res) => {
 
 router.get('/runs', async (req, res) => {
   try {
-    const { gameId, type } = req.query;
-    let q = `
-      SELECT
-        r.id, r.title, r.type, r.status, r.started_at, r.ended_at,
-        g.name as game_name, g.currency,
-        v.name as vehicle_name,
-        COALESCE((SELECT SUM(total_revenue) FROM sales WHERE run_id = r.id), 0)
-          + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
-                      FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
-          + COALESCE((SELECT SUM(
-              CASE WHEN is_shared = 1 AND shared_player_count > 0
-                THEN (agreed_payout + COALESCE(bonus_payout, 0)) / shared_player_count
-                ELSE (agreed_payout + COALESCE(bonus_payout, 0))
-              END)
-              FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
-          + ${MISSION_INCOME('r.id')}
-          as revenue,
-        COALESCE((SELECT SUM(amount) FROM expenses WHERE run_id = r.id), 0) as expenses,
-        COALESCE((SELECT SUM(amount) FROM ledger_entries WHERE run_id = r.id AND type = 'crew_payout'), 0) as crew_payouts,
-        CASE WHEN r.started_at IS NOT NULL AND r.ended_at IS NOT NULL
-          THEN ROUND((julianday(r.ended_at) - julianday(r.started_at)) * 24, 2)
-          ELSE NULL
-        END as duration_hours
-      FROM runs r
-      JOIN games g ON r.game_id = g.id
-      LEFT JOIN vehicles v ON r.vehicle_id = v.id
-      WHERE 1=1
-    `;
-    const args: unknown[] = [];
-    if (gameId) { q += ' AND r.game_id = ?'; args.push(gameId); }
-    if (type) { q += ' AND r.type = ?'; args.push(type); }
-    q += ' ORDER BY r.created_at DESC';
+    res.json(await runsReport(req.query));
+  } catch (e: unknown) { routeError(res, e); }
+});
 
-    const rows = await db.all(q, args);
-    const result = rows.map((r: any) => ({
-      ...r,
-      profit: r.revenue - r.expenses - r.crew_payouts,
-      profitPerHour: r.duration_hours ? Math.round((r.revenue - r.expenses - r.crew_payouts) / r.duration_hours) : null,
-    }));
+// GET /accounting/days — income and costs of each day, which add up to the summary
+router.get('/days', async (req, res) => {
+  try {
+    res.json(await dailyTotals(Number(req.query.gameId)));
+  } catch (e: unknown) { routeError(res, e); }
+});
 
-    res.json(result);
+// ─── Export ──────────────────────────────────────────────────────────────────
+
+/** Turns a stored value such as "crew_payout" into "Crew payout". */
+const label = (value: string) => (value.charAt(0).toUpperCase() + value.slice(1)).replace(/_/g, ' ');
+
+const EXPORTS = {
+  runs: async (gameId: number) => [
+    ['Run', 'Title', 'Type', 'Status', 'Ship', 'Location', 'Started', 'Ended', 'Duration (minutes)',
+      'Revenue', 'Expenses', 'Crew payouts', 'Profit', 'Profit per hour', 'Currency', 'Notes'],
+    ...(await runsReport({ gameId })).map(r => [
+      r.id, r.title, label(r.type), label(r.status), r.vehicle_name, r.location, localMinute(r.started_at), localMinute(r.ended_at),
+      r.duration_hours == null ? null : Math.round(r.duration_hours * 60),
+      r.revenue, r.expenses, r.crew_payouts, r.profit, r.profitPerHour, r.currency, r.notes,
+    ]),
+  ],
+  // Costs are negative, so the column adds up to the net profit.
+  accounting: async (gameId: number) => {
+    const game = await db.get('SELECT currency FROM games WHERE id = ?', [gameId]);
+    return [
+      ['Date', 'Type', 'Category', 'Description', 'Run', 'Run title', 'Amount', 'Currency'],
+      ...(await allMoney(gameId)).map(m => [
+        m.day, label(m.type), label(m.category), m.description, m.run_id, m.run_title,
+        m.type === 'income' ? m.amount : -m.amount, game?.currency,
+      ]),
+    ];
+  },
+};
+
+// GET /accounting/export — how spreadsheets on this computer read a CSV file
+router.get('/export', async (_req, res) => {
+  try {
+    res.json(await computerFormat());
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /accounting/export/runs or /accounting — as CSV
+router.get('/export/:what', async (req, res) => {
+  const { gameId, separator, decimal } = req.query;
+  const what = req.params.what;
+  if (what !== 'runs' && what !== 'accounting') return res.status(404).json({ error: 'not found' });
+  if ((separator !== ',' && separator !== ';') || (decimal !== ',' && decimal !== '.') || separator === decimal) {
+    return res.status(400).json({ error: 'Choose how to write the file.' });
+  }
+  try {
+    const format: CsvFormat = { separator, decimal };
+    res.type('text/csv').send(toCsv(await EXPORTS[what](Number(gameId)), format));
   } catch (e: unknown) { routeError(res, e); }
 });
 

@@ -9,10 +9,11 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { DeleteRunModal } from '@/components/DeleteRunModal';
+import { ExportModal } from '@/components/ExportModal';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
-import { Plus, Play, CheckCircle, Trash2 } from 'lucide-react';
+import { Plus, Play, CheckCircle, Trash2, Download } from 'lucide-react';
 
 export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -161,6 +162,9 @@ export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => v
 export function Runs() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: gamesApi.list });
+  const gameId = findStarCitizenGame(games as any[])?.id;
   const [deleting, setDeleting] = useState<{ id: number; title: string | null; currency: string } | null>(null);
   const [filter, setFilter] = useState<{ type: string; status: string }>({ type: '', status: '' });
 
@@ -181,7 +185,10 @@ export function Runs() {
           <h1 className="text-2xl font-bold text-slate-100">All Runs</h1>
           <p className="text-sm text-slate-500 mt-0.5">{(runs as any[]).length} run(s)</p>
         </div>
-        <Button onClick={() => setNewOpen(true)}><Plus size={15} /> New Run</Button>
+        <div className="flex gap-2">
+          {gameId && <Button variant="secondary" onClick={() => setExportOpen(true)}><Download size={15} /> Export…</Button>}
+          <Button onClick={() => setNewOpen(true)}><Plus size={15} /> New Run</Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -267,6 +274,7 @@ export function Runs() {
       </Card>
 
       <NewRunModal open={newOpen} onClose={() => setNewOpen(false)} />
+      {exportOpen && <ExportModal gameId={gameId} kind="runs" onClose={() => setExportOpen(false)} />}
       {deleting && <DeleteRunModal run={deleting} onClose={() => setDeleting(null)} />}
     </div>
   );
