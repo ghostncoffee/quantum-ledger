@@ -10,7 +10,8 @@ const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'catalogue-test-'));
 const ship = (name: string, focus: string, type: string, cargo_capacity = 0) =>
   ({ name, slug: name, foci: [{ en_EN: focus }], type: { en_EN: type }, cargo_capacity, crew: { min: 1, max: 2 } });
 const blueprint = (output_name: string, type: string) =>
-  ({ key: `BP_${output_name}`, output_name, output: { type, type_label: type }, craft_time_label: '9 minutes', is_available_by_default: false });
+  ({ key: `BP_${output_name}`, output_name, output: { type, type_label: type }, craft_time_label: '9 minutes', is_available_by_default: false,
+    ingredients: [{ name: 'Agricium', quantity_scu: 0.36, quantity: null }, { name: 'Hadanite', quantity_scu: null, quantity: 7 }, { name: 'Unknown amount' }] });
 let ships = [ship('Carrack', 'Expedition', 'exploration', 9999), ship('Newship', 'Heavy Salvage', 'industrial', 77)];
 let blueprints = [blueprint('ADP Core', 'Char_Armor_Torso'), blueprint('FS-9 "Blacklist" LMG', 'WeaponPersonal'), blueprint('FS-9 Magazine (75 cap)', 'WeaponAttachment'),
   blueprint('Omnisky III Cannon', 'WeaponGun'), blueprint('FoxFire', 'QuantumDrive'), blueprint('Pitman Mining Laser', 'WeaponMining'), blueprint('Probe', 'Misc')];
@@ -52,6 +53,8 @@ async function main(): Promise<void> {
     ['armour', 'weapon', 'attachment', 'ship_weapon', 'ship_component', 'ship_tool', 'other']);
   assert.equal(wiki.blueprintCategory('fs-9 “blacklist” lmg'), 'weapon');
   assert.equal(wiki.blueprintCategory('Unheard of'), 'other');
+  assert.deepEqual((await wiki.allBlueprints())[0].materials,
+    [{ name: 'Agricium', quantity: 0.36, unit: 'SCU' }, { name: 'Hadanite', quantity: 7, unit: 'pieces' }]);
 
   // Amounts and types checked by hand win, and so does what someone picked or typed in.
   assert.equal(wiki.shipCargo({ name: 'Carrack' }), 456);
@@ -105,6 +108,12 @@ async function main(): Promise<void> {
   wiki = restart();
   await settle();
   assert.equal(wiki.shipType({ name: 'Later', type: 'other' }), 'racing', 'a damaged file is downloaded again');
+
+  const saved = JSON.parse(fs.readFileSync(path.join(folder, 'wiki-blueprints.json'), 'utf8'));
+  fs.writeFileSync(path.join(folder, 'wiki-blueprints.json'), JSON.stringify({ ...saved, format: 1 }));
+  wiki = restart();
+  await settle();
+  assert.deepEqual(new Set(requests), new Set(['/api/blueprints']), 'a list from before materials were kept is downloaded again');
 
   console.error = errors;
   Date.now = realNow;

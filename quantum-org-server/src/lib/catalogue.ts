@@ -16,7 +16,8 @@ const MIN_AGE_MS = DAY_MS;
 const RETRY_MS = 3_600_000;
 /** How long a page waits for a download. After that it shows what is known, and the download goes on. */
 const WAIT_MS = 5_000;
-const FORMAT = 1;
+/** Raise this when more is kept of each entry, so that saved lists are downloaded again. */
+const FORMAT = 2;
 
 export interface CatalogueShip {
   name: string;
@@ -30,6 +31,12 @@ export interface CatalogueShip {
 
 export type BlueprintCategory = 'armour' | 'weapon' | 'attachment' | 'ship_weapon' | 'ship_component' | 'ship_tool' | 'other';
 
+export interface Material {
+  name: string;
+  quantity: number;
+  unit: 'SCU' | 'pieces';
+}
+
 export interface CatalogueBlueprint {
   key: string;
   output_name: string;
@@ -38,6 +45,8 @@ export interface CatalogueBlueprint {
   category: BlueprintCategory;
   craft_time_label: string;
   is_default: boolean;
+  /** What it takes to craft one. */
+  materials: Material[];
 }
 
 const text = (value: any): string => String(value?.en_EN ?? value ?? '').trim();
@@ -54,6 +63,11 @@ function typeFromWiki(foci: string[], type: string): ShipType {
   const hauls = /freight|cargo/.test(words);
   if (fights && hauls) return 'multi';
   return fights ? 'combat' : hauls ? 'trading' : 'other';
+}
+
+function materialOf(raw: any): Material {
+  const isPieces = raw?.quantity_scu == null;
+  return { name: text(raw?.name), quantity: Number(isPieces ? raw?.quantity : raw.quantity_scu) || 0, unit: isPieces ? 'pieces' : 'SCU' };
 }
 
 function categoryOf(itemType: string): BlueprintCategory {
@@ -198,6 +212,8 @@ const ships = new WikiList<CatalogueShip>(
   ship => ship.name,
 );
 
+export const blueprintKey = (name: string) => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+
 const blueprints = new WikiList<CatalogueBlueprint>(
   'blueprints',
   page => `${API}/blueprints?page=${page}&limit=100`,
@@ -211,9 +227,10 @@ const blueprints = new WikiList<CatalogueBlueprint>(
       category: categoryOf(itemType),
       craft_time_label: String(raw?.craft_time_label ?? ''),
       is_default: raw?.is_available_by_default === true,
+      materials: (Array.isArray(raw?.ingredients) ? raw.ingredients : []).map(materialOf).filter((m: Material) => m.name && m.quantity > 0),
     };
   },
-  name => name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''),
+  blueprintKey,
   blueprint => blueprint.output_name,
 );
 
