@@ -44,7 +44,7 @@ function ensurePersisted(key: string, generate: () => string, opts: { reveal?: b
   return value;
 }
 
-// Addresses of the owner's own proxies, such as "127.0.0.1, 172.30.83.2", or the names Express knows:
+// Addresses of the owner's own proxies, such as "127.0.0.1, 10.213.83.2", or the names Express knows:
 // loopback, linklocal and uniquelocal. Not "true" or a number of proxies, because those also believe
 // someone who reaches this server directly.
 function readTrustProxy(): string[] {

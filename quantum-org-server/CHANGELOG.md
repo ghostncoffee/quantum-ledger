@@ -2,6 +2,20 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [Unreleased]
+
+### Added
+- **Encrypted connections without a domain name:** the server makes its own certificate and speaks HTTPS on the same port as before. **Settings → Secure connection** gives you the address for members, who need version 2.1 of the app. Existing `http://` addresses keep working
+- **HTTPS with a domain name** in the Docker setup: two lines in `.env` turn it on. Download the new `docker-compose.yml` for this. See [Secure connection](README.md#secure-connection)
+- The dashboard's sign-in page warns when it is opened unencrypted over the internet
+
+### Changed
+- Request limits count each member with a personal token separately. Members with the shared token are still counted by IP address
+- **Behind an HTTPS proxy, set `TRUST_PROXY`** to its address, or members with the shared token share one limit. The dashboard tells you when it is missing
+
+### Fixed
+- Someone who keeps trying wrong tokens no longer uses up the limit of members behind the same address or proxy
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

@@ -16,6 +16,7 @@ A small, self-hostable Express + SQLite server that org leaders run so members o
 - **Personal tokens** — each member can have their own token, so nobody else can upload under their name and one person can be cut off alone
 - **Operations** — upcoming org operations and who signed up, planned in Discord
 - **Discord bot** — optional and built in. Adds commands for stats, members and operations to your Discord server, and can post weekly summaries, blueprint unlocks and approval requests. See [Discord bot](DISCORD.md)
+- **Encrypted connections** — over HTTPS, with or without a domain name. See [Secure connection](#secure-connection)
 - **Org name** — configurable display name shown in the dashboard header and browser title
 
 ---
@@ -58,7 +59,7 @@ docker compose pull && docker compose up -d
 >
 > The update also adds a separate Admin Token, which approving members and changing settings now needs. Find `ADMIN_TOKEN` in `./data/.env` after the first start. Members don't need to change anything.
 
-> For production, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS. Never expose port 3100 directly to the internet without TLS.
+If members connect over the internet, set up a [secure connection](#secure-connection).
 
 ---
 
@@ -71,6 +72,7 @@ quantum-org-server.exe
 .env            ← optional, for your own settings
 data/
   .env          ← auto-generated on first run (SERVER_ID / AUTH_TOKEN / ADMIN_TOKEN)
+  certificate.pem       ← auto-generated on first run, for encrypted connections
   clan-data-server.db   ← the database (it keeps the project's old name)
 ```
 
@@ -94,6 +96,54 @@ npm start
 
 ---
 
+## Secure connection
+
+Over a plain `http://` address, anyone between a member and the server can read their token and what they send. Set up one of these if members connect over the internet. Existing `http://` addresses keep working meanwhile, so members can switch one by one.
+
+### Without a domain name
+
+Nothing to install, for the `.exe`, Docker and Node.js alike. Members need version 2.1 of the app.
+
+1. Open the dashboard, go to **Settings → Secure connection** and choose **I don't have a domain name**.
+2. Enter the IP address or name members use now, and save.
+3. Copy the **Server URL** it shows and give it to members, such as `https://203.0.113.7:3100#4f1c…`. They paste all of it into the app's **Settings → Org sync**.
+
+The server makes its own certificate and speaks HTTPS on the same port as before. The part after the `#` is the certificate's fingerprint. The app only talks to a server that has that exact certificate, so nobody can pose as yours.
+
+- **Send the address the way you send the token**, somewhere only your org can write, such as a private Discord channel. Whoever can change it on the way can point members to another server.
+- **To be sure of the fingerprint yourself**, open the dashboard on the server's own computer, or compare it with the one the server prints when it starts.
+- **Keep `certificate.pem`** in the data folder when you move the server, and keep it private. Without it the server makes a new one, and every member needs the new address.
+- **Browsers warn** when you open the dashboard at this `https://` address, because they don't know the certificate. The fingerprint they show should be the same one.
+
+### With a domain name
+
+A domain name also works with older versions of the app, and browsers don't warn. It needs a proxy in front of the server that handles HTTPS. Point the domain name at the server and open ports 80 and 443 first.
+
+**Docker:** the compose file includes [Caddy](https://caddyserver.com/), which gets a certificate by itself. If yours is from before 2.1, download it again. Add this to `.env`, with your own domain name, and run `docker compose up -d`:
+
+```bash
+COMPOSE_PROFILES=https
+DOMAIN=org.example.com
+```
+
+**Windows, or without Docker:** download [Caddy](https://caddyserver.com/download), add `TRUST_PROXY=127.0.0.1, ::1` to the server's `.env`, restart the server, and keep this running next to it:
+
+```bash
+caddy reverse-proxy --from org.example.com --to 127.0.0.1:3100
+```
+
+**A proxy you already have:** forward to port 3100, make sure it sets `X-Forwarded-For`, and put its IP address in `TRUST_PROXY`.
+
+Then choose **I have a domain name** under **Settings → Secure connection**. The server checks whether the address leads to it. Once every member uses it, close port 3100 to the internet.
+
+### Request limits
+
+Each member can send 200 uploads and 100 other requests a minute. A member with a personal token has their own limit. The shared token doesn't say who is asking, so there the limit goes by IP address.
+
+Behind a proxy, every request seems to come from the proxy's address, so members with the shared token would share one limit. `TRUST_PROXY` fixes that: the server believes the proxies you list about where a request came from, and nobody else. List only your own proxy's address, because anyone you trust here can get around the limits. The dashboard tells you when it is missing.
+
+---
+
 ## Admin dashboard
 
 Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open the dashboard. Sign in with the `ADMIN_TOKEN` from the data folder's `.env`; it is then stored in `localStorage` until you sign out. The shared `AUTH_TOKEN` also opens the dashboard, but view only: it can't approve members, see who is waiting, or change settings.
@@ -108,7 +158,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners |
 | **Blueprints** | Blueprint catalogue with owner count and member list |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord |
-| **Settings** | Org name, member tokens, the Discord bot and its posts (admin only) |
+| **Settings** | Org name, the address members connect to, member tokens, the Discord bot and its posts (admin only) |
 
 ### Member approval
 
@@ -183,6 +233,7 @@ DATA_DIR=./data           # Directory for the SQLite database
 SERVER_ID=                # Auto-generated UUID — identifies this server instance
 AUTH_TOKEN=               # Auto-generated hex token — shared with members, syncs apps and reads org data
 ADMIN_TOKEN=              # Auto-generated hex token — for officers, approves members and changes settings
+TRUST_PROXY=              # IP address of your own HTTPS proxy, if any. See Request limits
 DATA_RETENTION_DAYS=90    # How long to keep uploaded sessions (days); the activity feed always keeps 30
 ```
 
@@ -259,6 +310,8 @@ Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also en
 
 | Route | Body | Description |
 |---|---|---|
+| `GET /api/connection` | — | The address members use, as `serverUrl`, and a proxy that `TRUST_PROXY` doesn't list |
+| `PATCH /api/connection` | `{ address, ownCertificate }` | Sets that address |
 | `GET /api/wipe` | — | What a wipe would clear, optionally at `?wipedAt=`, and the last one if it can be undone |
 | `POST /api/wipe` | `{ wipedAt?, blueprints, ships }` | Clears blueprints from before a game wipe, and all ships |
 | `POST /api/wipe/undo` | — | Undoes the last wipe and has apps send everything again |
@@ -280,7 +333,8 @@ The bot plans operations and handles sign-ups through the *admin* routes under `
 - All API routes except `GET /api/health` require one of these as a Bearer header.
 - Every member has the same `AUTH_TOKEN`, so any of them can read org data and upload under any name that has no personal token. Approving members and changing settings needs `ADMIN_TOKEN`.
 - The desktop app sends org API calls through its local backend, so the token never reaches the app's own window. The admin dashboard does store it, in the `localStorage` of the browser you sign in with.
-- For production deployments, put the server behind a reverse proxy (nginx, Caddy) to terminate TLS.
+- The server speaks HTTPS with its own certificate, on the same port as HTTP. The app checks the certificate's fingerprint, which is part of the address. The private key is in `certificate.pem` in the data folder. See [Secure connection](#secure-connection).
+- HTTP still works, for existing members and home networks. It protects neither tokens nor data on the way.
 - The Discord bot's token is stored in the database in the data folder, because the bot needs it to sign in. The dashboard and API never show it. Keep the data folder private, and reset the token in Discord if a copy of it gets out.
 - Never commit `.env` or the `data/` directory — both are in `.gitignore`.
 

@@ -9,4 +9,37 @@ services:
       - ./data:/app/data
     env_file:
       - .env
+    environment:
+      # Caddy's address below. The server believes only Caddy about where a request comes from.
+      TRUST_PROXY: ${TRUST_PROXY:-10.213.83.2}
+    networks:
+      default:
+      https:
     restart: unless-stopped
+
+  # Optional HTTPS for a server with a domain name. Caddy gets the certificate and keeps it renewed.
+  # Turn it on by adding these two lines to .env, then run `docker compose up -d` again:
+  #   COMPOSE_PROFILES=https
+  #   DOMAIN=org.example.com
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to quantum-org-server:3100
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+    networks:
+      https:
+        ipv4_address: 10.213.83.2
+    restart: unless-stopped
+
+networks:
+  https:
+    ipam:
+      config:
+        - subnet: 10.213.83.0/29
+
+volumes:
+  caddy-data:

@@ -284,3 +284,10 @@ a { color: var(--accent); }
 .form-group .hint { margin: 6px 0 0; }
 #bot-setup { margin-top: 20px; font-size: 14px; }
 .form-actions .btn-plain { padding: 8px 18px; background: none; color: var(--text); border: 1px solid var(--border); }
+
+/* ── Secure connection ───────────────────────────────────────────────────── */
+#connection-form .post-toggle { margin-bottom: 12px; }
+#connection-form .form-group { margin-top: 18px; }
+#connection-result { margin: 16px 0 0; }
+#connection-result .hint { margin: 8px 0 0; }
+#connection-proxy { margin: 12px 0 0; }
