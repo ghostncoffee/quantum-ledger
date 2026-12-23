@@ -53,6 +53,13 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+  # Only for test builds. build.yml already ran this for a version it releases.
+  version-test:
+    name: Works with released versions
+    needs: check
+    if: needs.check.outputs.tag == ''
+    uses: ./.github/workflows/version-test.yml
+
   build:
     name: ${{ matrix.name }}
     needs: check

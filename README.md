@@ -10,12 +10,13 @@ Quantum Ledger is a free desktop app for Windows, Linux and macOS that tracks wh
 
 - **Log your runs:** record mining, refining, salvaging, hauling, trading, crafting and contracts. Each run keeps its own crew, costs, sales and profit.
 - **Split payouts:** set each crew member's share and see what everyone has earned.
-- **Follow your money:** see income, expenses and profit per run, and add entries of your own.
-- **Know what you have and where:** ore, cargo and items go into your inventory as you log them. **Locations** shows what is stored, refining or due at each place.
-- **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have.
+- **Follow your money:** see income, expenses and profit per run, charts of your profit over time, and what earns the most per hour. Add entries of your own, and export everything to Excel or Google Sheets.
+- **Sell at a good price:** see where players got the best price when you record a sale.
+- **Know what you have and where:** ore, cargo and items go into your inventory as you log them. Crafting fills in the materials you need and can take them out. **Locations** shows what is stored, refining or due at each place.
+- **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have, sorted into categories.
 - **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. A mission's payout is added to your income when it's clear which mission it was for, and counts in the run you did it on. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
 - **Start over after a game wipe:** clear the blueprints, items and in-game ships you lost with one button, and undo it if needed. Org servers have the same for everyone's blueprints and ships.
-- **Keep your data safe:** back everything up to one file, and restore it on a new PC.
+- **Keep your data safe:** back everything up to one file, and restore it on a new PC. You can also delete everything the app keeps on your computer.
 - **Connect to the running game (optional, off by default):** fills in your location, records your balance at the start and end of a run, and offers to log money you spend.
 
 The [desktop app's README](quantum-ledger/README.md) explains each part.
@@ -25,13 +26,13 @@ The [desktop app's README](quantum-ledger/README.md) explains each part.
 An org leader can run this so that members' apps share their activity in one place.
 
 - **Dashboard:** an activity feed, org stats, and leaderboards for sessions, payout, hauling, contracts, mining, salvage and refining.
-- **Ships and blueprints:** see what the org has, and who has it. If you prefer, hide who owns which ship.
-- **Members:** nobody shows up until an admin adds or approves them. Each member has their own token, so nobody can pose as someone else. Admins can also remove members and delete their data.
+- **Ships and blueprints:** see what the org has, and who has it, in the dashboard and in every member's app. If you prefer, hide who owns which ship.
+- **Members:** nobody shows up until an admin adds or approves them. Each member has their own token, so nobody can pose as someone else. Admins can also remove members and delete their data, and members can leave by themselves.
 - **Encrypted connections,** with or without a domain name.
 
 ### Discord bot (optional, part of the org server)
 
-- **Commands** for stats, leaderboards, ships and blueprints.
+- **Commands** for stats, leaderboards, ships and blueprints, with buttons to browse them. A panel in a channel gives everyone the same buttons.
 - **Operations** that members sign up for with buttons, with a reminder half an hour before the start.
 - **Officer commands** to manage members, clear data after a game wipe and change settings.
 - **Automatic posts** for a weekly summary, new blueprints and approval requests. Each has its own switch.
@@ -64,6 +65,8 @@ To move it to a new PC or keep a copy, [back it up to one file](quantum-ledger/R
 Nothing is uploaded unless you turn on org sync. It then sends your handle, completed sessions, blueprints and ships to your own org's server.
 
 The app asks GitHub when it starts and once a day whether a new version is out, without sending anything about you. On Windows and with the Linux AppImage, one click then installs it. You can [turn that off](quantum-ledger/README.md#new-versions).
+
+It also downloads lists of [ships and blueprints](quantum-ledger/README.md#ship-and-blueprint-lists) from the Star Citizen Wiki, and [sell prices](quantum-ledger/README.md#sell-prices) from UEX, again without sending anything about you.
 
 ## Quick start
 
@@ -143,16 +146,22 @@ Both projects share one version number, set with `node scripts/set-version.js <v
 
 ### Container images
 
-`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.1.1`):
+`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.2.0`):
 
 - `ghcr.io/ghostncoffee/quantum-org-server:<version>`
 
 The versioned tags work with image-update-automation tools (e.g. Keel, Flux, Argo CD Image Updater) that watch a registry for new semver tags and roll deployments forward automatically. A version's tag is pushed again by every later change on `main` until the version number goes up, so pin an image digest if you need one that never changes.
 
+## Credits
+
+- Based on [Star Citizen Ledger](https://github.com/Axiomancer/star-citizen-ledger) by Axiomancer.
+- Ship and blueprint data comes from the [Star Citizen Wiki](https://api.star-citizen.wiki) (api.star-citizen.wiki).
+- Sell prices are reported by players and come from [UEX](https://uexcorp.space).
+
 ## License
 
 MIT — free to use, modify, and distribute.
 
-See [LICENSE](LICENSE) for the full text. Based on [Star Citizen Ledger](https://github.com/Axiomancer/star-citizen-ledger) by Axiomancer. The exception is the telemetry schema in the desktop app, which is covered by the [Star Citizen Developer Terms and Licence](quantum-ledger/third_party/starcitizen-sdk/).
+See [LICENSE](LICENSE) for the full text. The exception is the telemetry schema in the desktop app, which is covered by the [Star Citizen Developer Terms and Licence](quantum-ledger/third_party/starcitizen-sdk/).
 
 *Not affiliated with Cloud Imperium Games or the Star Citizen project.*

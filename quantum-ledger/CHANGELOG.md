@@ -2,38 +2,40 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
-## [2.2.0] — unreleased
+## [2.2.0] — Unreleased
 
 ### Before you update
-- **Your profit can change,** also for old runs, because three amounts were missing from it (see Fixed). If you made up for them yourself in Accounting or as an expense on a run, delete those entries, or the money counts twice
+- **Your profit can change, also for old runs.** Three amounts were missing from your totals: cargo you bought for trading, sales recorded on the Refining page, and refinery fees. If you made up for one of them yourself, in Accounting or as an expense on a run, that money now counts twice. Look for those entries and delete them
+- **What you still owe your crew can change too,** if their share is a percentage of the profit. Shares you marked as paid stay as they are
+- **From 2.1.1 on Windows or with the Linux AppImage,** click **Update now** in the app. If you come from 2.0, install this version by hand once and read **Before you update** under 2.1.0 below
+- **Some new things need version 2.2 of your org's server:** the Org page and leaving your org. Everything else works with a 2.1 server
+- The app first saves a copy of your data as `backup-before-update-5.db`, in case you want to [go back](README.md#download)
+- **Not fully tested yet:** opening the CSV files in Excel itself, and blueprint categories with names from every game version. If something doesn't work, please [open an issue](https://github.com/ghostncoffee/quantum-ledger/issues)
 
 ### Added
-- **Profit charts** on Accounting: your profit per day, week, month or year, and which activity and which ship earn the most per hour. Pick all time or a shorter period. The charts use the same totals as the rest of the app, including mission payouts linked to runs
+- **Profit charts** on Accounting: your profit per day, week, month or year, and which activity and which ship earn the most per hour. Pick all time or a shorter period. The charts use the same totals as the rest of the app
 - **Export to CSV,** with **Export…** on Accounting and All Runs: open your runs, or everything that counts in your totals, in Excel or Google Sheets. The app writes the file the way your computer's Excel reads it, so it also opens in columns with Dutch or German settings
 - **Suggested sell prices:** when you record a sale, the app shows the best price players reported to [UEX](https://uexcorp.space), where that was and how long ago. **Use** fills in the price and location, and you can still enter your own. It also works without internet, with the last prices it got. To turn it off, go to **Settings → Sell prices**
-- Selling refined ore on the **Refining** page now has a field for the location
-- **Categories for ships and blueprints:** buttons above **Vehicles** and **Blueprints** show one category at a time, and clicking a column heading sorts by it. Everything you already have gets its category by itself
-- Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
-- **Org page:** with org sync on, the app shows your org's ships and blueprints, who has them, and the same categories. If your org hides ship owners, they are hidden here too. The app only asks your org's server when you open the page or click **Refresh**, and opening it again within 5 minutes doesn't ask again. It needs version 2.2 of the org server, and an officer must have approved you
+- **Categories for ships and blueprints:** buttons above **Vehicles** and **Blueprints** show one category at a time, and clicking a column heading sorts by it. Everything you already have gets its category by itself. Salvage, medical, support (refuelling and repair) and racing ships are no longer under Other
 - **Crafting fills itself in.** Pick a blueprint, and the materials it needs appear next to what is in your inventory. You can still type materials yourself, for example for items the wiki doesn't know
 - **Finishing a crafting job can update your inventory.** The app shows what would change first: materials taken out, and the crafted item added. **Undo** reverses it
-- **Leave your org:** **Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you, then disconnects the app. Your data in the app stays. It needs version 2.2 of the org server and a token of your own. Otherwise the app tells you to ask an officer, and can still disconnect
+- **Org page:** with org sync on, the app shows your org's ships and blueprints, and who has them. If your org hides ship owners, they are hidden here too. An officer must have approved you
+- **Leave your org:** **Leave org…** under **Settings → Org sync** has your org's server delete everything it stores about you, then disconnects the app. Your data in the app stays. It needs a token of your own. Otherwise the app tells you to ask an officer, and can still disconnect
 - **Delete all local data:** **Settings → Delete all local data** removes everything the app keeps on this computer, after it shows what goes and offers a backup. The Windows uninstaller can do it too: tick **Delete all my data** when it asks. It is off by default, and updates never delete your data
-
 - **The app tells you when its version and your org's server don't match,** under **Settings → Org sync**: which of the two to update, and what doesn't work until then. For this, the app and the server tell each other their version
+- Selling refined ore on the **Refining** page has a field for the location
 
 ### Changed
-- **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. Before, it downloaded them again after an hour or a restart. They are kept on your computer, so they also work without internet
+- **The lists of ships and blueprints update themselves.** The app downloads them from the [Star Citizen Wiki](https://api.star-citizen.wiki) when it starts, at most once a week, and sooner when you have a ship or blueprint that isn't in them. They are kept on your computer, so they also work without internet
 - A ship that is newer than the app gets its type and cargo from the wiki. Amounts that came with the app, or that you typed in, stay
 - **Add Vehicle** finds out the type by itself, unless you pick one
-- The database changes, so the app first saves a copy of your data as `backup-before-update-5.db`, in case you want to [go back](README.md#download)
 
 ### Fixed
 - **Cargo you buy for trading counts as an expense,** in the run and in your totals. Before, selling for 100,000 what you bought for 90,000 counted as 100,000 profit. Cargo you haven't sold yet lowers your profit until you sell it
-- **Sales recorded on the Refining page count as income,** in your totals and in the run that the ore came from. Crew shares that are a percentage of the profit, and that you haven't marked as paid, change with it
+- **Sales recorded on the Refining page count as income,** in your totals and in the run that the ore came from
 - **Refinery fees count as an expense,** in your totals and in the run that the ore came from. With ore from several runs in one job, each run pays for its part
+- What you marked as paid to crew comes off a run's profit in **P&L by Run** and on the dashboard. The Crew column always showed 0. Your total net profit already counted it
 - A run's **My Earnings** lists cargo, refinery fees and other expenses separately. Its Trading tab called the price of a box the price per SCU, and its Refining tab showed no cost for jobs from the Refining page
-- What you marked as paid to crew now comes off a run's profit in **P&L by Run** and on the dashboard. The Crew column always showed 0. Your total net profit already counted it
 - Ships written without their "Mk", such as Constellation Andromeda or Zeus CL, are recognised and show their type and cargo
 - **An org server of another version can't make the app lose uploads.** What a server didn't accept was thrown away without a word. The app now keeps it and sends it once the app or the server is updated
 - If you hide which ships are yours and your org's server goes back to version 2.0, the app no longer sends them under your name. They wait until the server is updated

@@ -65,6 +65,10 @@ export function About() {
           {' '}by Axiomancer.
         </p>
         <p>
+          Ship and blueprint data comes from the{' '}
+          <ExternalLink href="https://api.star-citizen.wiki">Star Citizen Wiki</ExternalLink>.
+        </p>
+        <p>
           Sell prices are reported by players and come from{' '}
           <ExternalLink href="https://uexcorp.space">UEX</ExternalLink>.
         </p>

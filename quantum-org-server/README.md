@@ -418,3 +418,9 @@ These `node-cron` jobs run automatically in the background:
 | Jobs | node-cron |
 | Packaging | Docker (Linux/VPS) · `@yao-pkg/pkg` (Windows exe) |
 | Dashboard | Vanilla HTML + CSS + JS (no build step) |
+
+---
+
+## Credits
+
+Ship and blueprint data comes from the [Star Citizen Wiki](https://api.star-citizen.wiki) (api.star-citizen.wiki).

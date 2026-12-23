@@ -359,6 +359,12 @@ scripts/  Build helpers (icon generation, prepare-electron)
 
 ---
 
+## Credits
+
+Ship and blueprint data comes from the [Star Citizen Wiki](https://api.star-citizen.wiki) (api.star-citizen.wiki). Sell prices are reported by players and come from [UEX](https://uexcorp.space).
+
+---
+
 ## License
 
 MIT — free to use, modify, and distribute. The exception is the telemetry schema, which is covered by the [Star Citizen Developer Terms and Licence](third_party/starcitizen-sdk/).
