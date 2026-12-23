@@ -54,7 +54,8 @@ export async function orgFetch(address: string, init: RequestInit = {}): Promise
       res.on('end', () => {
         const status = res.statusCode ?? 500;
         const hasBody = ![204, 205, 304].includes(status);
-        resolve(new Response(hasBody ? Buffer.concat(chunks) : null, { status }));
+        const etag = res.headers.etag; // the only header anyone needs so far
+        resolve(new Response(hasBody ? Buffer.concat(chunks) : null, { status, headers: etag ? { ETag: etag } : {} }));
       });
     });
     req.on('error', reject);

@@ -60,6 +60,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       setAuthToken('');
       qc.invalidateQueries({ queryKey: ['settings'] });
       qc.invalidateQueries({ queryKey: ['crew'] });
+      qc.removeQueries({ queryKey: ['org'] }); // it may be another org now, or another token
     },
   });
 
@@ -179,7 +180,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
           balance and your check-in and refinery locations are never sent.
         </p>
         <p>
-          <strong className="text-slate-400">Who sees it:</strong> anyone with access to your org's server. If
+          <strong className="text-slate-400">Who sees it:</strong> anyone with access to your org's server, and members on the <strong>Org</strong> page of their app. If
           your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
         </p>
         <p>

@@ -303,6 +303,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/stats/member/:username` | — | Session and activity counts for one approved member |
 | `/api/stats/activity/recent` | `limit` | Recent activity log entries |
 | `/api/blueprints` | — | Blueprint catalogue with each blueprint's category and member list |
+| `/api/org` | `username` | What the app's Org page shows: `orgName`, `fleetIsAnonymous`, `ships` and `blueprints`, the last two as in `/api/members/ships` and `/api/blueprints`. Only for approved members. `username` says who is asking when the shared token is used. Send the `ETag` back as `If-None-Match` to get an empty `304` if nothing changed |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
 | `/api/leaderboard/activity` | `period`, `limit` | Top members by activity events |
 | `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |

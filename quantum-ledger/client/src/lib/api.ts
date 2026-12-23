@@ -304,6 +304,7 @@ export const accountingApi = {
 export const clanApi = {
   members: () => get('/clan/members'),
   blueprints: () => get('/clan/blueprints'),
+  org: () => get('/clan/org'),
 };
 
 // Game telemetry

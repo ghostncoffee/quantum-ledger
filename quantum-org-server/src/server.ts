@@ -18,6 +18,7 @@ import uploadRouter      from './routes/upload';
 import membersRouter     from './routes/members';
 import statsRouter       from './routes/stats';
 import blueprintsRouter  from './routes/blueprints';
+import orgRouter         from './routes/org';
 import leaderboardRouter from './routes/leaderboard';
 import settingsRouter    from './routes/settings';
 import discordRouter     from './routes/discord';
@@ -70,6 +71,7 @@ async function main(): Promise<void> {
   app.use('/api/members',     signedIn, membersRouter);
   app.use('/api/stats',       signedIn, statsRouter);
   app.use('/api/blueprints',  signedIn, blueprintsRouter);
+  app.use('/api/org',         signedIn, orgRouter);
   app.use('/api/leaderboard', signedIn, leaderboardRouter);
   app.use('/api/settings',   signedIn, settingsRouter);
   app.use('/api/discord',    signedIn, requireAdmin, discordRouter);

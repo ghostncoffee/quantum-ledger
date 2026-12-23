@@ -27,6 +27,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
+| **Org** | With org sync on: your org's ships and blueprints by category, and who has them |
 
 ---
 
@@ -210,9 +211,10 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Each checked-in mining bag or salvage haul, delivered haul, completed contract and finished refining job is uploaded immediately in the background.
 - Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
-- Anyone with access to the org's server can see what you share. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
+- Anyone with access to the org's server can see what you share, and members see your ships and blueprints on the **Org** page of their app. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
 - The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent, so ask your org's officers if you want it deleted. Messages in Discord and the org's own backups aren't deleted with it.
 - **Hide who owns which ship** sends your ships under a random code instead of your handle, and without their nicknames. While you or anyone else in the org has it on, the server hides the owner of every ship, and only shows how many of each the org has. Whoever runs the server could still work out who sent what. The ships sent under the code are removed when you turn it or org sync off, or a month after the app last reached the server. It needs version 2.1 of the org server.
+- The **Org** page shows the ships and blueprints of all approved members, and who has them unless the org hides ship owners. The app asks the server only when you open the page or click **Refresh**. Opening it again within 5 minutes shows the same answer. Nothing of it is saved on your computer. It needs version 2.2 of the org server, and an officer must have approved you.
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Sessions, blueprints and ship changes it missed are kept and sent once it is back, also after an app restart. The app tries again after a minute and then less often, up to every 15 minutes. If you switch to another org's server, sessions the old one missed aren't sent to the new one.
 

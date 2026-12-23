@@ -7,6 +7,7 @@ All notable changes to Quantum Org Server will be documented here.
 ### Added
 - **Categories for ships and blueprints in the dashboard:** buttons show one category at a time, and clicking a column heading sorts by it. This also works for what members uploaded before, and for members on version 2.1 of the app
 - Salvage, medical, support (refuelling and repair) and racing ships have their own type. They were under Other before
+- **Members see the org's ships and blueprints in their app,** on its new Org page. It shows what the dashboard already shows them, only works for approved members, and leaves out ship owners while the fleet is anonymous. Apps ask only when a member opens the page or refreshes it, and get an empty answer if nothing changed. Members need version 2.2 of the app
 
 ### Changed
 - The server now downloads lists of ships and blueprints from the [Star Citizen Wiki](https://api.star-citizen.wiki), at most once a week, and sooner when a member has one that isn't in them. It sends nothing about your org. Without internet access everything else works, but blueprints are all listed under Other

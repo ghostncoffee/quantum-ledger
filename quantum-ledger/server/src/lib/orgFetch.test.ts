@@ -33,6 +33,7 @@ async function main(): Promise<void> {
       seen.push({ method: req.method, url: req.url, token: req.headers.authorization, body });
       if (req.url === '/slow') return;
       res.statusCode = req.url === '/missing' ? 404 : 200;
+      res.setHeader('ETag', '"v1"');
       res.end(JSON.stringify({ ok: true }));
     });
   };
@@ -50,6 +51,7 @@ async function main(): Promise<void> {
   for (const url of [address, address.replace('127.0.0.1', 'localhost'), address.replace('#', '/#'), address.toUpperCase().replace('HTTPS', 'https')]) {
     const res = await orgFetch(`${url}/api/x?y=1`, post);
     assert.equal(res.status, 200);
+    assert.equal(res.headers.get('etag'), '"v1"');
     assert.deepEqual(await res.json(), { ok: true });
     assert.deepEqual(seen.pop(), { method: 'POST', url: '/api/x?y=1', token: 'Bearer secret', body: post.body });
   }
