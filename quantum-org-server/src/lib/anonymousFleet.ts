@@ -12,6 +12,9 @@ import { logger } from './logger';
 // To replace someone's earlier list it still has to recognise it, so those ships are kept under a
 // keyed hash of the member's id. The key is in the data folder's .env, so the database alone
 // doesn't say whose ships they are. Whoever runs the server could work it out.
+//
+// Both tables are sorted by that hash or code instead of by when a row was added, because that
+// order could be matched with the server's log.
 
 /** What an app sends as its username instead of the member's name. */
 export const isFleetCode = (username: string) => /^anonymous#\d{12}#$/.test(username);
@@ -48,9 +51,9 @@ function inTurn<T>(change: () => Promise<T>): Promise<T> {
   return result;
 }
 
-const insertAnonymous = (owner: string, ships: UploadedShip[]) => ships.map(ship => ({
-  sql: 'INSERT INTO anonymous_ships (owner, name, type, scu_capacity) VALUES (?, ?, ?, ?)',
-  args: [owner, ship.name, ship.type, ship.scu_capacity ?? null], // a nickname can give its owner away
+const insertAnonymous = (owner: string, ships: UploadedShip[]) => ships.map((ship, position) => ({
+  sql: 'INSERT INTO anonymous_ships (owner, position, name, type, scu_capacity) VALUES (?, ?, ?, ?, ?)',
+  args: [owner, position, ship.name, ship.type, ship.scu_capacity ?? null], // a nickname can give its owner away
 }));
 
 /** Replaces the ships of a member. */
@@ -95,17 +98,17 @@ export const dropOldCodes = () => inTurn(async () => {
 async function applyAnonymity(): Promise<void> {
   if (await isFleetAnonymous()) {
     await cleanBackup(); // first, so that if this fails it is tried again
-    const owners = await db.all('SELECT DISTINCT member_id FROM member_ships ORDER BY random()');
+    const owners = await db.all('SELECT DISTINCT member_id FROM member_ships');
     if (!owners.length) return;
     await db.batch([
       ...owners.map(({ member_id }) => ({
-        sql: 'INSERT INTO anonymous_ships (owner, name, type, scu_capacity) SELECT ?, name, type, scu_capacity FROM member_ships WHERE member_id = ?',
+        sql: 'INSERT INTO anonymous_ships (owner, position, name, type, scu_capacity) SELECT ?, row_number() OVER (ORDER BY id), name, type, scu_capacity FROM member_ships WHERE member_id = ?',
         args: [ownerHash(member_id), member_id],
       })),
       { sql: 'DELETE FROM member_ships', args: [] },
     ]);
     // Not logged, because the lines around it would show whose app caused this.
-    // SQLite leaves deleted rows readable in the file until it is rewritten.
+    // Copies of moved rows can still be readable in the file until it is rewritten.
     await db.run('VACUUM').catch(err => logger.warn('Removed the ship owners, but could not clean up the database file', err));
   } else if (await db.get('SELECT 1 AS yes FROM anonymous_ships LIMIT 1')) {
     const members = await db.all('SELECT id FROM members');

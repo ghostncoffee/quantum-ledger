@@ -95,16 +95,16 @@ CREATE INDEX IF NOT EXISTS idx_ships_member ON member_ships(member_id);
 CREATE TABLE IF NOT EXISTS anonymous_codes (
   code TEXT PRIMARY KEY,
   seen_on TEXT NOT NULL
-);
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS anonymous_ships (
   owner TEXT NOT NULL,
+  position INTEGER NOT NULL,
   name TEXT NOT NULL,
   type TEXT NOT NULL,
-  scu_capacity REAL
-);
-
-CREATE INDEX IF NOT EXISTS idx_anonymous_ships_owner ON anonymous_ships(owner);
+  scu_capacity REAL,
+  PRIMARY KEY (owner, position)
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS member_blueprints (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -182,7 +182,24 @@ CREATE TABLE IF NOT EXISTS server_settings (
 `;
 
 /** Returns whether this server is new, so it has no data from an earlier start. */
-export const initDb = () => backUpAndMigrate(client, DB_PATH, migrate);
+export async function initDb(): Promise<boolean> {
+  // Without this, deleted rows stay readable in the file until something overwrites them.
+  await client.execute('PRAGMA secure_delete = ON');
+  const isNew = await backUpAndMigrate(client, DB_PATH, migrate);
+  await cleanOnce();
+  return isNew;
+}
+
+/** Clears what earlier versions deleted but left readable in the file, such as old ship lists. */
+async function cleanOnce(): Promise<void> {
+  if (await db.get("SELECT 1 AS yes FROM server_settings WHERE key = 'databaseCleaned'")) return;
+  try {
+    await db.run('VACUUM');
+    await db.run("INSERT INTO server_settings (key, value) VALUES ('databaseCleaned', 'true')");
+  } catch (err) {
+    console.error('[db] Could not clean up the database file. Trying again at the next start:', err);
+  }
+}
 
 export const backupFile = () => backupPath(DB_PATH);
 

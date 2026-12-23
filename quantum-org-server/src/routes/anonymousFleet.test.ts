@@ -92,6 +92,13 @@ async function main(): Promise<void> {
   assert.deepEqual(await fleet(), { Carrack: [1], Cutlass: [1] });
   await admin('PATCH', `/members/${await memberId('bob')}/status`, { status: 'approved' });
 
+  // The stored order doesn't follow the order in which apps sent their ships.
+  await send('anonymous#000000000001#', ['Idris']);
+  assert.deepEqual((await db.all('SELECT code FROM anonymous_codes')).map(c => c.code), ['anonymous#000000000001#', code]);
+  const owners = (await db.all('SELECT DISTINCT owner FROM anonymous_ships')).map(s => s.owner);
+  assert.deepEqual(owners, [...owners].sort());
+  await send('anonymous#000000000001#', [], { stop: true });
+
   // ── The org's switch ──
   // Turning it off keeps the fleet anonymous while a member still uses a code.
   assert.equal((await shared('PATCH', '/settings', { anonymousFleet: true })).status, 403);
@@ -126,6 +133,29 @@ async function main(): Promise<void> {
   await admin('POST', '/wipe', { blueprints: false, ships: true });
   assert.deepEqual(await fleet(), {});
   assert.deepEqual(await settings(), ['false', true, 1]);
+
+  // ── What the file and the log give away ──
+  // Someone alone in the fleet clears their ships by name and then sends a code.
+  await send(code, [], { stop: true });
+  await send('ana', ['Secret Ship']);
+  const file = () => fs.readFileSync(path.join(dataDir, 'clan-data-server.db'));
+  assert.ok(file().includes('anas own'));
+  const logged: string[] = [];
+  const realLog = console.log;
+  console.log = (line: string) => { logged.push(line); };
+  await send('ana', []);
+  assert.ok(!file().includes('anas own'));
+  await send(code, ['Secret Ship']);
+  console.log = realLog;
+  assert.deepEqual(logged.filter(line => /ana|anonymous#/i.test(line)), []);
+
+  // What an earlier version left behind goes once, at the first start.
+  await db.run('PRAGMA secure_delete = OFF');
+  await db.run("INSERT INTO server_settings (key, value) VALUES ('x', 'left behind')");
+  await db.run("DELETE FROM server_settings WHERE key IN ('x', 'databaseCleaned')");
+  assert.ok(file().includes('left behind'));
+  await initDb();
+  assert.ok(!file().includes('left behind'));
 
   // ── Names like a code ──
   for (const name of ['anonymous#1245#', 'Anonymous#x']) assert.equal((await send(name, ['Idris'])).status, 400);
