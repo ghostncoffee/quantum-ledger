@@ -15,6 +15,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Cargo you buy for trading counts as an expense,** in the run and in your totals. Before, selling for 100,000 what you bought for 90,000 counted as 100,000 profit. Cargo you haven't sold yet lowers your profit until you sell it
 - **Sales recorded on the Refining page count as income,** in your totals and in the run that the ore came from. Crew shares that are a percentage of the profit, and that you haven't marked as paid, change with it
 - **Refinery fees count as an expense,** in your totals and in the run that the ore came from. With ore from several runs in one job, each run pays for its part
+- A run's **My Earnings** lists cargo, refinery fees and other expenses separately. Its Trading tab called the price of a box the price per SCU, and its Refining tab showed no cost for jobs from the Refining page
 - What you marked as paid to crew now comes off a run's profit in **P&L by Run** and on the dashboard. The Crew column always showed 0. Your total net profit already counted it
 
 ## [2.1.1] — 2026-12-23

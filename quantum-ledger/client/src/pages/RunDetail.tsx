@@ -752,10 +752,13 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                           <p className="text-xs text-slate-500 mb-1">Output SCU</p>
                           <MathInput value={editing.output_quantity != null ? String(editing.output_quantity) : ''} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], output_quantity: e.target.value } }))} placeholder="—" />
                         </div>
-                        <div>
-                          <p className="text-xs text-slate-500 mb-1">Refining cost</p>
-                          <MathInput value={String(editing.cost_to_refine || 0)} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], cost_to_refine: e.target.value } }))} />
-                        </div>
+                        {/* A job from the Refining page shares the fee of its session, which is edited there. */}
+                        {rj.session_id == null && (
+                          <div>
+                            <p className="text-xs text-slate-500 mb-1">Refining cost</p>
+                            <MathInput value={String(editing.cost_to_refine || 0)} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], cost_to_refine: e.target.value } }))} />
+                          </div>
+                        )}
                       </div>
                       <div className="flex gap-2">
                         <SubmitButton size="sm" disabled={editRefining.isPending} problem={formProblem({
@@ -791,7 +794,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                             : <span className="text-slate-600">Out: pending</span>
                           }
                           {rj.efficiency != null && <span>Yield: {rj.efficiency}%</span>}
-                          <span className="text-red-400">Cost: {fmtCurrency(rj.cost_to_refine, currency)}</span>
+                          <span className="text-red-400">Cost: {fmtCurrency(rj.fee, currency)}</span>
                           {isSold && <span className="text-emerald-400 font-medium">Sold: {fmtCurrency(rj.sale_revenue, currency)}</span>}
                         </div>
                       </div>
@@ -1065,7 +1068,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                       ? <p className="text-orange-400 font-medium">{e.box_quantity} × {e.scu_per_box} = {e.quantity_bought} SCU</p>
                       : <p className="text-slate-200">{e.quantity_bought} SCU</p>
                     }
-                    <p className="text-xs text-slate-500">@ {fmtCurrency(e.buy_price_per_unit, currency)}/SCU</p>
+                    <p className="text-xs text-slate-500">@ {fmtCurrency(e.buy_price_per_unit, currency)}/{e.box_quantity != null ? 'box' : 'SCU'}</p>
                   </div>
                   <div><p className="text-xs text-slate-500">Cost</p><p className="text-red-400">{fmtCurrency(e.total_cost, currency)}</p></div>
                   <div><p className="text-xs text-slate-500">Revenue</p><p className="text-emerald-400">{fmtCurrency(e.revenue, currency)}</p></div>
@@ -2827,6 +2830,13 @@ export function RunDetail() {
   const latestBalance: number | null =
     (r.status === 'active' && telemetry.inGame ? telemetry.balance : null) ?? r.latestBalance;
 
+  const otherCosts = r.costs - r.cargoCost - r.refineryFees;
+  const costLines = ([
+    ['Cargo bought', r.cargoCost],
+    ['Refinery fees', r.refineryFees],
+    [r.cargoCost > 0 || r.refineryFees > 0 ? 'Other expenses' : 'Expenses', otherCosts],
+  ] as [string, number][]).filter(([label, amount]) => label === 'Expenses' || Math.abs(amount) >= 0.5);
+
   // ── Player identity & My Earnings ──────────────────────────────────────────
   const playerCrewMember = (allCrew as any[]).find((m: any) => m.is_player === 1);
   const playerCrewMemberId: number | null = playerCrewMember?.id ?? null;
@@ -2964,10 +2974,12 @@ export function RunDetail() {
                       <span className="text-slate-500">Revenue</span>
                       <span className="text-slate-200">{fmtCurrency(r.revenue, currency)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Expenses</span>
-                      <span className="text-red-400">−{fmtCurrency(r.costs, currency)}</span>
-                    </div>
+                    {costLines.map(([label, amount]) => (
+                      <div key={label} className="flex justify-between">
+                        <span className="text-slate-500">{label}</span>
+                        <span className="text-red-400">−{fmtCurrency(amount, currency)}</span>
+                      </div>
+                    ))}
                     <div className="flex justify-between border-t border-[#1e2d4f] pt-1.5">
                       <span className="text-slate-400">Profit</span>
                       <span className={profitColor(r.profit)}>{fmtCurrency(r.profit, currency)}</span>

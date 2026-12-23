@@ -117,6 +117,7 @@ async function main(): Promise<void> {
   await send('DELETE', `/runs/${shared}`);
   assert.equal((await summary()).total_expenses, withFee - 75);
   assert.equal((await send('GET', `/runs/${other}`)).refineryFees, 25);
+  assert.equal((await send('GET', `/mining/run/${other}`)).refiningJobs[0].fee, 25);
 
   console.log('deleteRun: ok');
 }
