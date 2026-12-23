@@ -14,10 +14,22 @@ const MADE_AT = 'backupMadeAt';
  * of them. That way a token is never sent to a server address that came from a file.
  */
 const THIS_COMPUTER = [
-  { key: 'clanAuthToken', keep: ['clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken'] },
+  {
+    key: 'clanAuthToken',
+    keep: [
+      'clanSyncEnabled', 'clanHandle', 'clanServerUrl', 'clanServerId', 'clanAuthToken',
+      // The org server knows this app's ships under the code in use here, not under an older one.
+      'clanAnonymousFleet', 'clanFleetCode', 'clanFleetCodeSent',
+    ],
+  },
   { key: 'telemetryPassphrase', keep: ['telemetryEnabled', 'telemetryPassphrase'] },
   { key: 'logPath', keep: ['logPath'] },
 ];
+/**
+ * What this computer still has to send to its org. A restore leaves it alone: what waits in a file
+ * may have been sent since, or may be meant for another org.
+ */
+const UNSENT = 'unsent_uploads';
 /** These can't work without their secret, so they are off until it is entered again. */
 const NEEDS_SECRET = ['clanSyncEnabled', 'telemetryEnabled'];
 
@@ -144,7 +156,7 @@ async function replaceData(file: string): Promise<void> {
   await client.execute({ sql: 'ATTACH DATABASE ? AS backup', args: [file] });
   try {
     const stmts: { sql: string; args: any[] }[] = [];
-    for (const table of await tablesOf(db)) {
+    for (const table of (await tablesOf(db)).filter(t => t !== UNSENT)) {
       const columns = (await columnsOf(db, table)).map(q).join(', ');
       stmts.push(
         { sql: `DELETE FROM main.${q(table)}`, args: [] },
@@ -153,8 +165,8 @@ async function replaceData(file: string): Promise<void> {
     }
     stmts.push(
       // Ids of deleted records are never used again, also after a restore.
-      { sql: 'DELETE FROM main.sqlite_sequence', args: [] },
-      { sql: 'INSERT INTO main.sqlite_sequence (name, seq) SELECT name, seq FROM backup.sqlite_sequence', args: [] },
+      { sql: 'DELETE FROM main.sqlite_sequence WHERE name <> ?', args: [UNSENT] },
+      { sql: 'INSERT INTO main.sqlite_sequence (name, seq) SELECT name, seq FROM backup.sqlite_sequence WHERE name <> ?', args: [UNSENT] },
       { sql: `DELETE FROM main.settings WHERE key IN (${marks(remove)})`, args: remove },
       ...off.map(key => ({ sql: "UPDATE main.settings SET value = 'false' WHERE key = ?", args: [key] })),
       ...kept.filter(k => settings.has(k)).map(k => ({

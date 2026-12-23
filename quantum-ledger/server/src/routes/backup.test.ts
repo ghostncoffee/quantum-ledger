@@ -12,6 +12,8 @@ async function main(): Promise<void> {
   process.env.DATA_DIR = dataDir;
   const { db, initDb } = await import('../db');
   await initDb();
+  // Comes with resending missed uploads, which may not be in this version yet.
+  await db.run('CREATE TABLE IF NOT EXISTS unsent_uploads (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, payload TEXT NOT NULL)');
   const { stopBackgroundWork } = await import('../lib/backgroundWork');
 
   const app = express().use(express.json()).use('/api/backup', (await import('./backup')).default);
@@ -115,6 +117,25 @@ async function main(): Promise<void> {
   assert.equal(await dump(), later);
   assert.equal(copies().length, 0);
   assert.equal((await send('GET', '')).body.lastRestore, null);
+
+  // ── What still has to go to the org ──
+  // The file has an upload that was sent since, and an old fleet code. Neither may come back.
+  const unsent = async () => (await db.all('SELECT payload FROM unsent_uploads ORDER BY id')).map(r => r.payload);
+  await db.run("INSERT INTO unsent_uploads (kind, payload) VALUES ('session', '{}')");
+  await set({ clanAnonymousFleet: 'true', clanFleetCode: 'anonymous#000000000002#' });
+  const withUnsent = await pick(await changed(backup,
+    "INSERT INTO unsent_uploads (kind, payload) VALUES ('session', '[]')",
+    "INSERT INTO settings VALUES ('clanFleetCode', 'anonymous#000000000001#')"));
+  assert.equal((await send('POST', '/restore', { id: withUnsent.body.id })).status, 200);
+  assert.deepEqual(await unsent(), ['{}']);
+  assert.equal(await setting('clanFleetCode'), 'anonymous#000000000002#');
+  assert.equal(await setting('clanAnonymousFleet'), 'true');
+  await db.run('DELETE FROM unsent_uploads'); // it arrives
+  await db.run("DELETE FROM sqlite_sequence WHERE name = 'unsent_uploads'");
+  assert.equal((await send('POST', '/undo')).status, 200);
+  assert.deepEqual(await unsent(), [], 'going back does not send it again');
+  await db.run("DELETE FROM settings WHERE key IN ('clanHangarPending', 'clanAnonymousFleet', 'clanFleetCode', 'clanFleetCodeSent')");
+  assert.equal(await dump(), later);
 
   // ── A failure halfway leaves everything as it was ──
   const { restoreBackup } = await import('../lib/dataBackup');
