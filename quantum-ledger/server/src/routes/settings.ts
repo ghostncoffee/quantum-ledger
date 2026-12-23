@@ -2,7 +2,9 @@ import express from 'express';
 import { db } from '../db';
 import { startLogMonitor, stopLogMonitor } from '../lib/logMonitor';
 import { applyTelemetrySettings } from '../lib/telemetryMonitor';
-import { testClanConnection, syncBlueprintsBatch, queueHangarSync, usesFleetCode, leaveAnonymousFleet } from '../lib/clanSync';
+import {
+  testClanConnection, syncBlueprintsBatch, queueHangarSync, usesFleetCode, leaveAnonymousFleet, forgetUnsentUploads,
+} from '../lib/clanSync';
 import { isPublicHttp } from '../lib/publicHttp';
 
 const router = express.Router();
@@ -24,7 +26,7 @@ async function pushInitialData(serverUrl: string): Promise<void> {
 
       if (bpRows.length > 0) {
         await syncBlueprintsBatch(bpRows);
-        console.log(`[clan-sync] Initial push: ${bpRows.length} blueprint(s) sent to ${serverUrl}`);
+        console.log(`[clan-sync] Initial push: ${bpRows.length} blueprint(s) for ${serverUrl}`);
       }
 
       // Vehicles / hangar
@@ -97,7 +99,9 @@ router.put('/', async (req, res) => {
         ({ serverId, orgName } = test);
       }
 
-      if (!enabled || serverId !== await saved('clanServerId')) await leaveAnonymousFleet();
+      const previousServerId = await saved('clanServerId');
+      if (!enabled || serverId !== previousServerId) await leaveAnonymousFleet();
+      if (previousServerId && previousServerId !== serverId) await forgetUnsentUploads();
 
       for (const [key, value] of [
         ['clanSyncEnabled', enabled ? 'true' : 'false'],

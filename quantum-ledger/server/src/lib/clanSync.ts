@@ -132,37 +132,33 @@ export async function testClanConnection(
   return { ok: true, serverId: health.serverId, orgName: String(health.clanName ?? "your org's server") };
 }
 
-/**
- * Pushes one or more blueprints to the clan server's structured blueprint index.
- * No-ops silently when clan sync isn't enabled/configured.
- * Returns false when the server didn't get them.
- */
-export async function syncBlueprintsBatch(blueprints: BlueprintSyncEntry[]): Promise<boolean> {
-  const config = await loadClanSyncConfig();
-  if (!config || blueprints.length === 0) return true;
+/** 'invalid' means the server will never accept it, so sending it again can't help. */
+type UploadResult = 'sent' | 'invalid' | 'failed';
 
+async function upload(config: ClanSyncConfig, kind: 'session' | 'blueprints', body: object): Promise<UploadResult> {
   try {
-    const res = await fetch(`${config.serverUrl}/api/upload/blueprints`, {
+    const res = await fetch(`${config.serverUrl}/api/upload/${kind}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.authToken}`,
       },
-      body: JSON.stringify({
-        username: config.handle,
-        blueprints: blueprints.map(({ product_name, mission_trigger, discovered_at }) => ({ product_name, mission_trigger, discovered_at })),
-      }),
+      body: JSON.stringify({ username: config.handle, ...body }),
+      signal: AbortSignal.timeout(15_000),
     });
-
-    if (!res.ok) {
-      console.error(`[clan-sync] blueprint sync rejected (HTTP ${res.status})`);
-    }
-    return res.ok;
+    if (res.ok) return 'sent';
+    console.error(`[clan-sync] ${kind} upload rejected (HTTP ${res.status})`);
+    return res.status === 400 || res.status === 413 ? 'invalid' : 'failed';
   } catch (err) {
-    console.error('[clan-sync] blueprint sync failed', err);
-    return false;
+    console.error(`[clan-sync] ${kind} upload failed`, err);
+    return 'failed';
   }
 }
+
+const pushBlueprints = (config: ClanSyncConfig, blueprints: BlueprintSyncEntry[]) =>
+  upload(config, 'blueprints', {
+    blueprints: blueprints.map(({ product_name, mission_trigger, discovered_at }) => ({ product_name, mission_trigger, discovered_at })),
+  });
 
 const PROXY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes — matches client staleTime
 interface ProxyCache<T> { data: T; fetchedAt: number }
@@ -209,44 +205,64 @@ export async function fetchClanMembers(): Promise<any[] | null> {
   return Array.isArray(body) ? body : [];
 }
 
-/**
- * Uploads a completed activity session to the clan server.
- * Fire-and-forget — never throws. No-ops when clan sync isn't configured.
- */
-export async function syncSession(session: SessionUpload): Promise<void> {
-  const config = await loadClanSyncConfig();
-  if (!config) return;
+// ─── Sessions and blueprints that still have to be sent ──────────────────────
+// Each one is saved here first and removed once the server has it, so that it survives the
+// server being away and an app restart. The server ignores a session it already has.
 
+const BLUEPRINTS_PER_UPLOAD = 1000;
+
+/** Saves uploads and sends them with anything else that is waiting. Never throws. No-ops when clan sync isn't configured. */
+async function queueUploads(kind: 'session' | 'blueprint', payloads: object[]): Promise<void> {
   try {
-    const res = await fetch(`${config.serverUrl}/api/upload/session`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.authToken}`,
-      },
-      body: JSON.stringify({
-        username: config.handle,
-        session_type: session.session_type,
-        occurred_at: session.occurred_at,
-        data: session.data,
-      }),
-    });
-
-    if (!res.ok) {
-      console.error(`[clan-sync] session upload rejected (HTTP ${res.status})`);
-    }
+    if (payloads.length === 0 || !await loadClanSyncConfig()) return;
+    await db.batch(payloads.map(payload => ({
+      sql: 'INSERT INTO unsent_uploads (kind, payload) VALUES (?, ?)',
+      args: [kind, JSON.stringify(payload)],
+    })));
   } catch (err) {
-    console.error('[clan-sync] session upload failed', err);
+    console.error(`[clan-sync] could not queue ${kind} upload`, err);
+    return;
   }
+  await flushUploads();
 }
 
+/** Sends a completed activity session to the clan server, now or once it is reachable. */
+export const syncSession = (session: SessionUpload): Promise<void> => queueUploads('session', [session]);
+
+/** Sends blueprints to the clan server's blueprint index, now or once it is reachable. */
+export const syncBlueprintsBatch = (blueprints: BlueprintSyncEntry[]): Promise<void> =>
+  queueUploads('blueprint', blueprints.map(({ product_name, mission_trigger, discovered_at }) =>
+    ({ product_name, mission_trigger, discovered_at })));
+
 /** Single-discovery convenience wrapper used by the log monitor. */
-export async function syncBlueprintDiscovery(blueprint: BlueprintDiscovery): Promise<void> {
-  await syncBlueprintsBatch([{
+export const syncBlueprintDiscovery = (blueprint: BlueprintDiscovery): Promise<void> =>
+  syncBlueprintsBatch([{
     product_name: blueprint.productName,
     mission_trigger: blueprint.missionTrigger,
     discovered_at: blueprint.discoveredAt,
   }]);
+
+/** What is waiting was meant for the org that was set up at the time, so another org must not get it. */
+export const forgetUnsentUploads = () => db.run('DELETE FROM unsent_uploads');
+
+/** Stops at the first failure, so a server that is away gets one request per try. Returns false when it has to be tried again. */
+async function sendUnsentUploads(config: ClanSyncConfig): Promise<boolean> {
+  const rows = await db.all('SELECT id, kind, payload FROM unsent_uploads ORDER BY id');
+  const send = async (batch: any[], push: () => Promise<UploadResult>): Promise<boolean> => {
+    if (await push() === 'failed') return false;
+    await db.run('DELETE FROM unsent_uploads WHERE id IN (SELECT value FROM json_each(?))', [JSON.stringify(batch.map(r => r.id))]);
+    return true;
+  };
+
+  const blueprints = rows.filter(r => r.kind === 'blueprint');
+  for (let i = 0; i < blueprints.length; i += BLUEPRINTS_PER_UPLOAD) {
+    const batch = blueprints.slice(i, i + BLUEPRINTS_PER_UPLOAD);
+    if (!await send(batch, () => pushBlueprints(config, batch.map(r => JSON.parse(r.payload))))) return false;
+  }
+  for (const row of rows.filter(r => r.kind === 'session')) {
+    if (!await send([row], () => upload(config, 'session', JSON.parse(row.payload)))) return false;
+  }
+  return true;
 }
 
 /**
@@ -347,7 +363,7 @@ export const usesFleetCode = async (): Promise<boolean> =>
 export async function leaveAnonymousFleet(): Promise<void> {
   const config = await loadClanSyncConfig();
   if (!config) return;
-  hangarQueue = hangarQueue
+  uploadQueue = uploadQueue
     .then(() => withdrawFleetCode(config))
     .catch(err => { console.error('[clan-sync] could not withdraw the fleet code', err); })
     .then(() => db.run('DELETE FROM settings WHERE key IN (?, ?)', [FLEET_CODE_KEY, FLEET_CODE_SENT_KEY]))
@@ -419,8 +435,8 @@ async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
   const blueprints = await db.all(
     'SELECT product_name, mission_trigger, MAX(discovered_at) AS discovered_at FROM blueprints WHERE game_id = ? GROUP BY product_name',
     [gameId]) as BlueprintSyncEntry[];
-  for (let i = 0; i < blueprints.length; i += 1000) {
-    if (!await syncBlueprintsBatch(blueprints.slice(i, i + 1000))) return false;
+  for (let i = 0; i < blueprints.length; i += BLUEPRINTS_PER_UPLOAD) {
+    if (await pushBlueprints(config, blueprints.slice(i, i + BLUEPRINTS_PER_UPLOAD)) !== 'sent') return false;
   }
   if (gameId) await markHangarPending(gameId);
   await db.run('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [ORG_WIPE_KEY, wipe && JSON.stringify(wipe)]);
@@ -430,12 +446,12 @@ async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
 // Settings row holding "<gameId>:<unique suffix>" while the clan server is missing
 // a hangar change. Stored in the database so it survives an app restart.
 const HANGAR_PENDING_KEY = 'clanHangarPending';
-const HANGAR_RETRY_MS = 60_000;
+const RETRY_MS = 60_000;
 /** While the server is away or refuses this app, wait longer after each try, up to this. */
-const HANGAR_RETRY_MAX_MS = 15 * 60_000;
+const RETRY_MAX_MS = 15 * 60_000;
 
-let hangarQueue: Promise<void> = Promise.resolve();
-let hangarRetryTimer: NodeJS.Timeout | null = null;
+let uploadQueue: Promise<void> = Promise.resolve();
+let retryTimer: NodeJS.Timeout | null = null;
 let orgWipeCheckedAt = 0;
 let failedTries = 0;
 let retryAt = 0;
@@ -444,6 +460,13 @@ const markHangarPending = (gameId: number | string) => db.run(
   'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
   [HANGAR_PENDING_KEY, `${gameId}:${randomUUID()}`],
 );
+
+/** Returns false when something has to be tried again. */
+async function sendPending(): Promise<boolean> {
+  const config = await loadClanSyncConfig();
+  if (!config) return true;
+  return await sendUnsentUploads(config) && await sendPendingHangar();
+}
 
 /** Returns false when it has to be tried again. */
 async function sendPendingHangar(): Promise<boolean> {
@@ -476,17 +499,17 @@ async function sendPendingHangar(): Promise<boolean> {
   return true;
 }
 
-/** Sends the pending hangar, if any, and looks for a wipe on the org server. Runs one push at a time so an older list can't land last. */
-export function flushHangar(): Promise<void> {
-  hangarQueue = hangarQueue
-    .then(sendPendingHangar)
-    .catch(err => { console.error('[clan-sync] hangar sync failed', err); return false; })
+/** Sends whatever is waiting, and looks for a wipe on the org server. Runs one push at a time so an older ship list can't land last. */
+export function flushUploads(): Promise<void> {
+  uploadQueue = uploadQueue
+    .then(sendPending)
+    .catch(err => { console.error('[clan-sync] sync failed', err); return false; })
     .then(done => {
       failedTries = done ? 0 : failedTries + 1;
       // Half a minute early, so that the timer's own turn a minute later isn't just too soon.
-      retryAt = done ? 0 : Date.now() + Math.min(HANGAR_RETRY_MS * 2 ** (failedTries - 1), HANGAR_RETRY_MAX_MS) - HANGAR_RETRY_MS / 2;
+      retryAt = done ? 0 : Date.now() + Math.min(RETRY_MS * 2 ** (failedTries - 1), RETRY_MAX_MS) - RETRY_MS / 2;
     });
-  return hangarQueue;
+  return uploadQueue;
 }
 
 /**
@@ -502,18 +525,18 @@ export async function queueHangarSync(gameId: number | string | null | undefined
     console.error('[clan-sync] could not queue hangar sync', err);
     return;
   }
-  await flushHangar();
+  await flushUploads();
 }
 
 /** Sends anything left from the last session, then checks once a minute, or less often while that fails. */
-export function startHangarRetry(): void {
-  stopHangarRetry();
-  void flushHangar();
-  hangarRetryTimer = setInterval(() => { if (Date.now() >= retryAt) void flushHangar(); }, HANGAR_RETRY_MS);
-  hangarRetryTimer.unref();
+export function startUploadRetry(): void {
+  stopUploadRetry();
+  void flushUploads();
+  retryTimer = setInterval(() => { if (Date.now() >= retryAt) void flushUploads(); }, RETRY_MS);
+  retryTimer.unref();
 }
 
-export function stopHangarRetry(): void {
-  if (hangarRetryTimer) clearInterval(hangarRetryTimer);
-  hangarRetryTimer = null;
+export function stopUploadRetry(): void {
+  if (retryTimer) clearInterval(retryTimer);
+  retryTimer = null;
 }
