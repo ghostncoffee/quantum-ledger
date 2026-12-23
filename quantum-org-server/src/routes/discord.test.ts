@@ -154,7 +154,7 @@ async function main(): Promise<void> {
   assert.equal(state.bot.guilds[0].name, 'Org');
 
   // ── /settings in Discord ──
-  await call('PATCH', '/discord', { approvals: { enabled: true, channelId: '22' } }); // the reminders test switched it off
+  await call('PATCH', '/discord', { approvals: { enabled: true, channelId: '22' } });
   const { execute } = await import('../bot/commands/settings');
   const { PermissionsBitField, ChannelType } = await import('discord.js');
   const settings = async (options: Record<string, string>, changes: object = {}) => {
