@@ -1,30 +1,88 @@
 name: Release
-# Temporary, publishes nothing: does a first install still crash, with the fix and with the released 2.0.0?
+
+# Builds the desktop app for Windows, Linux and macOS, and the org server for
+# Windows, and publishes them as a versioned release once every build succeeds.
+#
+# Started by:
+#   - build.yml, when a version bump reaches main. Tags pushed with GITHUB_TOKEN
+#     don't trigger other workflows, so build.yml calls this one directly.
+#   - a v* tag pushed by hand
+#   - the "Run workflow" button: enter an existing tag to publish it, or leave
+#     the field empty for a test build that publishes nothing
 on:
+  push:
+    tags:
+      - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing tag to build and publish
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
+        description: Existing tag to build and publish, e.g. v1.2.0 (empty = test build only)
         required: false
         default: ''
         type: string
+
 permissions:
   contents: read
+
 jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    env:
+      TAG: ${{ inputs.tag || (github.event_name == 'push' && github.ref_type == 'tag' && github.ref_name) || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG && format('refs/tags/{0}', env.TAG) || '' }}
+
+      - name: Check that the tag matches the app version
+        id: check
+        run: |
+          version="$(node -p "require('./quantum-ledger/electron/package.json').version")"
+          if [ -n "$TAG" ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match the app version $version"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
   build:
-    name: First installs, ${{ matrix.which }} ${{ matrix.n }}
-    runs-on: windows-latest
-    timeout-minutes: 25
+    name: ${{ matrix.name }}
+    needs: check
     strategy:
-      fail-fast: false
       matrix:
-        which: [fixed, '2.0.0']
-        n: [1, 2]
+        include:
+          - name: Windows
+            os: windows-latest
+            files: quantum-ledger/release/*.exe
+          - name: Linux
+            os: ubuntu-latest
+            files: |
+              quantum-ledger/release/*.AppImage
+              quantum-ledger/release/*.deb
+          - name: macOS
+            # GitHub is often out of Apple Silicon Macs. This one builds both apps, but
+            # can only start the Intel one, so the other's signature is checked instead.
+            os: macos-26-intel
+            files: |
+              quantum-ledger/release/*.dmg
+              quantum-ledger/release/*.zip
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
         working-directory: quantum-ledger
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.tag && format('refs/tags/{0}', needs.check.outputs.tag) || '' }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -86,33 +144,130 @@ jobs:
         if: runner.os == 'macOS' && runner.arch == 'ARM64'
         run: arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
 
-      - name: Install as if for the first time, repeatedly
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ('${{ matrix.which }}' -eq '2.0.0') {
-            gh release download v2.0.0 -R ${{ github.repository }} -p '*-Setup-x64.exe' -D dl
-            $setup = (Get-ChildItem dl\*.exe).FullName
-          } else { $setup = (Get-ChildItem release\*-Setup-x64.exe).FullName }
-          $dir = "$env:LOCALAPPDATA\Programs\Quantum Ledger"
-          $total = 0; $bad = 0; $watch = [Diagnostics.Stopwatch]::StartNew()
-          while ($watch.Elapsed.TotalSeconds -lt 420) {
-            Get-ChildItem HKCU:\Software, HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall |
-              Where-Object { "$($_.GetValue('InstallLocation'))$($_.GetValue('DisplayName'))" -match 'Quantum Ledger' } | Remove-Item -Recurse -Force
-            if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-            $total++
-            $p = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru; $null = $p.Handle
-            $code = if ($p.WaitForExit(120000)) { $p.ExitCode } else { 'timeout' }
-            $there = Test-Path "$dir\Quantum Ledger.exe"
-            if ($code -ne 0 -or -not $there) { $bad++; "run ${total}: exit $code, app there: $there" }
-          }
-          "RESULT ${{ matrix.which }}: $bad of $total failed"
-          exit 0
+      - name: Start each portable app
+        run: bash scripts/smoke-test.sh
 
-      - name: What crashed
-        shell: powershell
+      # The app can't update itself on macOS, which only allows that for signed apps.
+      - name: Check that the app can update itself
+        if: runner.os != 'macOS'
+        timeout-minutes: 15
+        run: bash scripts/update-test.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  build-org-server:
+    name: Org server (Windows exe)
+    needs: check
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: quantum-org-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.tag && format('refs/tags/{0}', needs.check.outputs.tag) || '' }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Build exe
+        run: npm run package:exe
+
+      - name: Check that it starts and can run the Discord bot
+        shell: bash
+        run: bash smoke-test.sh pkg-dist/quantum-org-server.exe
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-org-server
+          path: quantum-org-server/pkg-dist/quantum-org-server.exe
+          if-no-files-found: error
+
+  # Only checks the image. build.yml is what uploads it, on every push to main.
+  check-org-server-docker:
+    name: Org server (Docker check)
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.tag && format('refs/tags/{0}', needs.check.outputs.tag) || '' }}
+
+      - name: Build the image
+        run: docker build -t quantum-org-server:test quantum-org-server
+
+      - name: Check that it starts and can run the Discord bot
         run: |
-          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -ErrorAction SilentlyContinue |
-            Select-Object -First 2 | ForEach-Object { "EVENT " + $_.TimeCreated; $_.Message }
-          exit 0
+          printf '%s\n' '#!/usr/bin/env bash' \
+            'exec docker run --rm --init -p 3199:3199 -e SERVER_PORT -e ADMIN_TOKEN quantum-org-server:test' > run-image
+          chmod +x run-image
+          bash quantum-org-server/smoke-test.sh run-image
+
+  publish:
+    name: Publish release
+    needs: [check, build, build-org-server, check-org-server-docker]
+    if: needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist/
+
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          tag_name: ${{ needs.check.outputs.tag }}
+          name: Quantum Ledger ${{ needs.check.outputs.tag }}
+          draft: false
+          prerelease: ${{ contains(needs.check.outputs.tag, '-') }}
+          fail_on_unmatched_files: true
+          body: |
+            See the [changelog](https://github.com/${{ github.repository }}/blob/main/quantum-ledger/CHANGELOG.md) for what's new and what to check before you update. Org leaders: read the [org server's changelog](https://github.com/${{ github.repository }}/blob/main/quantum-org-server/CHANGELOG.md) before updating a Docker server.
+
+            ### Downloads
+            | File | Platform |
+            |---|---|
+            | `*-Setup-x64.exe` | Windows 10/11 - installer with Start Menu + Desktop shortcut |
+            | `*-Portable-x64.exe` | Windows 10/11 - portable, run it from anywhere |
+            | `*-amd64.deb` | Ubuntu / Debian - `sudo dpkg -i *.deb` |
+            | `*-Portable-x86_64.AppImage` | Linux x64 - portable, `chmod +x` then run |
+            | `*-arm64.dmg` | macOS Apple Silicon - drag to Applications |
+            | `*-Portable-arm64.zip` | macOS Apple Silicon - portable, unzip and run |
+            | `*-x64.dmg` | macOS Intel - drag to Applications |
+            | `*-Portable-x64.zip` | macOS Intel - portable, unzip and run |
+            | `quantum-org-server.exe` | Org server for Windows. On Linux, use the Docker image `ghcr.io/ghostncoffee/quantum-org-server` |
+
+            ### Your data
+            Stored locally by default, and only shared if you turn on org sync:
+            - **Windows**: `%APPDATA%\Quantum Ledger\data\`
+            - **Linux**: `~/.config/Quantum Ledger/data/`
+            - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
+
+            ### About this project
+            Quantum Ledger is a free, unofficial community project. It is independent, and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Reading game telemetry is optional and off by default. See [what it reads and where that goes](https://github.com/${{ github.repository }}/blob/main/quantum-ledger/README.md#game-telemetry-optional). For questions or privacy concerns, [open an issue](https://github.com/${{ github.repository }}/issues).
+
+            ### Security note
+            These builds are not code-signed, so your system will warn on first run.
+            - **Windows**: click "More info", then "Run anyway".
+            - **macOS**: try to open the app once, then go to System Settings > Privacy & Security and click "Open Anyway".
+          files: |
+            dist/*-Setup-x64.exe
+            dist/*-Portable-x64.exe
+            dist/*-Portable-x86_64.AppImage
+            dist/*.deb
+            dist/*-x64.dmg
+            dist/*-arm64.dmg
+            dist/*-Portable-x64.zip
+            dist/*-Portable-arm64.zip
+            dist/quantum-org-server.exe
