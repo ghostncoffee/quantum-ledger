@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { MISSION_INCOME } from '../lib/payouts';
 import { deleteRun, previewRunDeletion } from '../lib/deleteRun';
 import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
 
@@ -32,6 +33,7 @@ router.get('/', async (req, res) => {
                 ELSE (agreed_payout + COALESCE(bonus_payout, 0))
               END)
               FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
+          + ${MISSION_INCOME('r.id')}
           as total_revenue,
         (SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE run_id = r.id) as total_expenses,
         (SELECT COUNT(*) FROM run_crew WHERE run_id = r.id) as crew_count,
@@ -87,18 +89,21 @@ router.get('/:id', async (req, res) => {
         const total = c.agreed_payout + (c.bonus_payout || 0);
         return s + (c.is_shared && c.shared_player_count > 0 ? total / c.shared_player_count : total);
       }, 0);
-    const revenue = salesRevenue + haulingRevenue + contractRevenue;
+    const { missionRevenue } = await db.get(`SELECT ${MISSION_INCOME('?')} AS missionRevenue`, [req.params.id]);
+    const revenue = salesRevenue + haulingRevenue + contractRevenue + missionRevenue;
     const costs = (expenses as any[]).reduce((s: number, e: any) => s + e.amount, 0);
     const profit = revenue - costs;
 
     // What the player's balance should have moved by, for comparison with the game's own figure.
     // Cargo bought for trading isn't part of `costs`, but the money has left the account.
     const cargo = await db.get('SELECT COALESCE(SUM(total_cost), 0) as t FROM trading_entries WHERE run_id = ?', [req.params.id]);
-    // Changes from this run that were recorded on the Accounting page instead
+    // Changes from this run that were recorded on the Accounting page instead.
+    // Payouts of linked missions are in `profit` already.
     const ledger = await db.get(
       `SELECT COALESCE(SUM(CASE WHEN le.type = 'income' THEN le.amount ELSE -le.amount END), 0) as t
        FROM balance_changes bc JOIN ledger_entries le ON bc.ledger_entry_id = le.id
-       WHERE bc.run_id = ?`,
+       WHERE bc.run_id = ?
+         AND NOT EXISTS (SELECT 1 FROM missions m WHERE m.ledger_entry_id = le.id AND m.run_id = bc.run_id)`,
       [req.params.id],
     );
     const loggedChange = profit - (cargo?.t ?? 0) + (ledger?.t ?? 0);

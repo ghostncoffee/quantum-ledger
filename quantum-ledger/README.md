@@ -120,7 +120,10 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
 - A log that doesn't say which version wrote it is skipped too, and the app tells you.
 - To read older logs, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
-- A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission. It isn't linked to a run, so it doesn't change a run's profit.
+- A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission.
+  - A mission that finishes while one run is going on is linked to that run, and its payout counts in the run's profit. If several runs were going on, or none, you choose: use **Link to run** on Contracts, or the run's **Contracts** tab.
+  - A linked payout still counts once in your totals. If you delete the run, the mission and its payout stay.
+  - Missions that finished before you updated to 2.1 aren't linked until you link them.
   - The payout comes from the log's "Awarded … aUEC" line. Current versions of the game often don't write that line. With [Game Telemetry](#game-telemetry-optional) on, the app then uses a balance rise within seconds of the mission's end, and marks it "from your balance".
   - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
   - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.

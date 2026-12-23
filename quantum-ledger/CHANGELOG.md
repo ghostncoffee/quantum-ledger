@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Added
+- Missions from the game log can be linked to a run, so their payouts count in its profit and crew shares. A mission that finishes while exactly one run is going on is linked by itself. Link, move or unlink any other on Contracts or on the run's Contracts tab. A payout still counts once in your totals, and stays there if you delete the run
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.

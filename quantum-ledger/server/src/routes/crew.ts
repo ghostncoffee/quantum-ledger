@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { MISSION_INCOME } from '../lib/payouts';
 
 const router = Router();
 
@@ -67,6 +68,7 @@ router.get('/:id/history', async (req, res) => {
                       FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
           + COALESCE((SELECT SUM(c2.agreed_payout + COALESCE(c2.bonus_payout, 0))
                       FROM contracts c2 WHERE c2.run_id = r.id AND c2.status = 'complete'), 0)
+          + ${MISSION_INCOME('r.id')}
           - COALESCE((SELECT SUM(amount) FROM expenses WHERE run_id = r.id), 0)
           as run_profit
       FROM run_crew rc

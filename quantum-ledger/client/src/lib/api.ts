@@ -166,6 +166,8 @@ export interface LogStatus {
 export const missionsApi = {
   list: (params?: Record<string, unknown>) => get('/missions', params),
   logStatus: (): Promise<LogStatus> => get('/missions/log-status'),
+  getForRun: (runId: number): Promise<{ linked: any[]; during: any[] }> => get(`/missions/run/${runId}`),
+  linkRun: (id: number, runId: number | null) => put(`/missions/${id}/run`, { runId }),
   addIncome: (id: number) => post(`/missions/${id}/income`),
   removeIncome: (id: number) => del(`/missions/${id}/income`),
   unclearPayouts: (gameId: number) => get('/missions/unclear-payouts', { gameId }),

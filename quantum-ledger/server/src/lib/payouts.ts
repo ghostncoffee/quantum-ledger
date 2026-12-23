@@ -5,7 +5,8 @@ import { db } from '../db';
 // is matched to a mission by time, and only when nothing else could explain it.
 //
 // A matched payout becomes an ordinary income entry in Accounting, so totals and the
-// run balance check already count it. Nothing here is sent to the org server.
+// run balance check already count it. A mission linked to a run adds that same entry to the
+// run's revenue, so it is never counted twice. Nothing here is sent to the org server.
 
 /** The game logs the award within 0.2 seconds of the mission's end. */
 const LOG_WINDOW = { before: 500, after: 2_000 };
@@ -101,10 +102,10 @@ function couldBeSame(logged: HandLogged[], endedAt: number, amount: number): Han
 
 // ─── Income entries ──────────────────────────────────────────────────────────
 
-async function addEntry(gameId: number, amount: number, description: string, at: number): Promise<number> {
+async function addEntry(gameId: number, runId: number | null, amount: number, description: string, at: number): Promise<number> {
   const { lastInsertRowid } = await db.run(
-    "INSERT INTO ledger_entries (game_id, type, category, amount, description, date) VALUES (?, 'income', 'contract', ?, ?, ?)",
-    [gameId, amount, description, localDay(at)],
+    "INSERT INTO ledger_entries (game_id, run_id, type, category, amount, description, date) VALUES (?, ?, 'income', 'contract', ?, ?, ?)",
+    [gameId, runId, amount, description, localDay(at)],
   );
   return lastInsertRowid;
 }
@@ -116,7 +117,7 @@ const isCounted = async (entryId: number | null) =>
 export async function addMissionIncome(missionId: number): Promise<boolean> {
   const m = await db.get('SELECT * FROM missions WHERE id = ?', [missionId]);
   if (m?.payout == null || await isCounted(m.ledger_entry_id)) return false;
-  const entryId = await addEntry(m.game_id, m.payout, m.title || m.debug_name || 'Mission', Date.parse(m.ended_at));
+  const entryId = await addEntry(m.game_id, m.run_id, m.payout, m.title || m.debug_name || 'Mission', Date.parse(m.ended_at));
   await db.run('UPDATE missions SET ledger_entry_id = ? WHERE id = ?', [entryId, m.id]);
   // The run's balance check looks up what a change was recorded as.
   await db.run('UPDATE balance_changes SET ledger_entry_id = ? WHERE id = ?', [entryId, m.balance_change_id]);
@@ -127,6 +128,26 @@ export async function removeMissionIncome(missionId: number): Promise<void> {
   await db.run('DELETE FROM ledger_entries WHERE id = (SELECT ledger_entry_id FROM missions WHERE id = ?)', [missionId]);
 }
 
+// ─── Runs ────────────────────────────────────────────────────────────────────
+
+/** SQL for what a run earned from linked missions: only the payouts that are in the totals. */
+export const MISSION_INCOME = (runId: string) => `COALESCE((
+  SELECT SUM(le.amount) FROM missions m JOIN ledger_entries le ON le.id = m.ledger_entry_id
+  WHERE m.run_id = ${runId} AND le.type = 'income'), 0)`;
+
+/** Links a mission to a run, or to none. The totals don't change. Returns false if either is missing. */
+export async function linkMission(missionId: number, runId: number | null): Promise<boolean> {
+  const mission = await db.get('SELECT game_id FROM missions WHERE id = ?', [missionId]);
+  if (!mission) return false;
+  if (runId != null && !await db.get('SELECT id FROM runs WHERE id = ? AND game_id = ?', [runId, mission.game_id])) return false;
+  await db.batch([
+    { sql: 'UPDATE missions SET run_id = ? WHERE id = ?', args: [runId, missionId] },
+    // Accounting shows an entry's run.
+    { sql: 'UPDATE ledger_entries SET run_id = ? WHERE id = (SELECT ledger_entry_id FROM missions WHERE id = ?)', args: [runId, missionId] },
+  ]);
+  return true;
+}
+
 /** Settles a payout that has no clear mission, as income or as nothing to count. */
 export async function settlePayout(payoutId: number, asIncome: boolean): Promise<boolean> {
   const claimed = await db.run(
@@ -134,7 +155,7 @@ export async function settlePayout(payoutId: number, asIncome: boolean): Promise
   if (claimed.rowsAffected === 0) return false;
   if (asIncome) {
     const p = await db.get('SELECT * FROM log_payouts WHERE id = ?', [payoutId]);
-    const entryId = await addEntry(p.game_id, p.amount, 'Payout from the game log', Date.parse(p.occurred_at));
+    const entryId = await addEntry(p.game_id, null, p.amount, 'Payout from the game log', Date.parse(p.occurred_at));
     await db.run('UPDATE log_payouts SET ledger_entry_id = ? WHERE id = ?', [entryId, payoutId]);
   }
   return true;

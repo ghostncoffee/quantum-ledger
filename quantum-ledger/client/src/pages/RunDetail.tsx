@@ -12,6 +12,7 @@ import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
+import { RunMissions } from '@/components/RunMissions';
 import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { Modal } from '@/components/ui/Modal';
 import { StatCard } from '@/components/ui/StatCard';
@@ -2793,7 +2794,12 @@ export function RunDetail() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const telemetry = useTelemetry();
 
-  const { data: run, isLoading } = useQuery({ queryKey: ['run', runId], queryFn: () => runsApi.get(runId) });
+  const { data: run, isLoading } = useQuery({
+    queryKey: ['run', runId],
+    queryFn: () => runsApi.get(runId),
+    // Missions from the game log are added to a run while you play.
+    refetchInterval: q => ((q.state.data as any)?.status === 'active' ? 15_000 : false),
+  });
   const { data: allCrew = [] } = useQuery({ queryKey: ['crew'], queryFn: () => crewApi.list() });
 
   const completeMut = useMutation({
@@ -3014,7 +3020,12 @@ export function RunDetail() {
         {tab === 'trading' && <TradingPanel runId={runId} currency={currency} />}
         {tab === 'hauling' && <HaulingPanel runId={runId} currency={currency} />}
         {tab === 'crafting' && <CraftingPanel runId={runId} currency={currency} gameId={r.game_id} />}
-        {tab === 'contracts' && <ContractsPanel runId={runId} currency={currency} gameId={r.game_id} playerCrewMemberId={playerCrewMemberId} />}
+        {tab === 'contracts' && (
+          <div className="space-y-4">
+            <ContractsPanel runId={runId} currency={currency} gameId={r.game_id} playerCrewMemberId={playerCrewMemberId} />
+            <RunMissions runId={runId} />
+          </div>
+        )}
         {tab === 'expenses' && <ExpensesPanel runId={runId} currency={currency} />}
         {tab === 'crew' && <CrewPanel runId={runId} currency={currency} profit={r.profit} playerCrewMemberId={playerCrewMemberId} />}
       </div>
