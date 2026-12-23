@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { BackupSettings } from '@/components/BackupSettings';
 import { GameLogSettings } from '@/components/GameLogSettings';
 import { OrgSyncSettings } from '@/components/OrgSyncSettings';
 import { TelemetrySettings } from '@/components/TelemetrySettings';
@@ -27,6 +28,7 @@ export function Settings() {
       <OrgSyncSettings settings={settings} />
       <TelemetrySettings settings={settings} />
       <WipeSettings />
+      <BackupSettings />
       <UpdateSettings settings={settings} />
     </div>
   );
