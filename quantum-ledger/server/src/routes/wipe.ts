@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { orgWipe, queueHangarSync, settleOrgWipe, syncBlueprintsBatch } from '../lib/clanSync';
+import { orgWipe, queueHangarSync, settleOrgWipe, syncBlueprintsBatch, unsharedShips } from '../lib/clanSync';
 import { routeError } from '../lib/routeError';
 import { countWipe, lastWipe, undoWipe, wipe } from '../lib/wipe';
 
@@ -56,14 +56,22 @@ router.get('/org', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
-// POST /wipe/org/settle — { gameId }. The player keeps what GET /wipe/org lists, so those ships are shared again
+// GET /wipe/org/unshared?gameId= — how many ships need an origin before the org sees them again
+router.get('/org/unshared', async (req, res) => {
+  const gameId = Number(req.query.gameId);
+  if (!gameId) return res.status(400).json({ error: 'gameId required' });
+  try {
+    res.json({ ships: await unsharedShips(gameId) });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// POST /wipe/org/settle — { gameId }. The player keeps what GET /wipe/org lists. The org still doesn't get it
 router.post('/org/settle', async (req, res) => {
   const gameId = Number(req.body.gameId);
   try {
     const left = await leftFromOrgWipe(gameId);
     if (left) await settleOrgWipe({ blueprints: left.blueprints > 0, ships: left.ships > 0 });
     res.json({ ok: true });
-    void queueHangarSync(gameId);
   } catch (e: unknown) { routeError(res, e); }
 });
 

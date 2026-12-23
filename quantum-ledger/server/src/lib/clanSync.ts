@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'crypto';
 import { db } from '../db';
-import { OLD_IN_GAME } from './wipe';
+import { MAYBE_WIPED } from './wipe';
 
 export interface ClanSyncConfig {
   handle: string;
@@ -331,7 +331,8 @@ export async function leaveAnonymousFleet(): Promise<void> {
 // ─── The org's wipe ──────────────────────────────────────────────────────────
 // After a game wipe, an officer can clear the org server's blueprints and ships. It can't tell
 // which ships were bought in game, because that is never sent. So it clears them all, and every
-// app sends its own again, without the in-game ones from before the wipe.
+// app sends its own again, without those the wipe may have taken. That doesn't depend on what the
+// player clears here, or an app that wasn't wiped would put the old ones back.
 
 export interface OrgWipe {
   id: string;
@@ -340,7 +341,7 @@ export interface OrgWipe {
 }
 
 const ORG_WIPE_KEY = 'clanWipe';
-/** Up to which wipe times the player has dealt with their blueprints and ships here. Those ships are shared again. */
+/** Up to which wipe times the player has cleared their blueprints and ships here, or said to keep them. */
 const ORG_WIPE_SETTLED_KEY = 'clanWipeSettled';
 const ORG_WIPE_CHECK_MS = 5 * 60_000;
 
@@ -369,6 +370,15 @@ export async function orgWipe(): Promise<OrgWipeParts | null> {
   if (!await loadClanSyncConfig()) return null;
   const { open } = await loadOrgWipe();
   return open.blueprintsBefore || open.shipsBefore ? open : null;
+}
+
+/** How many ships marked Not set the org doesn't get to see, because its wipe may have taken them. */
+export async function unsharedShips(gameId: number): Promise<number> {
+  const cutoff = await loadClanSyncConfig() && (await loadOrgWipe()).wipe?.shipsBefore;
+  if (!cutoff) return 0;
+  return Number((await db.get(
+    `SELECT COUNT(*) AS n FROM vehicles WHERE game_id = ? AND wipe_id IS NULL AND origin IS NULL AND ${MAYBE_WIPED}`,
+    [gameId, cutoff])).n);
 }
 
 /** The player has dealt with these parts of the org's wipe. */
@@ -454,10 +464,10 @@ async function sendPendingHangar(): Promise<boolean> {
   const row = await pending();
   if (!row) return true;
 
-  const cutoff = (await loadOrgWipe()).open.shipsBefore;
+  const cutoff = (await loadOrgWipe()).wipe?.shipsBefore;
   const ships = await db.all(
     `SELECT name, nickname, type, scu_capacity FROM vehicles WHERE game_id = ? AND wipe_id IS NULL
-      ${cutoff ? `AND NOT (origin IS 'in_game' AND ${OLD_IN_GAME})` : ''}`,
+      ${cutoff ? `AND NOT (${MAYBE_WIPED})` : ''}`,
     [Number(String(row.value).split(':')[0]), ...(cutoff ? [cutoff] : [])],
   ) as HangarShip[];
 

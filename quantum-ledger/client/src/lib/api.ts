@@ -241,6 +241,7 @@ export const wipeApi = {
   wipe: (d: WipeChoice & { gameId: number; wipedAt?: string }) => post('/wipe', d),
   undo: (gameId: number, id: number) => post(`/wipe/${id}/undo`, { gameId }),
   org: (gameId: number): Promise<{ wipedAt: string; blueprints: number; ships: number; everything: boolean } | null> => get('/wipe/org', { gameId }),
+  unshared: (gameId: number): Promise<{ ships: number }> => get('/wipe/org/unshared', { gameId }),
   settleOrg: (gameId: number) => post('/wipe/org/settle', { gameId }),
 };
 

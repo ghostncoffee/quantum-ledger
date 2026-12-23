@@ -67,7 +67,7 @@ async function askToClear(interaction: ChatInputCommandInteraction): Promise<voi
   const lines = [
     choice.blueprints && `**${counted(counts.blueprints, 'blueprint')}** from before ${when}, over all members.`,
     choice.ships && `**${counted(counts.ships, 'ship')}**. Members' apps send theirs again within a few minutes while they're open, ` +
-      'without the in-game ships from before the wipe. That needs version 2.0 of the app.',
+      'without the in-game ships from before the wipe. That needs version 2.1 of the app. Older ones can send wiped ships back.',
   ].filter(Boolean).map((line) => `- ${line}`);
   await interaction.editReply({
     content: `**Clear this from the org server?**\n${lines.join('\n')}\n\n` +

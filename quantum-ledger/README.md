@@ -159,7 +159,9 @@ The origin stays on your computer. Org sync doesn't send it, and what you paid f
 - Ships and items saved before version 2.0 have no date, so they count as older than the wipe.
 - **Undo last wipe** brings back what that wipe cleared. If you wiped more than once, you can undo them one by one, the latest first.
 
-If your org's officers clear the org server after a wipe, the app asks whether to clear yours too, with the same parts ticked. Until you answer, it leaves your in-game ships from before the wipe out of org sync.
+If your org's officers clear the org server after a wipe, the app asks whether to clear yours too, with the same parts ticked. Whatever you answer, the org doesn't get your old data back: its server leaves out blueprints from before its wipe, and the app doesn't send in-game ships from before it. Ships marked Not set from before the wipe aren't sent either, until you mark them as Pledge. If you got something after the wipe and it still isn't shared, ask an officer whether they entered the right date.
+
+Clearing only your own app removes the ships from your org's server too. Your blueprints stay there until an officer clears the server.
 
 ---
 

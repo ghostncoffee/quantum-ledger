@@ -39,7 +39,7 @@ const org = http.createServer((req, res) => {
 async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
-  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, startHangarRetry, stopHangarRetry, leaveAnonymousFleet } = await import('./clanSync');
+  const { queueHangarSync, flushHangar, orgWipe, settleOrgWipe, unsharedShips, startHangarRetry, stopHangarRetry, leaveAnonymousFleet } = await import('./clanSync');
   await initDb();
   await new Promise<void>(resolve => org.listen(0, '127.0.0.1', resolve));
 
@@ -127,7 +127,7 @@ async function main(): Promise<void> {
   assert.equal(await orgWipe(), null);
   status = 200;
   await flushHangar();
-  assert.deepEqual(received, [['Pledged', 'Not set', 'Bought after']]);
+  assert.deepEqual(received, [['Pledged', 'Bought after']]);
   assert.deepEqual(sentFields, ['name', 'nickname', 'scu_capacity', 'type']);
   assert.deepEqual(sentBlueprints, [{ product_name: 'Coil', mission_trigger: 'accept', discovered_at: '2026-12-20T10:00:00.000Z' }]);
   const { id: _, ...cutoffs } = wipe as any;
@@ -138,16 +138,22 @@ async function main(): Promise<void> {
   await flushHangar();
   assert.equal(received.length, 1);
 
-  // Once the player says their list is right, every ship in it is shared.
+  // The player may keep their old ships in the app, but the org doesn't get them back.
+  assert.equal(await unsharedShips(game.id), 1);
   await settleOrgWipe({ blueprints: true, ships: true });
   assert.equal(await orgWipe(), null);
   await queueHangarSync(game.id);
-  assert.equal(received[1].length, 5);
+  assert.deepEqual(received[1], ['Pledged', 'Bought after']);
+  // One without an origin returns once it is marked as pledged.
+  await db.run("UPDATE vehicles SET origin = 'pledge' WHERE name = 'Not set'");
+  assert.equal(await unsharedShips(game.id), 0);
+  await queueHangarSync(game.id);
+  assert.deepEqual(received.pop(), ['Pledged', 'Not set', 'Bought after']);
 
-  // A later wipe of only blueprints repeats the time for ships. Those were dealt with, so they stay shared.
+  // A later wipe of only blueprints repeats the time for ships. Those were dealt with, so the app doesn't ask again.
   wipe = { id: 'w1b', blueprintsBefore: '2026-12-19T00:00:00.000Z', shipsBefore: '2026-12-18T00:00:00.000Z' };
   await queueHangarSync(game.id);
-  assert.equal(received[2].length, 5);
+  assert.equal(received[2].length, 3);
   assert.deepEqual(await orgWipe(), { blueprintsBefore: '2026-12-19T00:00:00.000Z', shipsBefore: null });
   // Dealing with one part leaves the other open.
   wipe = { id: 'w1c', blueprintsBefore: '2026-12-19T00:00:00.000Z', shipsBefore: '2026-12-19T00:00:00.000Z' };

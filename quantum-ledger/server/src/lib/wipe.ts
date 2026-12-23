@@ -27,7 +27,10 @@ const before = (column: string) => `julianday(${column}) < julianday(?)`;
 // Without a date, it is from before dates were kept.
 const BLUEPRINTS = `FROM blueprints WHERE game_id = ? AND ${before('discovered_at')}`;
 const ITEMS = `FROM inventory WHERE game_id = ? AND (added_at IS NULL OR ${before('added_at')})`;
-export const OLD_IN_GAME = `origin = 'in_game' AND (added_at IS NULL OR ${before('added_at')})`;
+const OLD_SHIP = `(added_at IS NULL OR ${before('added_at')})`;
+const OLD_IN_GAME = `origin = 'in_game' AND ${OLD_SHIP}`;
+/** Ships that the org's wipe may have taken. One marked Not set could have been bought in game. */
+export const MAYBE_WIPED = `origin IS NOT 'pledge' AND ${OLD_SHIP}`;
 const SHIPS = `FROM vehicles WHERE game_id = ? AND wipe_id IS NULL AND ${OLD_IN_GAME}`;
 
 /** For queries on bags and hauls that sit at a station: leaves out what a wipe took. Runs still show them. */

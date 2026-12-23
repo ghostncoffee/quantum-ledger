@@ -12,8 +12,9 @@ All notable changes to Quantum Ledger will be documented here.
 - If your org's server was cleared of only blueprints or only ships, the question to clear yours too has only that ticked
 
 ### Fixed
+- After your org's server is cleared for a wipe, an app that wasn't wiped no longer sends old in-game ships back, also not after **Keep them**. Ships marked Not set from before the wipe aren't sent either until you mark them as Pledge, and the app tells you so
 - After a wipe of only blueprints, importing older logs no longer leaves out payouts from before it. A wipe of everything still does
-- After your org clears only blueprints, the app no longer asks again about ships you already chose to keep, or stops sharing them
+- After your org clears only blueprints, the app no longer asks again about ships you already chose to keep
 
 ## [2.0.0] — 2026-12-22
 
