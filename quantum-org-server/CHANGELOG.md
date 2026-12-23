@@ -6,6 +6,8 @@ All notable changes to Quantum Org Server will be documented here.
 
 ### Added
 - **Add member** in the dashboard approves someone and creates their own token in one step. It shows everything they have to fill in in the app, ready to send
+- **`/servername`** in Discord gives a member the org server's address and the steps to connect their app. Only they see it, and it never shows a token. An officer has to save the address in the dashboard first
+- **`/token`** gives everything to fill in in the app, in one piece to copy and paste. Version 2.1 of the app fills in the whole form from it
 - The dashboard tells admins when members can still pose as each other, and **Settings** lists who has no token of their own yet
 
 ### Security

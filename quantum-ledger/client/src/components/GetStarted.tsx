@@ -52,7 +52,7 @@ export function GetStarted() {
           action={!log?.path && <Link to="/settings" className={linkClass}>Choose the folder</Link>}
         >
           {log?.path
-            ? 'Missions and blueprints are saved by themselves while you play.'
+            ? 'Missions and blueprints are saved by themselves while you play LIVE.'
             : 'Start Star Citizen once. If this stays, tell the app where the game is installed.'}
         </Step>
         <Step

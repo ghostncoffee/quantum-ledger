@@ -31,7 +31,7 @@ To run the bot on another machine than the server, start the server's program th
 
 ## Joining through Discord
 
-A new member uses `/link` with their in-game handle, an officer approves it, and `/token` then gives them their own token for the app. They don't have to connect the app first. See [Adding members](README.md#adding-members).
+A new member uses `/link` with their in-game handle, an officer approves it, and `/token` then gives them everything to paste into the app, including their own token. `/servername` shows the server's address and these steps. They don't have to connect the app first. See [Adding members](README.md#adding-members).
 
 ---
 
@@ -49,7 +49,8 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | `/op cancel <operation>` | Officers: cancel an operation. |
 | `/link <name>` | Say which Quantum Ledger member you are. An officer confirms it. |
 | `/me` | Your own week, ranks and ships. Only you see it. |
-| `/token` | Get your own token for the app, replacing the one you had. Only you see it. |
+| `/servername` | The org server's address, and how to connect the app to it. Only you see it. Anyone in the Discord server can use it, so it never shows a token. |
+| `/token` | Get everything to paste into the app, with your own new token, which replaces the one you had. Only you see it. |
 | `/members pending` | Officers: approve or reject who is waiting. |
 | `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. To erase someone's data for good, use the dashboard. |
 | `/wipe [clear] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |

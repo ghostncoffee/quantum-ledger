@@ -98,7 +98,7 @@ Updating from an earlier version? [Read this first](quantum-org-server/README.md
 ### 3. Connect the app to the org server
 
 1. In the dashboard, an admin types each member's in-game handle under **Members** and chooses **Add member**. It shows the server's address, the Server ID and the member's own token. Send those to them privately. With the Discord bot, members can also [get their token there](quantum-org-server/README.md#adding-members).
-2. Each member opens **Settings → Org sync** in the app, fills those in with their handle, ticks **Share with my org** and saves. The app checks the connection.
+2. Each member opens **Settings → Org sync** in the app, ticks **Share with my org**, pastes all of it into any of the fields and chooses **Connect**. The app fills in the form and checks the connection.
 
 Servers first started before version 2.1 also accept one shared token, and then an admin approves each new member. [Personal tokens](quantum-org-server/README.md#personal-tokens) explains how to switch that off.
 

@@ -175,7 +175,17 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Your crew list is never uploaded. **Crew → Pull from org** fetches the org's approved members when you ask, and any matching with names you typed happens on your computer.
 - If the server is unreachable, the app continues working offline and the local record is always authoritative. Vehicle hangar changes are retried until the server has them, first after a minute and then less often, up to every 15 minutes; session and blueprint uploads are not queued or retried.
 
-To configure, go to **Settings → Org sync** in the app and enter the server URL, Server ID, and Auth Token provided by your org leader. Most orgs give each member their own token, for example through `/token` in Discord. Use that as the Auth Token and don't share it. The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
+To connect:
+
+1. Get your details from your org. If it has the Discord bot, type `/link` with your in-game name there, wait until an officer approves it, then type `/token`. Otherwise, ask an officer to send you them.
+2. In the app, open **Settings → Org sync** and tick **Share with my org**.
+3. Paste everything you got into any of the fields. That fills in all of them:
+   - **Server URL:** the address of your org's server
+   - **Auth token:** a long code that works like a password. Don't share it
+   - **Your handle:** your name in Star Citizen
+4. Choose **Connect**. If something is wrong, the app says what to check.
+
+The auth token is saved in the app's local database and sent only to that server. The app's own window never receives it.
 
 See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how org leaders can self-host the server.
 

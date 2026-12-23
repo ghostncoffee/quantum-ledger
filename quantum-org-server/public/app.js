@@ -113,16 +113,18 @@
   };
 
   /** Shows everything the member has to fill in, named like the fields in the app. */
-  function showNewToken({ username, token: memberToken, replaced, serverId }) {
-    const onlyHere = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  async function showNewToken({ username, token: memberToken, replaced, serverId }) {
+    // The address an officer saved for members, or else the one this page is open on.
+    const saved = await api('/api/connection').then(c => c.serverUrl, () => null);
+    const onlyHere = !saved && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     document.getElementById('new-token-label').textContent =
-      'For ' + username + '. Copy it now, the token is only shown once. Send it to them privately. They fill it in under Settings, Org sync in the app.' +
+      'For ' + username + '. Copy it now, the token is only shown once. Send it to them privately. In the app, they open Settings, Org sync, and paste all of it into any field there.' +
       (onlyHere ? ' Replace the Server URL with the address members use, because this one only works on this computer.' : '') +
       (replaced ? ' Their earlier token has stopped working.' : '');
     const value = document.getElementById('new-token-value');
     value.value = [
       'Your handle: ' + username,
-      'Server URL: ' + location.origin,
+      'Server URL: ' + (saved || location.origin),
       'Server ID: ' + serverId,
       'Auth token: ' + memberToken,
     ].join('\n');

@@ -2,6 +2,16 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [2.1.0] — Unreleased
+
+### Added
+- **Get started** on the dashboard shows new users what to do first: log a run, check that the game was found, and connect to an org if they have one
+
+### Changed
+- **Connecting to your org is easier.** Paste what `/token` in Discord or your officer gives you, and the whole form fills in. The steps are shown there, every field says what goes in it, and the Server ID is no longer needed
+- When connecting fails, the app says which part is wrong and what to do about it
+- Settings shows which optional features are on
+
 ## [2.0.0] — 2026-12-22
 
 Includes everything planned for 1.2.0, which was only available as a pre-release download.
