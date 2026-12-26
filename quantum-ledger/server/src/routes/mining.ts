@@ -150,6 +150,7 @@ router.post('/bags/:id/commit', async (req, res) => {
       session_type: 'mining',
       occurred_at: new Date().toISOString(),
       data: {
+        entry_id: `mining:${req.params.id}:${bag?.created_at}`, // checking the bag in again replaces it in org goals
         bag_label: bag?.label ?? null,
         run_title: bag?.run_title ?? null,
         ore_lines: (lines as any[]).map((l: any) => ({
@@ -435,13 +436,14 @@ router.put('/refining/sessions/:id', async (req, res) => {
 
         // Fire-and-forget clan sync for refining completion, without the station (see above)
         const sessionRow = await db.get(
-          'SELECT method, total_cost FROM refinery_sessions WHERE id = ?',
+          'SELECT method, total_cost, created_at FROM refinery_sessions WHERE id = ?',
           [req.params.id],
         );
         void syncSession({
           session_type: 'refining',
           occurred_at: new Date().toISOString(),
           data: {
+            entry_id: `refining:${req.params.id}:${sessionRow?.created_at}`, // see above
             method: sessionRow?.method ?? null,
             total_cost: sessionRow?.total_cost ?? null,
             outputs: (completedLines as any[]).map((l: any) => ({

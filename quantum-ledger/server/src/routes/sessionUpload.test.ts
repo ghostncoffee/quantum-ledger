@@ -66,6 +66,17 @@ async function main(): Promise<void> {
   assert.deepEqual(uploads.slice(1).map(u => u.session_type), ['mining', 'salvage', 'refining']);
   assert.ok(!JSON.stringify(uploads.slice(1)).includes('ARC-L1'));
 
+  // Taking a bag or haul back and checking it in again keeps its id, so that org goals don't count it twice.
+  const ids = uploads.slice(1).map(u => u.data.entry_id);
+  assert.equal(new Set(ids).size, 3);
+  for (const id of ids) assert.match(id, /^(mining|salvage|refining):\d+:\d{4}-/);
+  await send('DELETE', `/mining/bags/${bagId}/commit`, {});
+  await send('POST', `/mining/bags/${bagId}/commit`, {});
+  await send('DELETE', `/salvage/hauls/${haulId}/commit`, {});
+  await send('POST', `/salvage/hauls/${haulId}/commit`, {});
+  await settle();
+  assert.deepEqual(uploads.slice(4).map(u => u.data.entry_id), ids.slice(0, 2));
+
   console.log('session uploads: ok');
 }
 

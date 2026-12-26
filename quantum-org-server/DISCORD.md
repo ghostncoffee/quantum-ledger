@@ -47,6 +47,10 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | `/op list` | Upcoming operations. |
 | `/op create <title> <start> [roles] [description] [hours]` | Officers: post an operation with sign-up buttons in this channel. `start` is like `2026-12-27 20:00`, and `roles` like `Pilot:2, Gunner:4, Medic`. |
 | `/op cancel <operation>` | Officers: cancel an operation. |
+| `/goal list` | The org's goals and how far they are. |
+| `/goal create <activity> <scu> [material] [days] [note]` | Officers: ask members to mine, refine or salvage an amount, and post its progress in this channel. See [Goals](#goals). |
+| `/goal post <goal>` | Officers: post a goal in this channel, for example one set in the dashboard. An earlier message of it is deleted. |
+| `/goal close <goal>` | Officers: stop a goal and take it off the list. |
 | `/link <name>` | Say which Quantum Ledger member you are. An officer confirms it. |
 | `/me` | Your own week, ranks and ships. Only you see it. |
 | `/servername` | The org server's address, and how to connect the app to it. Only you see it. Anyone in the Discord server can use it, so it never shows a token. |
@@ -67,11 +71,11 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 
 ### Panel
 
-`/panel` posts a message that stays in the channel, with buttons for the fleet, blueprints, leaderboard and upcoming operations. Only the person who presses a button sees the answer, so the channel stays clean. A channel where only officers can write works well. To remove a panel, delete the message.
+`/panel` posts a message that stays in the channel, with buttons for the fleet, blueprints, leaderboard, upcoming operations and goals. Only the person who presses a button sees the answer, so the channel stays clean. A channel where only officers can write works well. To remove a panel, delete the message.
 
 ## Officers
 
-`/members`, `/op create`, `/op cancel`, `/wipe`, `/settings`, `/panel` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
+`/members`, `/op create`, `/op cancel`, `/goal create`, `/goal post`, `/goal close`, `/wipe`, `/settings`, `/panel` and the **Approve** and **Reject** buttons are for officers: anyone with Discord's **Manage Server** permission, and anyone with the officer role picked in **Settings**. They only work in the Discord server picked there.
 
 Before approving a `/link` request, check that the person really is that member. It lets them upload under that name.
 
@@ -80,6 +84,12 @@ Before approving a `/link` request, check that the person really is that member.
 `/op create` posts a sign-up in the channel you use it in. People pick a role, switch, or leave with the buttons, and linked members can add a ship from their own hangar, unless the [fleet is anonymous](README.md#anonymous-fleet). Everyone sees the time in their own time zone. If the bot has the **Create Events** permission, the operation also appears in the server's events.
 
 Half an hour before the start, the bot pings everyone who signed up, once, in the same channel. An operation planned less than half an hour ahead gets no reminder. If the bot is offline at that moment, the reminder comes when it is back, unless the operation has started by then.
+
+## Goals
+
+`/goal create` posts a message with a progress bar and who helped. The bot checks once a minute and changes the message when members log something, so there are no new messages and no pings. Goals set in the dashboard appear in `/goal list`, and in a channel once you use `/goal post` there. See [Goals](README.md#goals) for what counts.
+
+If you delete the message, the goal goes on. Use `/goal close` to stop it.
 
 ## Automatic posts
 

@@ -21,6 +21,7 @@ All notable changes to Quantum Ledger will be documented here.
 - The **Crew** tab of a run comes right after Overview. It was the last one
 - **Est. value** in Inventory is now called **Total cost**, because it comes from what you paid. The list shows an item's total and unit cost in one column
 - Sell prices also recognise `RMC` as Recycled Material Composite
+- **Org goals count a corrected bag or haul once.** If your org's server has goals (version 2.3), taking back a bag or haul and checking it in again replaces what it added before. For this, the app sends the bag's, haul's or refinery job's number and when you made it along with what it already shared
 
 ### Fixed
 - **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change

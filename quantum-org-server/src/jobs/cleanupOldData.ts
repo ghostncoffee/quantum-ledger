@@ -28,6 +28,11 @@ export async function cleanup(): Promise<void> {
     const activity = await db.run(
       `DELETE FROM activity_log WHERE created_at < datetime('now', '-30 days')`,
     );
+    const oldGoals = "SELECT id FROM goals WHERE datetime(closed_at) < datetime('now', '-30 days')";
+    await db.batch([
+      { sql: `DELETE FROM goal_contributions WHERE goal_id IN (${oldGoals})`, args: [] },
+      { sql: `DELETE FROM goals WHERE id IN (${oldGoals})`, args: [] },
+    ]);
     if (sessionsDeleted > 0 || activity.rowsAffected > 0) {
       logger.info(
         `[cleanup] Removed ${sessionsDeleted} sessions older than ${config.dataRetentionDays} days, ${activity.rowsAffected} activity entries older than 30 days`,

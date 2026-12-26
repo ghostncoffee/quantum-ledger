@@ -26,6 +26,7 @@ import discordRouter     from './routes/discord';
 import requestsRouter    from './routes/requests';
 import deletedMembersRouter from './routes/deletedMembers';
 import opsRouter         from './routes/ops';
+import goalsRouter      from './routes/goals';
 import wipeRouter        from './routes/wipe';
 import connectionRouter  from './routes/connection';
 import startWithWindowsRouter from './routes/startWithWindows';
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
   app.use('/api/requests',   signedIn, requireAdmin, requestsRouter);
   app.use('/api/deleted-members', signedIn, requireAdmin, deletedMembersRouter);
   app.use('/api/ops',        signedIn, opsRouter);
+  app.use('/api/goals',      signedIn, goalsRouter);
   app.use('/api/wipe',       signedIn, requireAdmin, wipeRouter);
   app.use('/api/connection', signedIn, requireAdmin, connectionRouter);
   app.use('/api/start-with-windows', signedIn, requireAdmin, startWithWindowsRouter);
