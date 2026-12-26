@@ -91,7 +91,7 @@ When a new version is out, the app shows a notice. Nothing is downloaded or inst
 | You use | What happens |
 |---|---|
 | Windows installer | **Update now** downloads the new version, installs it and opens the app again. If you installed it for all users, Windows asks for permission first |
-| Windows portable, Linux AppImage | **Update now** replaces the file you open, so shortcuts keep working. It also keeps its name, even if that has the old version number in it. The version you have is on the **About** page |
+| Windows portable, Linux AppImage | **Update now** replaces the file you open and puts the new version number in its name. See [the file's name](#the-portable-files-name) |
 | Linux `.deb`, macOS | **Download** gets the right file for your computer. Close the app and install it as before. The app can't do this part itself: a `.deb` needs an administrator, and macOS only allows it for signed apps |
 
 After the download the app counts down 10 seconds before it restarts, and you can choose **Not now**. It doesn't restart by itself while a run is active or you are filling something in. An update you put off is installed when you close the app.
@@ -99,6 +99,13 @@ After the download the app counts down 10 seconds before it restarts, and you ca
 The app only installs files from [this project's releases](https://github.com/ghostncoffee/quantum-ledger/releases), over an encrypted connection, and only if the file's SHA-256 matches the one GitHub lists for it. That protects against a damaged or swapped download. The files aren't signed, so it doesn't protect you if someone takes over the project's GitHub account and publishes a release there.
 
 Version 2.0 only links to the download, so update from it by hand once.
+
+#### The portable file's name
+
+- **A name you chose yourself stays.** Only a file that still has the name it was downloaded with, such as `Quantum.Ledger-2.3.0-Portable-x64.exe`, gets the new version number.
+- **Your shortcuts follow:** on Windows those on your desktop, in your Start menu (also in its Startup folder) and on the taskbar, and on Linux your own menu, desktop and autostart entries.
+- **Anything else that opens the file must be pointed to the new name,** for example Steam, a Stream Deck or Task Scheduler. To avoid that, give the file a name of your own, such as `Quantum Ledger.exe`.
+- If an update to 2.3 or earlier left the old number in the name, the app corrects it the next time you close it.
 
 To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data, also when it downloads an update. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
 

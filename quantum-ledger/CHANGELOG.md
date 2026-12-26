@@ -20,7 +20,6 @@ All notable changes to Quantum Ledger will be documented here.
 - **See which refining method and station paid off best.** Once you have finished refinery jobs, **What paid off best** on the **Refining** page compares them with your average for the same ore, after costs. Look at methods, stations or both together, for one ore or a shorter period, for example since a game update
 - The app suggests the game's refining methods and your own stations when you enter a refinery job, so that the same one isn't spelled in two ways
 - **The app offers to start mining and salvage runs.** With game telemetry on, it asks when you switch to mining or salvage mode, and fills in your ship, your location and the time you began. You still enter the ore or salvage yourself, because the game doesn't share that. Mining by hand isn't noticed
-
 - **Choose which runs your org gets.** With org sync on, each run has a **Share with org** switch, and you can also set it when you start a run. It is on unless you turn it off, so nothing changes for the runs you have
   - While it is off, what you log on the run stays in the app and doesn't count towards org goals. Turn it on later and the app sends it after all. What was sent before you turned it off stays on the server
   - Blueprints and ships don't belong to a run, so they are still shared
@@ -42,6 +41,7 @@ All notable changes to Quantum Ledger will be documented here.
   - A contract's own crew list shows who was on it, without shares to settle. Contracts no longer count as outstanding on a crew member's page
 - A salvage haul that isn't checked in no longer shows a stray 0 next to its SCU
 - Undoing a purchase, a crafting job or a run whose items were used later could leave too much in your inventory after another undo
+- **The portable app's file gets the new version number in its name** when it updates, on Windows and with the Linux AppImage. The update to this version still keeps the old name, and the app corrects it the first time you close it. Your shortcuts on the desktop, in the Start menu and on the taskbar follow, and a name you chose yourself stays. If something else opens the file, such as Steam or a Stream Deck, [point it to the new name](README.md#the-portable-files-name)
 
 ## [2.2.1] — 2026-12-26
 
