@@ -18,12 +18,12 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
-| **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
+| **Contracts** | Client contracts with the payout you received, plus missions read from the game log |
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
-| **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
+| **Crew** | Members, roles, payout percentages, earnings history. Percentages leave out contract payments, because the game already splits those. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |

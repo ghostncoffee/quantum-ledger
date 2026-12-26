@@ -2,6 +2,13 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Fixed
+- **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change
+  - What you still owe your crew can go down, also for old runs. Shares you marked as paid stay as they are
+  - A contract's own crew list shows who was on it, without shares to settle. Contracts no longer count as outstanding on a crew member's page
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed

@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { MISSION_INCOME } from '../lib/payouts';
-import { LIST_COSTS, LIST_JOINS, LIST_SALES } from '../lib/totals';
+import { CONTRACT_INCOME, LIST_COSTS, LIST_JOINS, LIST_SALES, profitToShare } from '../lib/totals';
 
 const router = Router();
 
@@ -64,14 +63,8 @@ router.get('/:id/history', async (req, res) => {
         r.title as run_title, r.type as run_type, r.status as run_status,
         r.created_at as run_created_at, r.started_at,
         g.name as game_name, g.currency,
-        ${LIST_SALES}
-          + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
-                      FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
-          + COALESCE((SELECT SUM(c2.agreed_payout + COALESCE(c2.bonus_payout, 0))
-                      FROM contracts c2 WHERE c2.run_id = r.id AND c2.status = 'complete'), 0)
-          + ${MISSION_INCOME('r.id')}
-          - ${LIST_COSTS}
-          as run_profit
+        ${CONTRACT_INCOME('r.id')} as contract_income,
+        ${LIST_SALES} + ${CONTRACT_INCOME('r.id')} - ${LIST_COSTS} as run_profit
       FROM run_crew rc
       JOIN runs r ON rc.run_id = r.id
       JOIN games g ON r.game_id = g.id
@@ -80,16 +73,13 @@ router.get('/:id/history', async (req, res) => {
       ORDER BY r.created_at DESC
     `, [req.params.id]);
 
-    const contractCrewRows = await db.all(`
+    const contractCrew = await db.all(`
       SELECT
-        cc.id, cc.contract_id, cc.role, cc.payout_type, cc.payout_value,
-        cc.payout_settled, cc.actual_payout,
+        cc.id, cc.contract_id, cc.role, cc.payout_settled, cc.actual_payout,
         c.type as contract_type, c.client_name, c.status as contract_status,
-        c.agreed_payout, c.bonus_payout, c.run_id,
-        c.is_shared, c.shared_player_count,
+        c.run_id,
         r.title as run_title, r.type as run_type, r.started_at,
-        g.name as game_name, g.currency,
-        (c.agreed_payout + COALESCE(c.bonus_payout, 0)) as contract_total
+        g.name as game_name, g.currency
       FROM contract_crew cc
       JOIN contracts c ON cc.contract_id = c.id
       JOIN runs r ON c.run_id = r.id
@@ -101,31 +91,19 @@ router.get('/:id/history', async (req, res) => {
     const runCrew = (runCrewRows as any[]).map((rc: any) => ({
       ...rc,
       calculated_payout: rc.payout_type === 'percentage'
-        ? (rc.run_profit * rc.payout_value) / 100
+        ? (profitToShare(rc.run_profit, rc.contract_income) * rc.payout_value) / 100
         : rc.payout_value,
     }));
 
-    const contractCrew = (contractCrewRows as any[]).map((cc: any) => {
-      const total = cc.contract_total as number;
-      const calculated_payout = cc.is_shared && cc.shared_player_count > 0
-        ? total / cc.shared_player_count
-        : cc.payout_type === 'percentage'
-          ? (total * cc.payout_value) / 100
-          : cc.payout_value;
-      return { ...cc, calculated_payout };
-    });
-
-    // Only count manually-settled payouts (shared contracts are auto-paid by game)
+    // The game pays everyone on a contract, so those are never outstanding. What was settled by hand in
+    // an earlier version was still paid.
     const totalSettled = [
       ...runCrew.filter((r: any) => r.payout_settled).map((r: any) => r.actual_payout || 0),
-      ...contractCrew.filter((c: any) => c.payout_settled && !c.is_shared).map((c: any) => c.actual_payout || 0),
+      ...contractCrew.filter((c: any) => c.payout_settled).map((c: any) => c.actual_payout || 0),
     ].reduce((s: number, v: number) => s + v, 0);
 
-    // Outstanding = only entries the user still needs to manually settle (skip shared)
-    const totalOutstanding = [
-      ...runCrew.filter((r: any) => !r.payout_settled).map((r: any) => r.calculated_payout),
-      ...contractCrew.filter((c: any) => !c.payout_settled && !c.is_shared).map((c: any) => c.calculated_payout),
-    ].reduce((s: number, v: number) => s + v, 0);
+    const totalOutstanding = runCrew.filter((r: any) => !r.payout_settled).map((r: any) => r.calculated_payout)
+      .reduce((s: number, v: number) => s + v, 0);
 
     res.json({
       runCrew,

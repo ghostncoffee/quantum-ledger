@@ -51,6 +51,27 @@ export const RUN_COSTS = (runId: string, fees = `(SELECT SUM(f.fee) FROM ${RUN_F
   + COALESCE(${fees}, 0)
   + COALESCE((SELECT SUM(total_cost) FROM trading_entries WHERE run_id = ${runId}), 0))`;
 
+/**
+ * SQL for what a run earned from contracts, hauls and missions. The game splits these payments between
+ * the players itself, so this is the player's own part.
+ */
+export const CONTRACT_INCOME = (runId: string) => `(
+  COALESCE((SELECT SUM(agreed_payout + COALESCE(bonus_payout, 0))
+            FROM hauling_jobs WHERE run_id = ${runId} AND status = 'delivered'), 0)
+  + COALESCE((SELECT SUM((agreed_payout + COALESCE(bonus_payout, 0))
+                / CASE WHEN is_shared = 1 AND shared_player_count > 0 THEN shared_player_count ELSE 1 END)
+              FROM contracts WHERE run_id = ${runId} AND status = 'complete'), 0)
+  + ${MISSION_INCOME(runId)})`;
+
+/**
+ * The part of a run's profit that crew percentages are taken from: without contract income.
+ * Costs come off the other income first. If they are higher, contract income covers the rest,
+ * so the crew only shares in a loss when the whole run made one.
+ */
+export function profitToShare(profit: number, contractIncome: number): number {
+  return Math.max(profit - contractIncome, Math.min(profit, 0));
+}
+
 // For a list of runs `r`: works out the sales and fees of all runs once, instead of again for each run.
 export const LIST_JOINS = `
   LEFT JOIN (SELECT ${SALE_RUN} AS run_id, SUM(s.total_revenue) AS total FROM sales s GROUP BY 1) run_sales ON run_sales.run_id = r.id
@@ -154,15 +175,7 @@ export async function runsReport(filter: { gameId?: unknown; type?: unknown } = 
       g.name as game_name, g.currency,
       v.name as vehicle_name,
       ${LIST_SALES}
-        + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
-                    FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
-        + COALESCE((SELECT SUM(
-            CASE WHEN is_shared = 1 AND shared_player_count > 0
-              THEN (agreed_payout + COALESCE(bonus_payout, 0)) / shared_player_count
-              ELSE (agreed_payout + COALESCE(bonus_payout, 0))
-            END)
-            FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
-        + ${MISSION_INCOME('r.id')}
+        + ${CONTRACT_INCOME('r.id')}
         as revenue,
       ${LIST_COSTS} as expenses,
       COALESCE((SELECT SUM(actual_payout) FROM run_crew WHERE run_id = r.id AND payout_settled = 1), 0)
