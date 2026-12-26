@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryOut } from '../lib/inventory';
+import { removeTrade } from '../lib/logTrades';
+import { updateEntryStatus } from '../lib/trading';
 
 const router = Router();
 
@@ -26,14 +28,7 @@ router.post('/', async (req, res) => {
         commodity, quantitySold, pricePerUnit, totalRevenue,
         location ?? null, soldAt ?? new Date().toISOString()]);
 
-    if (tradingEntryId) {
-      const te = await db.get('SELECT quantity_bought FROM trading_entries WHERE id = ?', [tradingEntryId]);
-      if (te) {
-        const sold = await db.get('SELECT COALESCE(SUM(quantity_sold),0) as t FROM sales WHERE trading_entry_id = ?', [tradingEntryId]);
-        const status = (sold?.t ?? 0) >= te.quantity_bought ? 'sold' : 'partial';
-        await db.run('UPDATE trading_entries SET status = ? WHERE id = ?', [status, tradingEntryId]);
-      }
-    }
+    if (tradingEntryId) await updateEntryStatus(Number(tradingEntryId));
 
     // Auto-reduce inventory for the commodity sold
     if (runId) {
@@ -67,7 +62,10 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM sales WHERE id = ?', [req.params.id]);
+    // One sale in the game log can be several rows here, for cargo bought at different times.
+    const sale = await db.get('SELECT log_trade_id FROM sales WHERE id = ?', [req.params.id]);
+    if (sale?.log_trade_id != null) await removeTrade(sale.log_trade_id);
+    else await db.run('DELETE FROM sales WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

@@ -9,6 +9,7 @@ export async function inventoryIn(
   runId: number | null,
   unitCost?: number | null,
   reason?: string,
+  logTradeId?: number,
 ): Promise<void> {
   try {
     const existing = await db.get(
@@ -39,8 +40,8 @@ export async function inventoryIn(
       invId = r.lastInsertRowid;
     }
     await db.run(
-      'INSERT INTO inventory_transactions (inventory_id, run_id, type, quantity, unit_cost, reason) VALUES (?, ?, ?, ?, ?, ?)',
-      [invId, runId, 'in', quantity, unitCost ?? null, reason ?? 'Auto-tracked from run'],
+      'INSERT INTO inventory_transactions (inventory_id, run_id, type, quantity, unit_cost, reason, log_trade_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [invId, runId, 'in', quantity, unitCost ?? null, reason ?? 'Auto-tracked from run', logTradeId ?? null],
     );
   } catch {
     // Best-effort — never block the caller
@@ -55,6 +56,7 @@ export async function inventoryOut(
   quantity: number,
   runId: number | null,
   reason?: string,
+  logTradeId?: number,
 ): Promise<void> {
   try {
     const existing = await db.get(
@@ -70,8 +72,8 @@ export async function inventoryOut(
       [taken, existing.id],
     );
     await db.run(
-      'INSERT INTO inventory_transactions (inventory_id, run_id, type, quantity, reason) VALUES (?, ?, ?, ?, ?)',
-      [existing.id, runId, 'out', taken, reason ?? 'Auto-tracked from run'],
+      'INSERT INTO inventory_transactions (inventory_id, run_id, type, quantity, reason, log_trade_id) VALUES (?, ?, ?, ?, ?, ?)',
+      [existing.id, runId, 'out', taken, reason ?? 'Auto-tracked from run', logTradeId ?? null],
     );
   } catch {
     // Best-effort

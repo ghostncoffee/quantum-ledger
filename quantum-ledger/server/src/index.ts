@@ -21,6 +21,7 @@ import salesRouter from './routes/sales';
 import craftingRouter from './routes/crafting';
 import contractsRouter from './routes/contracts';
 import missionsRouter from './routes/missions';
+import logTradesRouter from './routes/logTrades';
 import haulingRouter from './routes/hauling';
 import locationsRouter from './routes/locations';
 import expensesRouter from './routes/expenses';
@@ -81,6 +82,7 @@ export async function startServer(port?: number, clientDist?: string, control?: 
   app.use('/api/crafting', craftingRouter);
   app.use('/api/contracts', contractsRouter);
   app.use('/api/missions', missionsRouter);
+  app.use('/api/log-trades', logTradesRouter);
   app.use('/api/hauling', haulingRouter);
   app.use('/api/locations', locationsRouter);
   app.use('/api/expenses', expensesRouter);

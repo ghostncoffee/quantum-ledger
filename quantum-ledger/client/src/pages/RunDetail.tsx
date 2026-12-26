@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { FinishJobModal, fmtAmount, InStock, MATERIAL_LIST, MaterialNames, MaterialsPreview, UndoFinishButton, UndoneNotice, useRefreshCrafting } from '@/components/CraftingJob';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
+import { RunLogTrades } from '@/components/LogTrades';
 import { RunMissions } from '@/components/RunMissions';
 import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { Modal } from '@/components/ui/Modal';
@@ -977,7 +978,11 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
 // ─── Sub-panel: Trading ───────────────────────────────────────────────────────
 function TradingPanel({ runId, currency }: { runId: number; currency: string }) {
   const qc = useQueryClient();
-  const { data: entries = [] } = useQuery({ queryKey: ['trading', runId], queryFn: () => tradingApi.getForRun(runId) });
+  const { data: entries = [] } = useQuery({
+    queryKey: ['trading', runId],
+    queryFn: () => tradingApi.getForRun(runId),
+    refetchInterval: 15_000, // trades from the game log are added while you play
+  });
 
   const [buyForm, setBuyForm] = useState({ commodity: '', boxQuantity: '', scuPerBox: '', buyPricePerUnit: '', buyLocation: '', sellLocation: '' });
   const [sellForm, setSellForm] = useState<{ [entryId: number]: { qty: string; price: string; location: string } }>({});
@@ -1009,6 +1014,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
 
   return (
     <div className="space-y-4">
+      <RunLogTrades runId={runId} currency={currency} />
       <Card>
         <CardHeader><CardTitle>Buy Commodity</CardTitle></CardHeader>
         <div className="grid grid-cols-3 gap-2">

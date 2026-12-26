@@ -159,6 +159,7 @@ export interface LogImportCounts {
   beforeWipe: number;
   payoutsBeforeWipe: number;
   payouts: { added: number; held: number };
+  trades: { found: number; added: number };
 }
 
 export interface LogStatus {
@@ -182,6 +183,31 @@ export const missionsApi = {
   importLog: (gameId: number, lines: string[]): Promise<LogImportCounts> =>
     post('/missions/import-log', { gameId, lines }),
   remove: (id: number) => del(`/missions/${id}`),
+};
+
+/** Cargo bought or sold at a commodity terminal, read from the game log. */
+export interface LogTrade {
+  id: number;
+  game_id: number;
+  /** Null when it isn't on a run. */
+  run_id: number | null;
+  occurred_at: string;
+  side: 'buy' | 'sell';
+  /** Null when nobody knows this commodity yet. */
+  commodity: string | null;
+  /** Null when the log doesn't say. */
+  scu: number | null;
+  total: number;
+  location: string | null;
+  maybe_by_hand?: boolean;
+}
+
+export const logTradesApi = {
+  list: (gameId: number): Promise<LogTrade[]> => get('/log-trades', { gameId }),
+  getForRun: (runId: number): Promise<{ added: LogTrade[]; during: LogTrade[] }> => get(`/log-trades/run/${runId}`),
+  add: (id: number, runId: number, filledIn: { commodity?: string; scu?: number } = {}) => post(`/log-trades/${id}/run`, { runId, ...filledIn }),
+  takeOff: (id: number) => del(`/log-trades/${id}/run`),
+  hide: (id: number) => del(`/log-trades/${id}`),
 };
 
 // Expenses

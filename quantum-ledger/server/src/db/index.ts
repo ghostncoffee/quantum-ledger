@@ -254,6 +254,24 @@ CREATE TABLE IF NOT EXISTS log_payouts (
   UNIQUE (game_id, occurred_at, notice_id)
 );
 
+CREATE TABLE IF NOT EXISTS log_trades (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  occurred_at TEXT NOT NULL,
+  side TEXT NOT NULL,
+  commodity_guid TEXT NOT NULL,
+  commodity TEXT,
+  shop TEXT NOT NULL,
+  total REAL NOT NULL,
+  scu REAL,
+  box_quantity REAL,
+  scu_per_box REAL,
+  location TEXT,
+  settled INTEGER NOT NULL DEFAULT 0,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, occurred_at, side, commodity_guid)
+);
+
 CREATE TABLE IF NOT EXISTS contract_crew (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
@@ -445,6 +463,9 @@ export async function migrate(db: ReturnType<typeof wrap>) {
     'ALTER TABLE missions ADD COLUMN ledger_entry_id INTEGER', // stays set when the entry is deleted
     'ALTER TABLE missions ADD COLUMN balance_change_id INTEGER',
     'ALTER TABLE missions ADD COLUMN run_id INTEGER REFERENCES runs(id)',
+    'ALTER TABLE trading_entries ADD COLUMN log_trade_id INTEGER', // set on what was read from the game log, see logTrades.ts
+    'ALTER TABLE sales ADD COLUMN log_trade_id INTEGER',
+    'ALTER TABLE inventory_transactions ADD COLUMN log_trade_id INTEGER',
     'ALTER TABLE unsent_uploads ADD COLUMN refused_by TEXT', // the versions of the app and the server that refused it, see orgVersion.ts
   ];
   for (const sql of migrations) {

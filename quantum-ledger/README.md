@@ -15,7 +15,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations |
 | **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
 | **Salvaging** | Haul tracking, commit hauls to stations |
-| **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
+| **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold. Fills itself in from the [game log](#game-log) while you trade |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
 | **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
@@ -25,7 +25,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
 | **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
-| **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
+| **Game Log** | Reads blueprints, missions and cargo trades from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
 | **Org** | With org sync on: your org's ships and blueprints by category, and who has them |
@@ -56,7 +56,7 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 >
-> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-5.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-6.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
 
 ### Back up and restore
 
@@ -154,15 +154,15 @@ Output lands in `release/`. The pipeline:
 
 ## Game log
 
-The app watches Star Citizen's `Game.log` and saves the blueprints you receive and the missions you accept. Missions are listed on the **Contracts** page.
+The app watches Star Citizen's `Game.log` and saves the blueprints you receive, the missions you accept and the cargo you buy and sell. Missions are listed on the **Contracts** page.
 
 - It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
 - Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
 - A log that doesn't say which version wrote it is skipped too, and the app tells you.
 - The game keeps its old logs in a `logbackups` folder. The app finds them when it starts and when you change the location in Settings, and adds the blueprints in them. Each log is read once.
-  - Only blueprints are added this way. Old missions can also add income to Accounting, so those are left for you to import.
+  - Only blueprints are added this way. Old missions and trades can also change your totals, so those are left for you to import.
   - If you lost blueprints in a game wipe, enter it in **Settings → Wipe…** to clear the ones from before it.
-- To read old missions too, or logs you keep elsewhere, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- To read old missions and trades too, or logs you keep elsewhere, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
 - A blueprint you remove stays removed when the app reads logs by itself. Importing a log yourself brings it back.
 - A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission.
   - A mission that finishes while one run is going on is linked to that run, and its payout counts in the run's profit. If several runs were going on, or none, you choose: use **Link to run** on Contracts, or the run's **Contracts** tab.
@@ -172,6 +172,14 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
   - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
   - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
   - Payouts from test versions or from before your last full wipe are left out, and payouts from the log or your balance are never sent to the org server.
+- Cargo you buy or sell at a commodity terminal is added to your trading run, with the commodity, SCU, price and place. It takes a few seconds, because the terminal can still refuse the trade.
+  - This happens by itself when one run is going on and it is a trading run. Otherwise you choose: use **Add to this run** on the run's **Trading** tab, or **Add to run** on the **Trading** page. Until then the trade doesn't count in your totals.
+  - A sale is taken from the cargo of that commodity on the run, oldest first.
+  - If you may have entered the same trade by hand, it is listed but not added. That is the case for the same amount, or the same commodity bought or sold on that run.
+  - The place comes from [Game Telemetry](#game-telemetry-optional) if you have it on. Otherwise it is where you last opened your inventory, or empty if you travelled since.
+  - The log only says when a terminal refused a trade, never that it went through. If a trade is listed that didn't happen, use **Take off this run**.
+  - Loose items are logged without their SCU, so the app asks you for it.
+  - Trades from test versions or from before your last full wipe are left out.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
 
 ---

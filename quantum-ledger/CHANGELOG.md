@@ -2,6 +2,20 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Before you update
+- The app first saves a copy of your data as `backup-before-update-6.db`, in case you want to [go back](README.md#download)
+
+### Added
+- **Your trades log themselves.** The app reads the cargo you buy and sell from the game's log, and fills in the commodity, SCU, price and place on your trading run. This happens when that is the only run going on. Otherwise, pick the run yourself on the **Trading** page or on the run's **Trading** tab
+  - What you may have typed in already is listed but not added, so it doesn't count twice
+  - With Game Telemetry on, the app no longer asks what you spent the money on when it was a trade that it added
+  - **Import older logs** on Contracts also finds older trades
+
+### Fixed
+- Undoing a purchase, a crafting job or a run whose items were used later could leave too much in your inventory after another undo
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed
