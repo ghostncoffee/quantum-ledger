@@ -163,6 +163,32 @@ async function main(): Promise<void> {
   assert.equal((await cargo(typed))[0].status, 'sold', 'the sale is taken from the cargo that was typed in');
   assert.equal((await run(typed)).profit, 900000 - 640000 - 5000);
 
+  // ── Typed sales of cargo from the log, and the other way around ──
+  const mixed = await newRun('19', '20');
+  await load(buy('19:05:00.000', GOLD, 16, 1600));
+  const typedSale = async (entryId: number) => (await send('POST', '/sales', { runId: mixed, tradingEntryId: entryId, commodity: 'Gold', quantitySold: 8, pricePerUnit: 125, totalRevenue: 1000 })).id;
+  await typedSale((await cargo(mixed))[0].id);
+  await load(sell('19:50:00.000', GOLD, 8, 1100));
+  assert.equal((await trades(mixed)).added.length, 1, 'the sale may be the typed one');
+  await send('POST', `/log-trades/${(await trades(mixed)).during[0].id}/run`, { runId: mixed });
+  assert.equal((await run(mixed)).revenue, 2100);
+  // Deleting the typed sale puts back its own stock, not that of the sale from the log.
+  const goldBefore = await stock('Gold');
+  const typedId = (await send('GET', `/sales/run/${mixed}`)).find((s: any) => s.log_trade_id == null).id;
+  await send('DELETE', `/sales/${typedId}`);
+  assert.equal(await stock('Gold'), goldBefore + 8);
+  assert.equal((await db.get("SELECT COUNT(*) AS c FROM inventory_transactions WHERE run_id = ? AND type = 'out' AND log_trade_id IS NOT NULL", [mixed])).c, 1);
+  // Deleting the purchase deletes typed sales and keeps the one from the log.
+  await typedSale((await cargo(mixed))[0].id);
+  await send('DELETE', `/trading/${(await cargo(mixed))[0].id}`);
+  assert.deepEqual((await send('GET', `/sales/run/${mixed}`)).map((s: any) => [s.total_revenue, s.trading_entry_id]), [[1100, null]]);
+  // Taking the purchase off the run leaves typed sales, which still name the cargo, so that they are listed.
+  await send('POST', `/log-trades/${(await trades(mixed)).during[0].id}/run`, { runId: mixed });
+  const mixedCargo = (await cargo(mixed))[0].id;
+  await typedSale(mixedCargo);
+  await send('DELETE', `/log-trades/${(await trades(mixed)).added.find((t: any) => t.side === 'buy').id}/run`);
+  assert.equal((await send('GET', `/sales/run/${mixed}`)).find((s: any) => s.log_trade_id == null).trading_entry_id, mixedCargo);
+
   // ── A run in 5.0, typed in with a slip in the name and a rounded price ──
   const real = [
     '<2026-10-04T15:06:25.768Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommodityBuyRequest> Sending SShopCommodityBuyRequest - playerId[1] shopId[990699694609] shopName[SCShop_AdminOffice_Nyx_SocialStation] kioskId[990699694608] price[82110.000000] shopPricePerCentiSCU[205.274994] resourceGUID[53513e3d-93cc-4079-b87b-cf20a4692661] autoLoading[0] quantity[400.000000 cSCU] Cargo Box Data: boxSize[4.000000] | unitAmount[1] [Team_CoreGameplayFeatures][Shops][UI]',

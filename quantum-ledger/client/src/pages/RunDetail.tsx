@@ -9,6 +9,7 @@ import {
 } from '@/lib/api';
 import { RecentMaterials } from '@/components/RecentMaterials';
 import { SellPriceHint } from '@/components/SellPriceHint';
+import { RunSharing } from '@/components/RunSharing';
 import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -25,6 +26,7 @@ import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
 import { errorMessage, showError } from '@/lib/errors';
 import { formProblem, isNumber } from '@/lib/formProblem';
+import { cargoSale, defaultScuPerBox, maxBoxes, scuLeft, withBoxSize, type CargoSaleForm } from '@/lib/cargoSale';
 import { mergeOreNames, REFINERY_METHODS } from '@/lib/ores';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
@@ -989,14 +991,15 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
 // ─── Sub-panel: Trading ───────────────────────────────────────────────────────
 function TradingPanel({ runId, currency }: { runId: number; currency: string }) {
   const qc = useQueryClient();
-  const { data: entries = [] } = useQuery({
-    queryKey: ['trading', runId],
-    queryFn: () => tradingApi.getForRun(runId),
-    refetchInterval: 15_000, // trades from the game log are added while you play
-  });
+  const refetchInterval = 15_000; // trades from the game log are added while you play
+  const { data: entries = [], isSuccess } = useQuery({ queryKey: ['trading', runId], queryFn: () => tradingApi.getForRun(runId), refetchInterval });
+  const { data: sales = [] } = useQuery({ queryKey: ['trading', runId, 'sales'], queryFn: () => salesApi.getForRun(runId), refetchInterval });
+  // Older versions kept the sales when their cargo was deleted, so they still count but show nowhere else.
+  const lostSales = isSuccess ? (sales as any[]).filter(s => s.trading_entry_id != null && !(entries as any[]).some(e => e.id === s.trading_entry_id)) : [];
 
   const [buyForm, setBuyForm] = useState({ commodity: '', boxQuantity: '', scuPerBox: '', buyPricePerUnit: '', buyLocation: '', sellLocation: '' });
-  const [sellForm, setSellForm] = useState<{ [entryId: number]: { qty: string; price: string; location: string } }>({});
+  const [sellForm, setSellForm] = useState<{ [entryId: number]: Partial<CargoSaleForm> }>({});
+  const [deleting, setDeleting] = useState<number | null>(null);
 
   const addEntry = useMutation({
     mutationFn: (d: unknown) => tradingApi.create(d),
@@ -1006,10 +1009,20 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
+  const removeSale = useMutation({
+    mutationFn: (id: number) => salesApi.remove(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['log-trades'] });
+      qc.invalidateQueries({ queryKey: ['run', runId] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
   const removeEntry = useMutation({
     mutationFn: (id: number) => tradingApi.remove(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['log-trades'] });
       qc.invalidateQueries({ queryKey: ['run', runId] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -1071,9 +1084,15 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
       {(entries as any[]).length > 0 && (
         <div className="space-y-3">
           {(entries as any[]).map((e: any) => {
-            const remaining = e.quantity_bought - (e.sold_quantity ?? 0);
+            const remaining = scuLeft(e.quantity_bought, e.sold_quantity ?? 0);
+            const entrySales = (sales as any[]).filter(s => s.trading_entry_id === e.id);
+            const typedRevenue = entrySales.filter(s => s.log_trade_id == null).reduce((sum, s) => sum + s.total_revenue, 0);
             const margin = e.revenue > 0 ? e.revenue - e.total_cost : null;
-            const sf = sellForm[e.id] || { qty: '', price: '', location: '' };
+            const sf: CargoSaleForm = { boxes: '', scuPerBox: defaultScuPerBox(e.scu_per_box, remaining), price: '', location: '', ...sellForm[e.id] };
+            const setSale = (change: Partial<CargoSaleForm>) => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], ...change } }));
+            const inBoxes = e.scu_per_box != null;
+            const sale = cargoSale(sf);
+            const most = maxBoxes(remaining, Number(sf.scuPerBox));
             return (
               <Card key={e.id}>
                 <div className="flex items-start justify-between mb-2">
@@ -1083,9 +1102,17 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge label={e.status} />
-                    <Button variant="danger" size="sm" onClick={() => removeEntry.mutate(e.id)}><Trash2 size={12} /></Button>
+                    <Button variant="danger" size="sm" aria-label={`Delete ${e.commodity}`} disabled={removeEntry.isPending}
+                      onClick={() => typedRevenue > 0 ? setDeleting(e.id) : removeEntry.mutate(e.id)}><Trash2 size={12} /></Button>
                   </div>
                 </div>
+                {deleting === e.id && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 mb-3 text-sm text-amber-300">
+                    <span>This also deletes the sales you entered for it: {fmtCurrency(typedRevenue, currency)}.</span>
+                    <Button variant="danger" size="sm" disabled={removeEntry.isPending} onClick={() => removeEntry.mutate(e.id, { onSuccess: () => setDeleting(null) })}>Delete both</Button>
+                    <Button variant="secondary" size="sm" onClick={() => setDeleting(null)}>Cancel</Button>
+                  </div>
+                )}
                 <div className="grid grid-cols-4 gap-3 text-sm mb-3">
                   <div>
                     <p className="text-xs text-slate-500">Bought</p>
@@ -1099,22 +1126,41 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                   <div><p className="text-xs text-slate-500">Revenue</p><p className="text-emerald-400">{fmtCurrency(e.revenue, currency)}</p></div>
                   <div><p className="text-xs text-slate-500">Margin</p><p className={margin != null ? profitColor(margin) : 'text-slate-500'}>{margin != null ? fmtCurrency(margin, currency) : '—'}</p></div>
                 </div>
+                {entrySales.length > 0 && (
+                  <div className="border-t border-[#1e2d4f] pt-2 mb-2">
+                    <p className="text-xs text-slate-500 mb-1">Sold</p>
+                    {entrySales.map(s => <CargoSaleRow key={s.id} sale={s} currency={currency} busy={removeSale.isPending} onDelete={() => removeSale.mutate(s.id)} />)}
+                  </div>
+                )}
                 {remaining > 0 && (
                   <div className="border-t border-[#1e2d4f] pt-2">
-                    <p className="text-xs text-slate-500 mb-1.5">Record sale ({remaining} remaining)</p>
-                    <div className="flex gap-2">
-                      <MathInput placeholder={`Qty (max ${remaining})`} className="w-28" value={sf.qty} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], qty: ev.target.value } }))} />
-                      <MathInput placeholder="Price/unit" className="w-28" value={sf.price} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], price: ev.target.value } }))} />
-                      <LocationInput placeholder="Location" className="w-32" value={sf.location ?? ''} onChange={v => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], location: v } }))} />
+                    <p className="text-xs text-slate-500 mb-1.5">Record sale ({remaining} SCU remaining)</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MathInput aria-label={inBoxes ? 'Boxes' : 'SCU'} placeholder={inBoxes ? (most > 0 ? `Boxes (max ${most})` : 'Boxes') : `SCU (max ${remaining})`} className="w-32" value={sf.boxes} onChange={ev => setSale({ boxes: ev.target.value })} />
+                      {inBoxes && (
+                        <>
+                          <span className="text-slate-600 text-xs">×</span>
+                          <MathInput aria-label="SCU each" placeholder="SCU ea" className="w-20" value={sf.scuPerBox} onChange={ev => setSale(withBoxSize(sf, ev.target.value))} />
+                          <span className="text-slate-500 text-xs">SCU each</span>
+                        </>
+                      )}
+                      <MathInput aria-label={inBoxes ? 'Price per box' : 'Price per SCU'} placeholder={inBoxes ? 'Price per box' : 'Price per SCU'} className="w-32" value={sf.price} onChange={ev => setSale({ price: ev.target.value, pricePerScu: undefined })} />
+                      <LocationInput placeholder="Location" className="w-32" value={sf.location} onChange={location => setSale({ location })} />
                       <SubmitButton size="sm" disabled={recordSale.isPending} problem={formProblem({
-                        amount: { quantity: sf.qty },
-                        number: { price: sf.price },
-                      })} onSubmit={() => {
-                        recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, quantitySold: Number(sf.qty), pricePerUnit: Number(sf.price), location: sf.location || undefined }, { onSuccess: () => setSellForm(f => ({ ...f, [e.id]: { qty: '', price: '', location: '' } })) });
+                        amount: inBoxes ? { boxes: sf.boxes, 'SCU each': sf.scuPerBox } : { SCU: sf.boxes },
+                        number: { [inBoxes ? 'price per box' : 'price per SCU']: sf.price },
+                      }) ?? (scuLeft(remaining, sale.quantitySold) < 0 ? `That is ${sale.quantitySold} SCU, but only ${remaining} SCU is left.` : null)} onSubmit={() => {
+                        recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, ...sale, location: sf.location || undefined },
+                          { onSuccess: () => setSellForm(({ [e.id]: _, ...rest }) => rest) });
                       }}><DollarSign size={12} /> Sell</SubmitButton>
                     </div>
-                    <SellPriceHint className="mt-2" commodity={e.commodity} currency={currency}
-                      onUse={o => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], price: String(o.price), location: o.terminal } }))} />
+                    {sale.quantitySold > 0 && sale.totalRevenue > 0 && (
+                      <p className="mt-1.5 text-xs text-slate-400">
+                        {sale.quantitySold} SCU for <span className="font-semibold text-emerald-400">{fmtCurrency(sale.totalRevenue, currency)}</span>
+                      </p>
+                    )}
+                    <SellPriceHint className="mt-2" commodity={e.commodity} currency={currency} scuPerBox={Number(sf.scuPerBox) || 1}
+                      onUse={o => setSale({ ...withBoxSize({ ...sf, pricePerScu: o.price }, sf.scuPerBox), location: o.terminal })} />
                   </div>
                 )}
               </Card>
@@ -1122,6 +1168,26 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
           })}
         </div>
       )}
+
+      {lostSales.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Sales of deleted cargo</CardTitle></CardHeader>
+          <p className="text-xs text-slate-400 mb-2">You deleted the purchase of this cargo, but these sales still count as revenue of this run. Delete the ones that are wrong.</p>
+          {lostSales.map(s => <CargoSaleRow key={s.id} sale={s} currency={currency} showName busy={removeSale.isPending} onDelete={() => removeSale.mutate(s.id)} />)}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function CargoSaleRow({ sale, currency, showName, busy, onDelete }: { sale: any; currency: string; showName?: boolean; busy: boolean; onDelete: () => void }) {
+  return (
+    <div className="flex items-center gap-3 text-sm py-0.5">
+      {showName && <span className="font-medium text-slate-200">{sale.commodity}</span>}
+      <span className="text-slate-300">{sale.quantity_sold} SCU</span>
+      <span className="text-emerald-400">{fmtCurrency(sale.total_revenue, currency)}</span>
+      <span className="text-xs text-slate-500">{fmtCurrency(sale.price_per_unit, currency)}/SCU{sale.location ? ` · ${sale.location}` : ''}</span>
+      <Button variant="danger" size="sm" className="ml-auto" disabled={busy} aria-label={`Delete sale of ${sale.quantity_sold} SCU ${sale.commodity}`} onClick={onDelete}><Trash2 size={12} /></Button>
     </div>
   );
 }
@@ -2726,6 +2792,8 @@ export function RunDetail() {
         {r.ended_at && <span>Ended: {fmtDatetime(r.ended_at)}</span>}
         {r.durationHours != null && <span>Duration: <strong className="text-slate-300">{fmtDuration(r.durationHours)}</strong></span>}
       </div>
+
+      <RunSharing runId={r.id} shared={r.org_sync === 1} held={r.heldUploads} />
 
       {/* P&L summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

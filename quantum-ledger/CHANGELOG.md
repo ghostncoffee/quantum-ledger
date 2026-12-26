@@ -21,7 +21,14 @@ All notable changes to Quantum Ledger will be documented here.
 - The app suggests the game's refining methods and your own stations when you enter a refinery job, so that the same one isn't spelled in two ways
 - **The app offers to start mining and salvage runs.** With game telemetry on, it asks when you switch to mining or salvage mode, and fills in your ship, your location and the time you began. You still enter the ore or salvage yourself, because the game doesn't share that. Mining by hand isn't noticed
 
+- **Choose which runs your org gets.** With org sync on, each run has a **Share with org** switch, and you can also set it when you start a run. It is on unless you turn it off, so nothing changes for the runs you have
+  - While it is off, what you log on the run stays in the app and doesn't count towards org goals. Turn it on later and the app sends it after all. What was sent before you turned it off stays on the server
+  - Blueprints and ships don't belong to a run, so they are still shared
+- **The app doesn't send what your org doesn't collect.** Orgs with version 2.3 of the server can turn off runs and earnings, blueprints or ships. **Settings → Org sync** says what yours turned off. Your own data stays in the app
+
 ### Changed
+- **Sell cargo by the box.** On a run's **Trading** tab you now enter a sale as boxes, SCU each and the price per box, the same way you enter a purchase. The box size is filled in, and you can change it if you sell in other sizes. **Use** fills in the suggested price for a whole box. Sales you already recorded keep their amounts
+- Each cargo on the **Trading** tab lists its sales, and you can delete one that is wrong. The cargo then counts as unsold again
 - When the app asks about money that moved during a run, the button to skip it now says **Ignore** instead of **Already recorded** or **Dismiss**. It does the same as before: nothing is recorded, and the app doesn't ask about that amount again
 - The **Crew** tab of a run comes right after Overview. It was the last one
 - **Est. value** in Inventory is now called **Total cost**, because it comes from what you paid. The list shows an item's total and unit cost in one column
@@ -29,6 +36,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Org goals count a corrected bag or haul once.** If your org's server has goals (version 2.3), taking back a bag or haul and checking it in again replaces what it added before. For this, the app sends the bag's, haul's or refinery job's number and when you made it along with what it already shared
 
 ### Fixed
+- **Deleting bought cargo also deletes the sales you entered for it.** They used to stay behind and kept counting as revenue of the run. If that happened to you, the run's **Trading** tab now lists them under **Sales of deleted cargo**, where you can delete them
 - **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change
   - What you still owe your crew can go down, also for old runs. Shares you marked as paid stay as they are
   - A contract's own crew list shows who was on it, without shares to settle. Contracts no longer count as outstanding on a crew member's page

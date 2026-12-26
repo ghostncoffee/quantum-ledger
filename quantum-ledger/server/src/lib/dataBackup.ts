@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { client, db, DB_PATH, migrate, wrap } from '../db';
 import { DATA_VERSION } from '../db/backup';
+import { forgetRunsOfUploads } from './clanSync';
 
 /** Left out of backups, because these files get copied to other disks and cloud storage. */
 const SECRETS = ['clanAuthToken', 'telemetryPassphrase'];
@@ -27,7 +28,7 @@ const THIS_COMPUTER = [
 ];
 /**
  * What this computer still has to send to its org. A restore leaves it alone: what waits in a file
- * may have been sent since, or may be meant for another org.
+ * may have been sent since, or may be meant for another org. Only what was held back is dropped.
  */
 const UNSENT = 'unsent_uploads';
 /** These can't work without their secret, so they are off until it is entered again. */
@@ -155,7 +156,7 @@ async function replaceData(file: string): Promise<void> {
 
   await client.execute({ sql: 'ATTACH DATABASE ? AS backup', args: [file] });
   try {
-    const stmts: { sql: string; args: any[] }[] = [];
+    const stmts: { sql: string; args: any[] }[] = [...forgetRunsOfUploads];
     for (const table of (await tablesOf(db)).filter(t => t !== UNSENT)) {
       const columns = (await columnsOf(db, table)).map(q).join(', ');
       stmts.push(

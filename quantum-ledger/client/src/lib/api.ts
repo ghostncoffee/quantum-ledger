@@ -360,11 +360,14 @@ export const clanApi = {
   members: () => get('/clan/members'),
   blueprints: () => get('/clan/blueprints'),
   org: () => get('/clan/org'),
+  sharing: (): Promise<OrgSharing | null> => get('/clan/sharing'),
   versionNotice: (): Promise<{ blocked: boolean; text: string } | null> => get('/clan/version-notice'),
   membership: (): Promise<Membership> => get('/clan/membership'),
   leave: () => post('/clan/leave'),
   disconnect: () => post('/clan/disconnect'),
 };
+/** What the org collects from its members. */
+export interface OrgSharing { activity: boolean; blueprints: boolean; ships: boolean }
 /** Whether the org server can delete this member's data on request, and if not, why. */
 export type Membership = { canLeave: true; username: string; orgName: string } | { canLeave: false; error: string };
 

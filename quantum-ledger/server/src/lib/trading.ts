@@ -86,3 +86,42 @@ export async function saveCargoSale(s: CargoSale, isSame: (a: string, b: string)
   // The inventory may have the name as the player typed it.
   if (run) await inventoryOut(run.game_id, cargo[0]?.commodity ?? s.commodity, s.quantity, s.runId, `Sold: ${s.commodity}`, s.logTradeId);
 }
+
+/** Deletes a sale of traded cargo, and puts what it took out of the inventory back. */
+export async function deleteCargoSale(saleId: number): Promise<void> {
+  const sale = await db.get('SELECT * FROM sales WHERE id = ?', [saleId]);
+  if (!sale) return;
+  // A sale takes no more than the inventory had, so its own change says how much to put back.
+  // When an older version deleted the cargo but not this sale, it corrected the inventory then.
+  const hasCargo = await db.get('SELECT id FROM trading_entries WHERE id = ?', [sale.trading_entry_id]);
+  const taken = hasCargo && await db.get(
+    `SELECT t.id, t.inventory_id, t.quantity FROM inventory_transactions t
+     JOIN inventory i ON i.id = t.inventory_id
+     WHERE t.run_id = ? AND t.log_trade_id IS NULL AND t.type = 'out' AND t.reason = ? AND i.item = ? AND t.quantity <= ?
+     ORDER BY t.quantity DESC, t.id DESC LIMIT 1`,
+    [sale.run_id, `Sold: ${sale.commodity}`, sale.commodity, sale.quantity_sold + NOTHING]);
+  await db.batch([
+    ...(taken ? [
+      { sql: "UPDATE inventory SET quantity = quantity + ?, updated_at = datetime('now') WHERE id = ?", args: [taken.quantity, taken.inventory_id] },
+      { sql: 'DELETE FROM inventory_transactions WHERE id = ?', args: [taken.id] },
+    ] : []),
+    { sql: 'DELETE FROM sales WHERE id = ?', args: [saleId] },
+  ]);
+  if (hasCargo) await updateEntryStatus(hasCargo.id);
+}
+
+/** Deletes the sales of this cargo that were typed in: their revenue would otherwise stay on the run. */
+export async function deleteTypedSales(entryId: number): Promise<void> {
+  for (const sale of await db.all('SELECT id FROM sales WHERE trading_entry_id = ? AND log_trade_id IS NULL', [entryId])) await deleteCargoSale(sale.id);
+}
+
+/** Deletes cargo that was typed in, with its sales. Sales read from Game.log did happen, so they stay on the run. */
+export async function deletePurchase(entryId: number): Promise<void> {
+  await deleteTypedSales(entryId);
+  await db.run('UPDATE sales SET trading_entry_id = NULL WHERE trading_entry_id = ?', [entryId]);
+  const te = await db.get(
+    `SELECT te.commodity, te.quantity_bought, te.run_id, r.game_id
+     FROM trading_entries te JOIN runs r ON te.run_id = r.id WHERE te.id = ?`, [entryId]);
+  if (te) await inventoryOut(te.game_id, te.commodity, te.quantity_bought, te.run_id, `Deleted trading entry: ${te.commodity}`);
+  await db.run('DELETE FROM trading_entries WHERE id = ?', [entryId]);
+}

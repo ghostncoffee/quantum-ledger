@@ -141,11 +141,13 @@ function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' | 'remi
       if (!week.sessionCount && !week.blueprintCount) {
         return embed.setDescription('Nothing was logged in the last 7 days.');
       }
-      embed.addFields(
-        { name: 'Sessions logged', value: String(week.sessionCount), inline: true },
-        { name: 'Active members', value: `${week.activeMembers} / ${week.memberCount}`, inline: true },
-        { name: 'New blueprints', value: String(week.blueprintCount), inline: true },
-      );
+      if (week.sharing?.activity !== false) {
+        embed.addFields(
+          { name: 'Sessions logged', value: String(week.sessionCount), inline: true },
+          { name: 'Active members', value: `${week.activeMembers} / ${week.memberCount}`, inline: true },
+        );
+      }
+      if (week.sharing?.blueprints !== false) embed.addFields({ name: 'New blueprints', value: String(week.blueprintCount), inline: true });
       if (week.sessionsByType.length) {
         embed.addFields({
           name: 'Activity',

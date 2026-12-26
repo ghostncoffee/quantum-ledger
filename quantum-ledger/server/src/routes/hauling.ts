@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { syncSession } from '../lib/clanSync';
+import { dropHeld, syncSession } from '../lib/clanSync';
 
 const router = Router();
 
@@ -23,7 +23,7 @@ async function syncJobStatus(jobId: number) {
     // Editing a leg of a delivered job must not upload its payout again.
     if (rowsAffected === 0) return;
     // Fire-and-forget clan sync for delivered haul
-    const job = await db.get('SELECT agreed_payout, bonus_payout, notes, pickup_location, delivery_location FROM hauling_jobs WHERE id = ?', [jobId]);
+    const job = await db.get('SELECT run_id, agreed_payout, bonus_payout, notes, pickup_location, delivery_location FROM hauling_jobs WHERE id = ?', [jobId]);
     if (job) {
       void syncSession({
         session_type: 'hauling',
@@ -35,7 +35,7 @@ async function syncJobStatus(jobId: number) {
           dropoff_location: job.delivery_location ?? null,
           notes: job.notes ?? null,
         },
-      });
+      }, { runId: job.run_id, entry: `hauling:${jobId}` });
     }
   } else if (anyActive) {
     await db.run(
@@ -137,6 +137,7 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     await db.run('DELETE FROM hauling_jobs WHERE id = ?', [req.params.id]);
+    await dropHeld(`hauling:${req.params.id}`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

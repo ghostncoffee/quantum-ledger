@@ -172,8 +172,8 @@ async function takeOut(id: number): Promise<void> {
   await db.batch([
     ...stock.flatMap(setStock),
     { sql: 'DELETE FROM inventory_transactions WHERE log_trade_id = ?', args: [id] },
-    // Sales of this cargo did happen, so they stay on the run.
-    { sql: 'UPDATE sales SET trading_entry_id = NULL WHERE trading_entry_id IN (SELECT id FROM trading_entries WHERE log_trade_id = ?)', args: [id] },
+    // Sales of this cargo stay on the run. Typed ones keep the id, so that the Trading tab lists them as sales of deleted cargo.
+    { sql: 'UPDATE sales SET trading_entry_id = NULL WHERE log_trade_id IS NOT NULL AND trading_entry_id IN (SELECT id FROM trading_entries WHERE log_trade_id = ?)', args: [id] },
     { sql: 'DELETE FROM trading_entries WHERE log_trade_id = ?', args: [id] },
     { sql: 'DELETE FROM sales WHERE log_trade_id = ?', args: [id] },
   ]);

@@ -3,7 +3,7 @@ import { logger } from '../../lib/logger';
 import { buildGoal } from '../goals';
 import { plain, truncate } from '../lib/format';
 import { officerProblem } from '../lib/officer';
-import { closeGoal, createGoal, fetchGoalMaterials, fetchGoals, Goal, GoalActivity, saveGoalPost } from '../lib/orgClient';
+import { closeGoal, createGoal, fetchGoalMaterials, fetchGoals, Goal, GoalActivity, OrgServerError, saveGoalPost } from '../lib/orgClient';
 import { goalsView, OLD_SERVER } from '../views';
 
 const DAY_MS = 24 * 3_600_000;
@@ -90,15 +90,20 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 
 async function create(interaction: ChatInputCommandInteraction): Promise<void> {
   const days = interaction.options.getNumber('days');
+  let refused = OLD_SERVER;
   const goal = await createGoal({
     activity: interaction.options.getString('activity', true) as GoalActivity,
     amount: interaction.options.getNumber('scu', true),
     material: interaction.options.getString('material'),
     note: interaction.options.getString('note') ?? '',
     endsAt: days ? new Date(Date.now() + days * DAY_MS).toISOString() : null,
+  }).catch((err) => {
+    if (!(err instanceof OrgServerError) || !err.reason) throw err;
+    refused = `${err.reason}.`;
+    return null;
   });
   if (!goal) {
-    await interaction.editReply(OLD_SERVER);
+    await interaction.editReply(refused);
     return;
   }
   await interaction.editReply(await post(interaction, goal)

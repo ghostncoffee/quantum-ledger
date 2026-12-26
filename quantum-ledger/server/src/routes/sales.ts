@@ -3,7 +3,7 @@ import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryOut } from '../lib/inventory';
 import { removeTrade } from '../lib/logTrades';
-import { updateEntryStatus } from '../lib/trading';
+import { deleteCargoSale, updateEntryStatus } from '../lib/trading';
 
 const router = Router();
 
@@ -15,12 +15,13 @@ router.get('/run/:runId', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { runId, refiningJobId, tradingEntryId, contractId, commodity, quantitySold, pricePerUnit, location, soldAt } = req.body;
+  const { runId, refiningJobId, tradingEntryId, contractId, commodity, quantitySold, pricePerUnit, totalRevenue: exactTotal, location, soldAt } = req.body;
   if (!commodity || quantitySold == null || pricePerUnit == null) {
     return res.status(400).json({ error: 'commodity, quantitySold, pricePerUnit required' });
   }
   try {
-    const totalRevenue = quantitySold * pricePerUnit;
+    // A price per box, divided over its SCU, can be rounded. So a sale in boxes comes with its exact total.
+    const totalRevenue = Number.isFinite(exactTotal) ? exactTotal : quantitySold * pricePerUnit;
     const result = await db.run(`
       INSERT INTO sales (run_id, refining_job_id, trading_entry_id, contract_id, commodity, quantity_sold, price_per_unit, total_revenue, location, sold_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -62,9 +63,10 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
+    const sale = await db.get('SELECT log_trade_id, trading_entry_id FROM sales WHERE id = ?', [req.params.id]);
     // One sale in the game log can be several rows here, for cargo bought at different times.
-    const sale = await db.get('SELECT log_trade_id FROM sales WHERE id = ?', [req.params.id]);
     if (sale?.log_trade_id != null) await removeTrade(sale.log_trade_id);
+    else if (sale?.trading_entry_id != null) await deleteCargoSale(Number(req.params.id));
     else await db.run('DELETE FROM sales WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }

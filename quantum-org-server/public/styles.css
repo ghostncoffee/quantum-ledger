@@ -330,3 +330,6 @@ a { color: var(--accent); }
 #connection-result .hint { margin: 8px 0 0; }
 #connection-proxy { margin: 12px 0 0; }
 .post-toggle + .hint { margin-top: 8px; }
+
+.post-toggle:has([data-share]) { margin-top: 10px; }
+#activity-off { margin-top: 12px; }

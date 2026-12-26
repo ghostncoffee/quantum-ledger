@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
 import { GOAL_ACTIVITIES, goalMaterials, loadGoals } from '../lib/goals';
+import { getSharing } from '../lib/sharing';
 import { routeError } from '../lib/routeError';
 import { requireAdmin } from '../middleware/auth';
 
@@ -24,7 +25,8 @@ const loadGoal = async (id: string) => (await loadGoals('id = ?', [id]))[0] ?? n
 // GET /api/goals — every goal that no officer has closed, with how far it is and who added what
 router.get('/', async (_req, res) => {
   try {
-    res.json(await loadGoals('closed_at IS NULL'));
+    // Nothing can count towards them without runs. They start again from zero once those are collected.
+    res.json((await getSharing()).activity ? await loadGoals('closed_at IS NULL') : []);
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -52,6 +54,10 @@ router.post('/', async (req, res) => {
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0].message }); return; }
   const { activity, material, amount, note, endsAt } = parsed.data;
   try {
+    if (!(await getSharing()).activity) {
+      res.status(409).json({ error: 'This org doesn\'t collect runs, so nothing would count towards a goal. An admin can change that in the dashboard, under Settings' });
+      return;
+    }
     const id = crypto.randomUUID();
     // Stored in one format, so that comparing them as text works.
     await db.run(

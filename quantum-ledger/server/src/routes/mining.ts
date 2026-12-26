@@ -5,7 +5,8 @@ import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { NOT_WIPED } from '../lib/wipe';
 import { dayOf } from '../lib/time';
-import { syncSession } from '../lib/clanSync';
+import { dropHeld, syncSession } from '../lib/clanSync';
+import { syncRefining } from '../lib/refiningUpload';
 import { recentMaterials } from '../lib/recentMaterials';
 
 const router = Router();
@@ -91,6 +92,13 @@ router.get('/run/:runId/recent', async (req, res) => {
 });
 
 // ─── Bags ─────────────────────────────────────────────────────────────────────
+
+/** What the bag holds now, not what a refinery took from it before. */
+async function dropHeldBag(id: string): Promise<void> {
+  const bag = await db.get('SELECT loads_refined FROM mining_bags WHERE id = ?', [id]);
+  if (bag) await dropHeld(`mining:${id}:${bag.loads_refined}`);
+}
+
 router.post('/bags', async (req, res) => {
   const { runId, label, capacityScu, notes } = req.body;
   if (!runId || !label) return res.status(400).json({ error: 'runId and label required' });
@@ -120,6 +128,7 @@ router.put('/bags/:id', async (req, res) => {
 
 router.delete('/bags/:id', async (req, res) => {
   try {
+    await dropHeldBag(req.params.id);
     await db.run('DELETE FROM mining_bags WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
@@ -158,7 +167,7 @@ router.post('/bags/:id/commit', async (req, res) => {
           material: l.material, scu: l.scu, quality: l.quality,
         })),
       },
-    });
+    }, { runId: bag?.run_id, entry: `mining:${req.params.id}:${bag?.loads_refined}` });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -169,6 +178,7 @@ router.delete('/bags/:id/commit', async (req, res) => {
       `UPDATE mining_bags SET committed = 0, committed_location = NULL, committed_at = NULL WHERE id = ?`,
       [req.params.id]
     );
+    await dropHeldBag(req.params.id);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
@@ -436,23 +446,7 @@ router.put('/refining/sessions/:id', async (req, res) => {
         }
 
         // Fire-and-forget clan sync for refining completion, without the station (see above)
-        const sessionRow = await db.get(
-          'SELECT method, total_cost, created_at FROM refinery_sessions WHERE id = ?',
-          [req.params.id],
-        );
-        void syncSession({
-          session_type: 'refining',
-          occurred_at: new Date().toISOString(),
-          data: {
-            entry_id: `refining:${req.params.id}:${sessionRow?.created_at}`, // see above
-            method: sessionRow?.method ?? null,
-            total_cost: sessionRow?.total_cost ?? null,
-            outputs: (completedLines as any[]).map((l: any) => ({
-              material: l.output_material,
-              quantity: l.output_quantity,
-            })),
-          },
-        });
+        void syncRefining(Number(req.params.id));
       }
     }
 
@@ -465,6 +459,7 @@ router.delete('/refining/sessions/:id', async (req, res) => {
     // Detach lines before deleting session (avoids FK error if lines remain)
     await db.run('UPDATE refining_jobs SET session_id = NULL WHERE session_id = ?', [req.params.id]);
     await db.run('DELETE FROM refinery_sessions WHERE id = ?', [req.params.id]);
+    await dropHeld(`refining:${req.params.id}:*`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

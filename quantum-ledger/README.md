@@ -15,7 +15,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations. Buttons fill in the ores you logged most recently |
 | **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory, [which method and station paid off best](#refinery-comparison) |
 | **Salvaging** | Haul tracking, commit hauls to stations. Buttons fill in the materials you logged most recently |
-| **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold. Fills itself in from the [game log](#game-log) while you trade |
+| **Trading** | Buy and sell by boxes × SCU, cost tracking, auto-adds to inventory until sold. Fills itself in from the [game log](#game-log) while you trade |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
 | **Contracts** | Client contracts with the payout you received, plus missions read from the game log |
@@ -278,6 +278,9 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Each checked-in mining bag or salvage haul, delivered haul, completed contract and finished refining job is uploaded immediately in the background.
 - Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
+- **Share with org** on a run's page decides whether the org gets what you log on that run. It is on for every run unless you turn it off there or when you start the run. While it is off, the app keeps back what would have been sent, and sends it if you turn it on later. What was sent before stays on the server. Blueprints and ships don't belong to a run, so they are still shared.
+- If a refinery job has ore from several runs, only the part from shared runs is sent.
+- Your org can choose not to collect runs and earnings, blueprints or ships. The app asks the server and doesn't send those. **Settings → Org sync** says which. Your own data stays in the app. This needs version 2.3 of the org server.
 - Anyone with access to the org's server can see what you share, and members see your ships and blueprints on the **Org** page of their app. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
 - The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until you [leave the org](#leave-your-org) or an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent.
 - **Hide who owns which ship** sends your ships under a random code instead of your handle, and without their nicknames. While you or anyone else in the org has it on, the server hides the owner of every ship, and only shows how many of each the org has. Whoever runs the server could still work out who sent what. The ships sent under the code are removed when you turn it or org sync off, or a month after the app last reached the server. It needs version 2.1 of the org server.

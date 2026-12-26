@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { fetchFleet } from '../lib/orgClient';
+import { fetchFleet, whyEmpty } from '../lib/orgClient';
 import { joinWithLimit, plain, truncate } from '../lib/format';
 import { EMBED_COLOR } from '../lib/labels';
 import { findClosest } from '../lib/match';
@@ -23,7 +23,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 
   const ships = await fetchFleet();
   if (!ships.length) {
-    await interaction.editReply('No ships registered yet.');
+    await interaction.editReply(await whyEmpty('ships', 'No ships registered yet.'));
     return;
   }
 

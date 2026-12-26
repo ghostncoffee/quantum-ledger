@@ -1,9 +1,8 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { inventoryOut } from '../lib/inventory';
 import { removeTrade } from '../lib/logTrades';
-import { savePurchase } from '../lib/trading';
+import { deletePurchase, deleteTypedSales, savePurchase } from '../lib/trading';
 
 const router = Router();
 
@@ -76,21 +75,12 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    // Best-effort: reverse the inventory stock-in when a trading entry is removed
-    const te = await db.get(`
-      SELECT te.commodity, te.quantity_bought, te.run_id, te.log_trade_id, r.game_id
-      FROM trading_entries te
-      JOIN runs r ON te.run_id = r.id
-      WHERE te.id = ?
-    `, [req.params.id]);
-    if (te?.log_trade_id != null) {
-      await removeTrade(te.log_trade_id);
-      return res.json({ ok: true });
-    }
-    if (te) {
-      await inventoryOut(te.game_id, te.commodity, te.quantity_bought, te.run_id, `Deleted trading entry: ${te.commodity}`);
-    }
-    await db.run('DELETE FROM trading_entries WHERE id = ?', [req.params.id]);
+    const id = Number(req.params.id);
+    const entry = await db.get('SELECT log_trade_id FROM trading_entries WHERE id = ?', [id]);
+    if (entry?.log_trade_id != null) {
+      await deleteTypedSales(id);
+      await removeTrade(entry.log_trade_id);
+    } else await deletePurchase(id);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

@@ -7,7 +7,7 @@ import { deadline, progressLine } from './goals';
 import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/format';
 import { BOARDS, EMBED_COLOR, PERIOD_LABELS, TYPE_EMOJI } from './lib/labels';
 import { memberProblem } from './lib/member';
-import { fetchBlueprints, fetchFleet, fetchGoals, fetchLeaderboard, fetchOps, StatsPeriod } from './lib/orgClient';
+import { fetchBlueprints, fetchFleet, fetchGoals, fetchLeaderboard, fetchOps, StatsPeriod, whyEmpty } from './lib/orgClient';
 import { discordTime } from './ops';
 
 // Messages that people browse with buttons. Each button's id says what to show, like
@@ -110,12 +110,13 @@ const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
 /** Never names owners, so it's the same whether or not the fleet is anonymous. */
 export async function fleetView(category = ALL, page = 0): Promise<View> {
+  const ships = await fetchFleet();
   return buildList({
     view: 'fleet',
     title: '🚀 Org Fleet',
-    empty: 'No ships registered yet.',
+    empty: ships.length ? '' : await whyEmpty('ships', 'No ships registered yet.'),
     emoji: SHIP_EMOJI,
-    items: await fetchFleet(),
+    items: ships,
     categoryOf: (ship) => ship.type,
     line: (ship, emoji) => `${emoji} **${ship.count}×** ${plain(ship.name)}${ship.scu_capacity > 0 ? ` (${ship.scu_capacity} SCU)` : ''}`,
     count: (ships) => `${counted(ships.reduce((sum, ship) => sum + ship.count, 0), 'ship')}, ${counted(ships.length, 'model')}`,
@@ -123,12 +124,13 @@ export async function fleetView(category = ALL, page = 0): Promise<View> {
 }
 
 export async function blueprintsView(category = ALL, page = 0): Promise<View> {
+  const blueprints = await fetchBlueprints();
   return buildList({
     view: 'blueprints',
     title: '📘 Org Blueprints',
-    empty: 'No blueprints discovered yet.',
+    empty: blueprints.length ? '' : await whyEmpty('blueprints', 'No blueprints discovered yet.'),
     emoji: BLUEPRINT_EMOJI,
-    items: await fetchBlueprints(),
+    items: blueprints,
     categoryOf: (blueprint) => blueprint.category,
     line: ({ product_name, members }, emoji) => {
       const more = members.length - NAMES_PER_BLUEPRINT;
@@ -150,7 +152,7 @@ export async function leaderboardView(wantedBoard = 'sessions', wantedPeriod = '
   const embed = new EmbedBuilder()
     .setTitle(`🏆 ${BOARDS[board]} Leaderboard — ${PERIOD_LABELS[period]}`)
     .setColor(EMBED_COLOR)
-    .setDescription(lines.join('\n') || 'Nothing logged for this period yet.')
+    .setDescription(lines.join('\n') || await whyEmpty('activity', 'Nothing logged for this period yet.'))
     .setFooter({ text: 'Quantum Org Server' })
     .setTimestamp();
   const emoji: Record<string, string> = { ...TYPE_EMOJI, sessions: '📊', payout: '💰' };
@@ -184,7 +186,7 @@ export async function goalsView(): Promise<View> {
   const embed = new EmbedBuilder()
     .setTitle('📈 Org Goals')
     .setColor(EMBED_COLOR)
-    .setDescription(joinWithLimit(lines, MAX_DESCRIPTION_LENGTH) || (goals ? 'No goals right now.' : OLD_SERVER));
+    .setDescription(joinWithLimit(lines, MAX_DESCRIPTION_LENGTH) || (goals ? await whyEmpty('activity', 'No goals right now.') : OLD_SERVER));
   return { embeds: [embed], components: [] };
 }
 

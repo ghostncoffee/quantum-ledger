@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
-import { fetchClanMembers, fetchClanBlueprints, membership, leaveOrg, disconnectOrg, orgVersionNotice } from '../lib/clanSync';
+import { fetchClanMembers, fetchClanBlueprints, membership, leaveOrg, disconnectOrg, orgVersionNotice, currentSharing } from '../lib/clanSync';
 import { fetchOrgPage, OrgPageError } from '../lib/orgPage';
 
 const router = Router();
@@ -37,6 +37,13 @@ router.get('/org', async (_req, res) => {
 router.get('/version-notice', async (_req, res) => {
   try {
     res.json(await orgVersionNotice());
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// GET /clan/sharing — what the org collects, as { activity, blueprints, ships }. Null while org sync is off
+router.get('/sharing', async (_req, res) => {
+  try {
+    res.json(await currentSharing());
   } catch (e: unknown) { routeError(res, e); }
 });
 

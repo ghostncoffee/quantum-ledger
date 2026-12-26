@@ -1,4 +1,5 @@
 import { db } from '../db';
+import { dropHeldOfRun } from './clanSync';
 import { MISSION_INCOME } from './payouts';
 import { RUN_COSTS, RUN_FEES, RUN_SALES } from './totals';
 
@@ -178,6 +179,7 @@ export async function deleteRun(runId: number): Promise<void> {
                               WHERE rj.session_id = refinery_sessions.id AND rj.id NOT IN (${JOBS}))`,
       args: [runId, runId, runId, runId],
     },
+    dropHeldOfRun(runId),
     { sql: 'DELETE FROM runs WHERE id = ?', args: [runId] },
   ]);
 }

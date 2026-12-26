@@ -12,6 +12,7 @@ import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
 import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
 import { correctCargo } from '../lib/cargo';
+import { ifCollected } from '../lib/sharing';
 import { isFleetCode, looksLikeFleetCode, saveCodeShips, saveMemberShips } from '../lib/anonymousFleet';
 
 const blueprintsSchema = z.object({
@@ -68,6 +69,9 @@ async function touchMember(username: string, res: Response): Promise<{ id: strin
   await queuePost('approvals', { kind: 'member', id, username, discordName: null });
   return { id, username, status: 'pending' };
 }
+
+/** For an area that the org turned off. It counts as accepted, or apps before 2.3 would keep sending it. */
+const NOT_COLLECTED = { ok: true, collected: false };
 
 const DAY_MS = 24 * 3_600_000;
 
@@ -137,17 +141,27 @@ router.post('/session', async (req, res) => {
 
     const sessionId = crypto.randomUUID();
     const hash = dedupeHash(session_type, occurred_at, data);
-    const [inserted] = await db.batch([
-      {
-        sql: `INSERT INTO uploaded_sessions (id, member_id, session_type, session_data, occurred_at, dedupe_hash)
-              VALUES (?, ?, ?, ?, ?, ?)
-              ON CONFLICT (member_id, dedupe_hash) DO NOTHING`,
-        args: [sessionId, member.id, session_type, JSON.stringify(data), occurred_at, hash],
-      },
-      ...await goalStatements(member.id, session_type, occurred_at, data, hash),
-    ]);
+    const isNew = await ifCollected('activity', async () => {
+      const [inserted] = await db.batch([
+        {
+          sql: `INSERT INTO uploaded_sessions (id, member_id, session_type, session_data, occurred_at, dedupe_hash)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (member_id, dedupe_hash) DO NOTHING`,
+          args: [sessionId, member.id, session_type, JSON.stringify(data), occurred_at, hash],
+        },
+        ...await goalStatements(member.id, session_type, occurred_at, data, hash),
+      ]);
+      if (inserted === 0) return false;
+      await db.run(
+        `INSERT INTO activity_log (id, member_id, activity_type, description, amount, occurred_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [crypto.randomUUID(), member.id, session_type, buildDescription(session_type, username, data), extractAmount(session_type, data), occurred_at],
+      );
+      return true;
+    });
+    if (isNew === undefined) { res.status(200).json(NOT_COLLECTED); return; }
 
-    if (inserted === 0) {
+    if (!isNew) {
       const existing = await db.get(
         'SELECT id FROM uploaded_sessions WHERE member_id = ? AND dedupe_hash = ?',
         [member.id, hash]
@@ -155,14 +169,6 @@ router.post('/session', async (req, res) => {
       res.status(200).json({ ok: true, duplicate: true, sessionId: existing?.id ?? null });
       return;
     }
-
-    const amount = extractAmount(session_type, data);
-    const description = buildDescription(session_type, username, data);
-    await db.run(
-      `INSERT INTO activity_log (id, member_id, activity_type, description, amount, occurred_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [crypto.randomUUID(), member.id, session_type, description, amount, occurred_at],
-    );
 
     res.status(201).json({ ok: true, duplicate: false, sessionId });
   } catch (e: unknown) { routeError(res, e); }
@@ -188,32 +194,35 @@ router.post('/blueprints', async (req, res) => {
     if (!member) return;
     const { username } = member;
 
-    const wipe = await getGameWipe();
-    const current = blueprints.filter(bp => !isWiped(bp.discovered_at, wipe));
-    const added = await db.batch(current.map(bp => ({
-      sql: `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT (member_id, product_name) DO NOTHING`,
-      args: [member.id, bp.product_name, bp.mission_trigger ?? null, bp.discovered_at ?? null],
-    })));
-    const fresh = current.filter((_bp, i) => added[i] > 0);
-    // Apps send everything again after a wipe is undone, and that isn't news either.
-    const logged = await db.batch(fresh.map(bp => {
-      const description = `${username} discovered blueprint: ${bp.product_name}`;
-      const occurredAt = bp.discovered_at ?? new Date().toISOString();
-      return {
-        sql: `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
-              SELECT ?, ?, 'blueprint', ?, ?
-               WHERE NOT EXISTS (SELECT 1 FROM activity_log WHERE member_id = ? AND description = ? AND occurred_at = ?)`,
-        args: [crypto.randomUUID(), member.id, description, occurredAt, member.id, description, occurredAt],
-      };
-    }));
-    const inserted = fresh.length;
-    const justUnlocked = fresh.filter((bp, i) => logged[i] > 0 && isRecent(bp.discovered_at)).map(bp => bp.product_name);
+    const inserted = await ifCollected('blueprints', async () => {
+      const wipe = await getGameWipe();
+      const current = blueprints.filter(bp => !isWiped(bp.discovered_at, wipe));
+      const added = await db.batch(current.map(bp => ({
+        sql: `INSERT INTO member_blueprints (member_id, product_name, mission_trigger, discovered_at)
+              VALUES (?, ?, ?, ?)
+              ON CONFLICT (member_id, product_name) DO NOTHING`,
+        args: [member.id, bp.product_name, bp.mission_trigger ?? null, bp.discovered_at ?? null],
+      })));
+      const fresh = current.filter((_bp, i) => added[i] > 0);
+      // Apps send everything again after a wipe is undone, and that isn't news either.
+      const logged = await db.batch(fresh.map(bp => {
+        const description = `${username} discovered blueprint: ${bp.product_name}`;
+        const occurredAt = bp.discovered_at ?? new Date().toISOString();
+        return {
+          sql: `INSERT INTO activity_log (id, member_id, activity_type, description, occurred_at)
+                SELECT ?, ?, 'blueprint', ?, ?
+                 WHERE NOT EXISTS (SELECT 1 FROM activity_log WHERE member_id = ? AND description = ? AND occurred_at = ?)`,
+          args: [crypto.randomUUID(), member.id, description, occurredAt, member.id, description, occurredAt],
+        };
+      }));
+      const justUnlocked = fresh.filter((bp, i) => logged[i] > 0 && isRecent(bp.discovered_at)).map(bp => bp.product_name);
 
-    if (justUnlocked.length && member.status === 'approved') {
-      await queuePost('blueprints', { username, blueprints: justUnlocked });
-    }
+      if (justUnlocked.length && member.status === 'approved') {
+        await queuePost('blueprints', { username, blueprints: justUnlocked });
+      }
+      return fresh.length;
+    });
+    if (inserted === undefined) { res.status(200).json(NOT_COLLECTED); return; }
 
     logger.info(`Blueprints synced for ${username}: ${inserted} new / ${blueprints.length} total`);
     res.status(200).json({ ok: true, inserted, total: blueprints.length });
@@ -235,16 +244,18 @@ router.post('/hangar', async (req, res) => {
   try {
     // Nothing here may point to the member: not the token's owner, last_seen, or the log.
     if (isFleetCode(parsed.data.username)) {
-      await saveCodeShips(parsed.data.username, stop ? null : ships);
-      res.status(200).json({ ok: true, count: ships.length });
+      const { username: code } = parsed.data;
+      const saved = await ifCollected('ships', async () => { await saveCodeShips(code, stop ? null : ships); return true; });
+      if (!saved) await saveCodeShips(code, stop ? null : []); // still remembers that a member wants to be anonymous
+      res.status(200).json(saved ? { ok: true, count: ships.length } : NOT_COLLECTED);
       return;
     }
 
     const member = await touchMember(parsed.data.username, res);
     if (!member) return;
-    await saveMemberShips(member.id, ships);
+    const saved = await ifCollected('ships', async () => { await saveMemberShips(member.id, ships); return true; });
     // Not logged by name: an app that uses a code sends an empty list first, so it would show whose code follows.
-    res.status(200).json({ ok: true, count: ships.length, approved: member.status === 'approved' });
+    res.status(200).json({ ...(saved ? { ok: true, count: ships.length } : NOT_COLLECTED), approved: member.status === 'approved' });
   } catch (e: unknown) { routeError(res, e); }
 });
 

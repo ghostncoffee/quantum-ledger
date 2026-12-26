@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { fetchClanStats, StatsPeriod } from '../lib/orgClient';
+import { fetchClanStats, StatsPeriod, whyEmpty } from '../lib/orgClient';
 import { capitalize, joinWithLimit, plain } from '../lib/format';
 import { EMBED_COLOR, PERIOD_CHOICES, PERIOD_LABELS, TYPE_EMOJI } from '../lib/labels';
 
@@ -25,7 +25,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
         stats.sessionsByType.map((row) => `${TYPE_EMOJI[row.session_type] ?? '•'} ${plain(capitalize(row.session_type))} — ${row.count}`),
         1024,
       )
-    : 'No activity yet';
+    : await whyEmpty('activity', 'No activity yet');
 
   const embed = new EmbedBuilder()
     .setTitle(`📊 Org Activity — ${PERIOD_LABELS[period]}`)
