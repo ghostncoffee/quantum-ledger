@@ -46,7 +46,15 @@ async function main(): Promise<void> {
   await before.lookUpShips(['Newship']);
   assert.equal(requests.length, 0, 'nothing is downloaded before the start');
 
+  online = false;
   let wiki = restart();
+  await wiki.lookUpBlueprints(['Omnisky III Cannon']);
+  assert.deepEqual(['ADP Core', 'FS-9 "Blacklist" LMG', 'Omnisky III Cannon', 'FoxFire', 'Unheard of'].map(wiki.blueprintCategory),
+    ['armour', 'weapon', 'ship_weapon', 'ship_component', 'other'], 'without the wiki, the categories that came with this version');
+  assert.ok(!fs.existsSync(path.join(folder, 'wiki-blueprints.json')));
+  online = true;
+
+  wiki = restart();
   await wiki.lookUpBlueprints(['ADP Core']); // waits for the first download
   await settle();
   assert.deepEqual(blueprints.map(b => wiki.blueprintCategory(b.output_name)),
@@ -122,7 +130,7 @@ async function main(): Promise<void> {
   Date.now = realNow;
   const other = path.join(__dirname, fs.existsSync(path.join(__dirname, 'anonymousFleet.ts'))
     ? '../../../quantum-ledger/server/src/lib' : '../../../../quantum-org-server/src/lib');
-  for (const file of ['catalogue.ts', 'catalogue.test.ts']) {
+  for (const file of ['catalogue.ts', 'catalogue.test.ts', 'blueprintCategories.ts']) {
     assert.equal(fs.readFileSync(path.join(__dirname, file), 'utf8'), fs.readFileSync(path.join(other, file), 'utf8'),
       `${file} must be the same in the app and the org server`);
   }

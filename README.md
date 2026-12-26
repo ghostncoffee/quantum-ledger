@@ -142,11 +142,11 @@ npm install
 npm run dev
 ```
 
-Both projects share one version number, set with `node scripts/set-version.js <version>`. When a new version number reaches `main`, GitHub builds and publishes its [release](https://github.com/ghostncoffee/quantum-ledger/releases).
+Both projects share one version number, set with `node scripts/set-version.js <version>`. Before a release, run `npm run update-blueprint-categories` in `quantum-org-server`, so that both come with the categories of the newest blueprints. When a new version number reaches `main`, GitHub builds and publishes its [release](https://github.com/ghostncoffee/quantum-ledger/releases).
 
 ### Container images
 
-`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.2.0`):
+`quantum-org-server` is published to GHCR on every push to `main`, tagged both `:latest` and with its current version (e.g. `:2.2.1`):
 
 - `ghcr.io/ghostncoffee/quantum-org-server:<version>`
 

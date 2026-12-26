@@ -1,6 +1,6 @@
 {
   "name": "quantum-org-server",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "private": true,
   "type": "commonjs",
   "scripts": {
@@ -11,7 +11,8 @@
     "package:exe": "npm run build && pkg .",
     "list-users": "tsx src/scripts/dev-cli.ts list-users",
     "list-ships": "tsx src/scripts/dev-cli.ts list-ships",
-    "list-blueprints": "tsx src/scripts/dev-cli.ts list-blueprints"
+    "list-blueprints": "tsx src/scripts/dev-cli.ts list-blueprints",
+    "update-blueprint-categories": "tsx src/scripts/update-blueprint-categories.ts"
   },
   "bin": "dist/index.js",
   "pkg": {
