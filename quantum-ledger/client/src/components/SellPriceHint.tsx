@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { pricesApi } from '@/lib/api';
-import { findCommodity, isOldPrice, priceAge, type SellOffer } from '@/lib/sellPrices';
+import { useSellPrices } from '@/hooks/useSellPrices';
+import { findCommodity, isOldPrice, placeName, priceAge, type SellOffer } from '@/lib/sellPrices';
 import { fmtCurrency } from '@/lib/utils';
+
+const MAX_OFFERS = 5;
 
 interface SellPriceHintProps {
   commodity: string;
@@ -13,6 +14,8 @@ interface SellPriceHintProps {
   onUse: (offer: SellOffer) => void;
   /** What picking an offer does, for the button. */
   useLabel?: string;
+  /** Also shows what a box of this many SCU brings. */
+  scuPerBox?: number;
   className?: string;
 }
 
@@ -20,23 +23,17 @@ interface SellPriceHintProps {
  * The best places to sell a commodity, from what players reported to UEX. Shows nothing for a
  * commodity UEX doesn't know, for another game, or when the user turned it off.
  */
-export function SellPriceHint({ commodity, currency, onUse, useLabel = 'Use', className = '' }: SellPriceHintProps) {
+export function SellPriceHint({ commodity, currency, onUse, useLabel = 'Use', scuPerBox = 1, className = '' }: SellPriceHintProps) {
   const [showAll, setShowAll] = useState(false);
-  const { data } = useQuery({
-    queryKey: ['sell-prices'],
-    queryFn: pricesApi.sell,
-    enabled: commodity.trim() !== '' && /uec/i.test(currency),
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: q => (q.state.data?.refreshing ? 2_000 : false),
-  });
+  const data = useSellPrices(currency, commodity.trim() !== '');
 
-  if (!data || !commodity.trim() || !/uec/i.test(currency)) return null;
+  if (!data) return null;
   if (data.state === 'loading') return <p className={`text-xs text-slate-500 ${className}`}>Getting sell prices from UEX…</p>;
   if (data.state === 'unavailable') {
     return <p className={`text-xs text-slate-500 ${className}`}>UEX can't be reached, so there is no suggested price right now.</p>;
   }
 
-  const offers = findCommodity(data.commodities, commodity)?.offers ?? [];
+  const offers = findCommodity(data.commodities, commodity)?.offers.slice(0, MAX_OFFERS) ?? [];
   if (offers.length === 0) return null;
   const now = Date.now();
 
@@ -46,7 +43,8 @@ export function SellPriceHint({ commodity, currency, onUse, useLabel = 'Use', cl
         <div key={`${offer.terminal}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <TrendingUp size={12} className={i === 0 ? 'text-emerald-400' : 'invisible'} />
           <span className="font-semibold text-emerald-400">{fmtCurrency(offer.price, currency)}/SCU</span>
-          <span className="text-slate-200">{offer.terminal}{offer.system && !offer.terminal.includes(`(${offer.system})`) && ` (${offer.system})`}</span>
+          {scuPerBox > 0 && scuPerBox !== 1 && <span>{fmtCurrency(offer.price * scuPerBox, currency)} per box of {scuPerBox} SCU</span>}
+          <span className="text-slate-200">{placeName(offer)}</span>
           <span className={isOldPrice(offer.reportedAt, now) ? 'text-amber-400' : undefined}>
             reported {priceAge(offer.reportedAt, now)}{isOldPrice(offer.reportedAt, now) && ', may be outdated'}
           </span>

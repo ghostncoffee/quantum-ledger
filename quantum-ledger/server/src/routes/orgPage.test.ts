@@ -20,7 +20,7 @@ async function main(): Promise<void> {
 
   // Stand-in org server.
   const page = {
-    orgName: 'Nine Tails', fleetIsAnonymous: false,
+    orgName: 'Nine Tails', fleetIsAnonymous: false, sharing: { ships: true, blueprints: true },
     ships: [{ name: 'Prospector', type: 'mining', scu_capacity: 32, count: 1, owners: [{ username: 'ana', count: 1 }] }],
     blueprints: [{ product_name: 'P4-AR', category: 'weapon', members: ['ana'] }],
   };

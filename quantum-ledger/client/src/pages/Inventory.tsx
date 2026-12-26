@@ -1,6 +1,6 @@
 ﻿import { MathInput } from '@/components/ui/MathInput';
 import { LocationInput } from '@/components/ui/LocationInput';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi, gamesApi, miningApi } from '@/lib/api';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -9,6 +9,9 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { formProblem } from '@/lib/formProblem';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
+import { StockSellValue } from '@/components/StockSellValue';
+import { useSellPrices } from '@/hooks/useSellPrices';
+import { isOldPrice, placeName, priceAge, valueStock, type ItemValue } from '@/lib/sellPrices';
 import { fmtCurrency, findStarCitizenGame } from '@/lib/utils';
 import { Plus, Trash2, ArrowUp, ArrowDown, DollarSign } from 'lucide-react';
 
@@ -137,6 +140,22 @@ function SellModal({ item, open, onClose, currency }: { item: any; open: boolean
   );
 }
 
+function SellsFor({ value, currency }: { value?: ItemValue; currency: string }) {
+  if (value?.inPieces) return <span className="text-xs text-slate-500">Counted in pieces, but UEX's price is per SCU</span>;
+  if (!value?.offer) return <span className="text-slate-500" title={value && 'UEX has no price for this name'}>—</span>;
+  const { offer } = value;
+  const now = Date.now();
+  return (
+    <>
+      <span className="font-semibold text-emerald-400">{fmtCurrency(value.value, currency)}</span>
+      <span className="block text-xs text-slate-400">{fmtCurrency(offer.price, currency)}/SCU at {placeName(offer)}</span>
+      {isOldPrice(offer.reportedAt, now) && (
+        <span className="block text-xs text-amber-400">reported {priceAge(offer.reportedAt, now)}, may be outdated</span>
+      )}
+    </>
+  );
+}
+
 export function Inventory() {
   const qc = useQueryClient();
   const [adjustItem, setAdjustItem] = useState<any>(null);
@@ -162,7 +181,15 @@ export function Inventory() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['inventory'] }),
   });
 
-  const totalValue = (inventory as any[]).reduce((s: number, i: any) => s + (i.quantity * (i.unit_cost || 0)), 0);
+  const currency = scGame?.currency || 'UEC';
+  const sellPrices = useSellPrices(currency, (inventory as any[]).some(i => i.quantity > 0));
+  const showSellPrices = sellPrices?.state === 'ready';
+  const stockValue = useMemo(
+    () => valueStock(inventory as any[], sellPrices?.commodities ?? [], Date.now()),
+    [inventory, sellPrices],
+  );
+
+  const totalCost = (inventory as any[]).reduce((s: number, i: any) => s + (i.quantity * (i.unit_cost || 0)), 0);
 
   const getCurrency = (item: any) =>
     (games as any[]).find((g: any) => g.id === item?.game_id)?.currency || 'UEC';
@@ -173,7 +200,7 @@ export function Inventory() {
         <div>
           <h1 className="text-2xl font-bold text-slate-100">Inventory</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {(inventory as any[]).length} items · Est. value: {fmtCurrency(totalValue)}
+            {(inventory as any[]).length} items · Total cost: {fmtCurrency(totalCost)}
           </p>
         </div>
       </div>
@@ -195,19 +222,28 @@ export function Inventory() {
         }}><Plus size={13} /> Add</SubmitButton>
       </Card>
 
+      {sellPrices?.state === 'loading' && <p className="text-xs text-slate-500">Getting sell prices from UEX…</p>}
+      {sellPrices?.state === 'unavailable' && (
+        <p className="text-xs text-slate-500">UEX can't be reached, so the app can't show what your inventory would sell for right now.</p>
+      )}
+      {showSellPrices && <StockSellValue value={stockValue} currency={currency} />}
+
       <Card className="p-0">
         <Table>
-          <thead><tr><Th>Item</Th><Th>Quantity</Th><Th>Unit Cost</Th><Th>Total Value</Th><Th>Location</Th><Th /></tr></thead>
+          <thead><tr><Th>Item</Th><Th>Quantity</Th><Th>Cost</Th>{showSellPrices && <Th>Sells For</Th>}<Th>Location</Th><Th /></tr></thead>
           <tbody>
             {(inventory as any[]).length === 0 ? (
-              <Tr><Td colSpan={7} className="text-center text-slate-500">No inventory items.</Td></Tr>
+              <Tr><Td colSpan={6} className="text-center text-slate-500">No inventory items.</Td></Tr>
             ) : (
               (inventory as any[]).map((i: any) => (
                 <Tr key={i.id}>
                   <Td className="font-medium text-slate-200">{i.item}</Td>
                   <Td className={i.quantity === 0 ? 'text-red-400' : 'text-slate-300'}>{i.quantity}</Td>
-                  <Td className="text-slate-400">{i.unit_cost ? fmtCurrency(i.unit_cost) : '—'}</Td>
-                  <Td className="text-slate-300">{i.unit_cost ? fmtCurrency(i.quantity * i.unit_cost) : '—'}</Td>
+                  <Td className="text-slate-300">
+                    {i.unit_cost ? fmtCurrency(i.quantity * i.unit_cost) : '—'}
+                    {!!i.unit_cost && <span className="block text-xs text-slate-400">{fmtCurrency(i.unit_cost)} each</span>}
+                  </Td>
+                  {showSellPrices && <Td><SellsFor value={stockValue.items.get(i.id)} currency={currency} /></Td>}
                   <Td className="text-slate-500">{i.location || '—'}</Td>
                   <Td>
                     <div className="flex gap-1">

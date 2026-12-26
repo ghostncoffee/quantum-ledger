@@ -5,6 +5,8 @@ import { missingOnServer, olderSide } from './orgVersion';
 export interface OrgPage {
   orgName: string;
   fleetIsAnonymous: boolean;
+  /** Servers before 2.3 collect both. */
+  sharing: { ships: boolean; blueprints: boolean };
   ships: { name: string; type: string; scu_capacity: number; count: number; owners: { username: string; count: number }[] }[];
   blueprints: { product_name: string; category: string; members: string[] }[];
 }
@@ -47,7 +49,9 @@ export async function fetchOrgPage(): Promise<OrgPage> {
 
   if (res.ok && Array.isArray(body?.ships) && Array.isArray(body?.blueprints)) {
     const page: OrgPage = {
-      orgName: String(body.orgName ?? ''), fleetIsAnonymous: body.fleetIsAnonymous === true, ships: body.ships, blueprints: body.blueprints,
+      orgName: String(body.orgName ?? ''), fleetIsAnonymous: body.fleetIsAnonymous === true,
+      sharing: { ships: body.sharing?.ships !== false, blueprints: body.sharing?.blueprints !== false },
+      ships: body.ships, blueprints: body.blueprints,
     };
     const etag = res.headers.get('etag');
     last = etag ? { from, etag, page } : null;

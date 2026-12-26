@@ -8,6 +8,7 @@ import { db } from '../db';
 import { isFleetAnonymous, looksLikeFleetCode } from '../lib/anonymousFleet';
 import { getLeaderboard } from '../lib/leaderboard';
 import { requestLink } from '../lib/requests';
+import { getSharing } from '../lib/sharing';
 import { routeError } from '../lib/routeError';
 
 // Mounted behind requireAdmin.
@@ -163,6 +164,7 @@ router.get('/members/:discordId', async (req, res) => {
       ships,
       fleetIsAnonymous: await isFleetAnonymous(),
       blueprintCount: blueprints.count,
+      sharing: await getSharing(),
       week: boards.flatMap(({ metric, unit, entries }) =>
         entries.filter(e => e.username === member.username && e.value > 0).map(e => ({ metric, unit, rank: e.rank, value: e.value }))),
     });

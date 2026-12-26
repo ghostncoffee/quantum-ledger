@@ -26,7 +26,7 @@ async function main() {
   const { db, initDb } = await import('../db');
   const { importLogLines, startLogMonitor, stopLogMonitor, logStatus } = await import('./logMonitor');
   const importLive = (lines: string[]) => importLogLines(1, [...header('PUB'), ...lines]);
-  const nothingSkipped = { environment: 'LIVE', skipped: { missions: 0, blueprints: 0 }, beforeWipe: 0, payoutsBeforeWipe: 0, payouts: { added: 0, held: 0 } };
+  const nothingSkipped = { environment: 'LIVE', skipped: { missions: 0, blueprints: 0 }, beforeWipe: 0, payoutsBeforeWipe: 0, payouts: { added: 0, held: 0 }, trades: { found: 0, added: 0 } };
   await initDb();
   const mission = (guid: string) => db.get('SELECT * FROM missions WHERE game_id = 1 AND guid = ?', [guid]);
   const count = async (table: string) => Number((await db.get(`SELECT COUNT(*) AS c FROM ${table}`)).c);
@@ -78,7 +78,7 @@ async function main() {
   // Test versions are skipped, whatever the case or header line, and so are logs that don't say.
   const PTU_MISSION = '132109f5-d08d-4e2e-b856-fd6b1231975b';
   const elsewhere = [notice('03:00:00', 'Contract Accepted: On PTU', PTU_MISSION), notice('03:01:00', 'Received Blueprint: PTU Gun')];
-  const skipped = { missions: 0, blueprints: 0, skipped: { missions: 1, blueprints: 1 }, beforeWipe: 0, payoutsBeforeWipe: 0, payouts: { added: 0, held: 0 } };
+  const skipped = { missions: 0, blueprints: 0, skipped: { missions: 1, blueprints: 1 }, beforeWipe: 0, payoutsBeforeWipe: 0, payouts: { added: 0, held: 0 }, trades: { found: 0, added: 0 } };
   assert.deepEqual(await importLogLines(1, [...header('PTU'), ...elsewhere]), { ...skipped, environment: 'PTU' });
   assert.deepEqual(await importLogLines(1, [header('eptu')[1], ...elsewhere]), { ...skipped, environment: 'EPTU' });
   assert.deepEqual(await importLogLines(1, [header('TECH-PREVIEW')[2], ...elsewhere]), { ...skipped, environment: 'TECH-PREVIEW' });

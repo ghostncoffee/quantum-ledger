@@ -5,6 +5,7 @@ import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from '../lib/logger';
 import { isPostChannel, POST_PERMISSIONS } from './lib/postChannel';
+import { updateGoalPosts } from './goals';
 import { buildReminder } from './ops';
 import { registerCommands } from './register';
 import { buildRequests } from './requests';
@@ -51,6 +52,7 @@ export function startReporting(client: Client<true>): void {
         post.ids.forEach((id) => unconfirmed.add(id));
         await confirm(post.ids);
       }
+      await updateGoalPosts(client);
       report(problems.join('; '));
     } catch (err) {
       report(`Could not check for automatic posts: ${err}`);
@@ -139,11 +141,13 @@ function buildEmbed(post: Exclude<AutomaticPost, { category: 'approvals' | 'remi
       if (!week.sessionCount && !week.blueprintCount) {
         return embed.setDescription('Nothing was logged in the last 7 days.');
       }
-      embed.addFields(
-        { name: 'Sessions logged', value: String(week.sessionCount), inline: true },
-        { name: 'Active members', value: `${week.activeMembers} / ${week.memberCount}`, inline: true },
-        { name: 'New blueprints', value: String(week.blueprintCount), inline: true },
-      );
+      if (week.sharing?.activity !== false) {
+        embed.addFields(
+          { name: 'Sessions logged', value: String(week.sessionCount), inline: true },
+          { name: 'Active members', value: `${week.activeMembers} / ${week.memberCount}`, inline: true },
+        );
+      }
+      if (week.sharing?.blueprints !== false) embed.addFields({ name: 'New blueprints', value: String(week.blueprintCount), inline: true });
       if (week.sessionsByType.length) {
         embed.addFields({
           name: 'Activity',

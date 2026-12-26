@@ -157,7 +157,7 @@ export async function undoJob(id: number): Promise<StockChange[] | null> {
   if ((await findJob(id))?.status !== 'complete') return null;
   const stock = await stockChanges('crafting_job_id', id);
   await db.batch([
-    ...stock.map(setStock),
+    ...stock.flatMap(setStock),
     { sql: 'DELETE FROM inventory_transactions WHERE crafting_job_id = ?', args: [id] },
     { sql: "UPDATE crafting_jobs SET status = 'in_progress', completed_at = NULL WHERE id = ?", args: [id] },
   ]);

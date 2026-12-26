@@ -267,6 +267,25 @@ select:focus { outline: none; border-color: var(--accent); }
 #personal-only-status:not(:empty), #personal-only-missing:not(:empty) { margin-top: 8px; }
 #add-error:empty { display: none; }
 
+/* ── Goals ───────────────────────────────────────────────────────────────── */
+.goal-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 16px 0; }
+.goal-form .form-group { flex: 1 1 130px; margin: 0; }
+.goal-form .goal-note { flex-basis: 260px; }
+.goal-form input, .goal-form select { width: 100%; height: 36px; }
+#goal-ends { color-scheme: dark; }
+#goal-error:empty { display: none; }
+.goal { padding: 14px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.goal:last-child { border-bottom: none; }
+.goal h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.goal p { margin: 6px 0 0; }
+.goal-heading, .goal-numbers { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.goal-numbers .hint { margin: 0; }
+.goal-reached { background: var(--ok); color: #fff; }
+.goal progress { display: block; width: 100%; height: 10px; margin-top: 10px; appearance: none; border: none; border-radius: 999px; overflow: hidden; background: var(--border); }
+.goal progress::-webkit-progress-bar { background: var(--border); }
+.goal progress::-webkit-progress-value { background: var(--accent); }
+.goal progress::-moz-progress-bar { background: var(--accent); }
+
 /* ── Deleting a member's data ────────────────────────────────────────────── */
 dialog {
   max-width: 480px;
@@ -311,3 +330,6 @@ a { color: var(--accent); }
 #connection-result .hint { margin: 8px 0 0; }
 #connection-proxy { margin: 12px 0 0; }
 .post-toggle + .hint { margin-top: 8px; }
+
+.post-toggle:has([data-share]) { margin-top: 10px; }
+#activity-off { margin-top: 12px; }

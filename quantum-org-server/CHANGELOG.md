@@ -2,6 +2,18 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
+## [Unreleased]
+
+### Added
+- **Org goals:** officers ask for an amount of something, such as 500 SCU of refined Quantainium, and everyone sees how far the org is and who helped. Set them on the new **Goals** tab in the dashboard, or with `/goal create` in Discord. The bot posts the goal and keeps that message up to date
+  - A goal counts what members log as mined, refined or salvaged and sync, from the moment it is set. It never uses game telemetry, and it doesn't check whether anyone handed the material in
+  - It works with every version of the app from 2.0 on. If someone on an app before 2.3 takes back a bag or haul and checks it in again, it counts twice
+  - `/panel` has a **Goals** button. Panels you posted before don't, so post a new one
+- **Choose what the org collects:** under **Settings** in the dashboard, turn runs and earnings, blueprints or ships on or off for the whole org. Everything is on until you change it
+  - **Turning one off deletes what the server has of it, for all members and for good,** also from the copies it saved before updates. The dashboard asks you to confirm. Members keep their own data in their app
+  - Version 2.3 of the app doesn't send what is off. Older apps still do, and the server doesn't store it
+  - If you turn blueprints or ships back on, apps send them again. Runs start from zero
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed

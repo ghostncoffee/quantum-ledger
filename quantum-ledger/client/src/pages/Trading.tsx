@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtDuration, profitColor } from '@/lib/utils';
+import { LooseTrades } from '@/components/LogTrades';
 import { Link } from 'react-router-dom';
 
 export function Trading() {
@@ -14,6 +15,7 @@ export function Trading() {
         <h1 className="text-2xl font-bold text-slate-100">Trading</h1>
         <p className="text-sm text-slate-500 mt-0.5">All trading runs — click a run to manage buy/sell records</p>
       </div>
+      <LooseTrades />
       <Card className="p-0">
         <Table>
           <thead><tr><Th>Run</Th><Th>Status</Th><Th>Vehicle</Th><Th>Revenue</Th><Th>Cost</Th><Th>Margin</Th><Th>Duration</Th></tr></thead>

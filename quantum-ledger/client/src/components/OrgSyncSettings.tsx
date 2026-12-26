@@ -8,6 +8,7 @@ import { SettingsSection } from '@/components/SettingsSection';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Notice } from '@/components/ui/Notice';
+import { useOrgSharing } from '@/hooks/useOrgSharing';
 import { settingsApi } from '@/lib/api';
 import { readOrgDetails } from '@/lib/orgDetails';
 
@@ -19,6 +20,13 @@ function isUnencrypted(address: string): boolean {
   return protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(hostname);
 }
 
+/** What the org turned off on its server, such as "blueprints or ships". */
+function notCollected(sharing: ReturnType<typeof useOrgSharing>): string {
+  if (!sharing) return '';
+  return [!sharing.activity && 'runs and earnings', !sharing.blueprints && 'blueprints', !sharing.ships && 'ships']
+    .filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1');
+}
+
 /** The saved settings keep their original "clan" names, so existing setups carry on working. */
 export function OrgSyncSettings({ settings }: { settings: any }) {
   const qc = useQueryClient();
@@ -27,6 +35,8 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
   const savedUrl: string = settings?.clanServerUrl ?? '';
   const savedAnonymous = settings?.clanAnonymousFleet === 'true';
   const hasToken = settings?.clanAuthTokenSet === 'true';
+
+  const off = notCollected(useOrgSharing());
 
   const [enabled, setEnabled] = useState(false);
   const [handle, setHandle] = useState('');
@@ -65,6 +75,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       qc.invalidateQueries({ queryKey: ['settings'] });
       qc.invalidateQueries({ queryKey: ['crew'] });
       qc.invalidateQueries({ queryKey: ['org-version'] });
+      qc.invalidateQueries({ queryKey: ['org-sharing'] });
       qc.removeQueries({ queryKey: ['org'] }); // it may be another org now, or another token
     },
   });
@@ -113,6 +124,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
       )}
     >
       {savedEnabled && <OrgVersionNotice />}
+      {savedEnabled && off && <Notice kind="info">Your org doesn't collect {off}, so the app doesn't send that.</Notice>}
       {!savedEnabled && (
         <div className="rounded-lg border border-[#1e2d4f] bg-[#0f1629] p-3 text-sm text-slate-300">
           <p className="font-medium text-slate-200">Your org gives you what goes in here</p>
@@ -189,7 +201,7 @@ export function OrgSyncSettings({ settings }: { settings: any }) {
         <p>
           <strong className="text-slate-400">What is shared:</strong> your handle, blueprints and ships, and
           your completed mining, salvage, refining, hauling and contract sessions with their materials, costs
-          and payouts. That includes run names, labels, client names, and the places and notes you type on hauls. Your
+          and payouts, unless you turn off <strong>Share with org</strong> on a run or your org doesn't collect them. That includes run names, labels, client names, and the places and notes you type on hauls. Your
           balance and your check-in and refinery locations are never sent. The app also tells the server which version it is.
         </p>
         <p>

@@ -47,6 +47,7 @@
       </button>
       <button class="tab" data-tab="ships">Ships</button>
       <button class="tab" data-tab="blueprints">Blueprints</button>
+      <button class="tab" data-tab="goals">Goals</button>
       <button class="tab" data-tab="ops">Operations</button>
       <button class="tab" data-tab="settings" id="settings-tab" hidden>Settings</button>
     </nav>
@@ -56,7 +57,9 @@
       <section class="panel tab-content active" id="tab-overview">
         <h2>Overview <span class="pill">last 7 days</span></h2>
         <div class="stats-row" id="stats-row"></div>
+        <p class="hint" id="activity-off" hidden>This org doesn't collect runs or earnings, so there are no totals or leaderboards.</p>
 
+        <div id="leaderboard">
         <div class="panel-heading">
           <h2>Leaderboard</h2>
           <div class="pickers">
@@ -82,6 +85,7 @@
           <tbody></tbody>
         </table>
         <div class="empty" id="leaderboard-empty" hidden>Nothing logged for this period yet.</div>
+        </div>
       </section>
 
       <!-- Activity -->
@@ -194,6 +198,43 @@
         <div class="empty" id="blueprints-empty" hidden>No blueprints synced yet.</div>
       </section>
 
+      <!-- Goals -->
+      <section class="panel tab-content" id="tab-goals">
+        <h2>Org Goals</h2>
+        <p class="hint">Counts what members log in their app and sync, from the moment a goal is set. It doesn't check whether anyone handed it in.</p>
+        <form id="goal-form" class="goal-form admin-only" hidden>
+          <div class="form-group">
+            <label for="goal-activity">What to do</label>
+            <select id="goal-activity">
+              <option value="mining">Mine</option>
+              <option value="refining">Refine</option>
+              <option value="salvage">Salvage</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="goal-amount">SCU</label>
+            <input type="number" id="goal-amount" min="1" max="10000000" step="any" placeholder="500" required />
+          </div>
+          <div class="form-group">
+            <label for="goal-material">Material</label>
+            <input type="text" id="goal-material" maxlength="64" list="goal-materials" placeholder="Anything" autocomplete="off" />
+            <datalist id="goal-materials"></datalist>
+          </div>
+          <div class="form-group">
+            <label for="goal-ends">Until (optional)</label>
+            <input type="datetime-local" id="goal-ends" />
+          </div>
+          <div class="form-group goal-note">
+            <label for="goal-note">Note (optional)</label>
+            <input type="text" id="goal-note" maxlength="200" placeholder="What it is for" />
+          </div>
+          <div class="form-actions"><button type="submit">Set goal</button></div>
+        </form>
+        <p class="err-text" id="goal-error" role="alert"></p>
+        <div id="goals-list"></div>
+        <div class="empty" id="goals-empty" hidden>No goals right now.</div>
+      </section>
+
       <!-- Operations -->
       <section class="panel tab-content" id="tab-ops">
         <h2>Upcoming Operations</h2>
@@ -262,6 +303,35 @@
         </label>
         <p class="hint" id="personal-only-missing"></p>
         <p class="hint" id="personal-only-status"></p>
+
+        <div class="section-divider"></div>
+        <h2>What the org collects</h2>
+        <p class="hint">Members' apps ask this server what it collects, and don't send the rest. That needs version 2.3 of the app. What older apps still send isn't stored.</p>
+        <label class="post-toggle">
+          <input type="checkbox" data-share="shareActivity" />
+          <span><strong>Runs and earnings</strong><small>Mining, salvage, refining, hauling and contracts, with materials and payouts. The activity feed, leaderboards, stats and goals need this. Members can also leave out single runs in their app.</small></span>
+        </label>
+        <label class="post-toggle">
+          <input type="checkbox" data-share="shareBlueprints" />
+          <span><strong>Blueprints</strong><small>Which blueprints each member has unlocked.</small></span>
+        </label>
+        <label class="post-toggle">
+          <input type="checkbox" data-share="shareShips" />
+          <span><strong>Ships</strong><small>The ships in each member's hangar.</small></span>
+        </label>
+        <p class="hint" id="share-status" role="status"></p>
+
+        <dialog id="share-dialog" aria-labelledby="share-title">
+          <h2 id="share-title"></h2>
+          <p id="share-deletes"></p>
+          <p>It also goes from the copies this server saved before updates. Backups you made yourself and messages already posted in Discord stay. Members keep everything in their own app.</p>
+          <p id="share-return"></p>
+          <p class="err-text" id="share-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="button" class="btn-reject" id="share-confirm">Turn off and delete</button>
+            <button type="button" class="btn-plain" id="share-cancel" autofocus>Cancel</button>
+          </div>
+        </dialog>
 
         <div class="section-divider"></div>
         <h2>Anonymous fleet</h2>

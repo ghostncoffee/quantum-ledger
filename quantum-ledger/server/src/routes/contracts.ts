@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { syncSession } from '../lib/clanSync';
+import { dropHeld, syncSession } from '../lib/clanSync';
 
 const router = Router();
 
@@ -68,8 +68,8 @@ router.post('/', async (req, res) => {
     );
     const contractId = result.lastInsertRowid;
 
-    // Auto-populate contract_crew from run's current crew
-    const runCrew = await db.all('SELECT * FROM run_crew WHERE run_id = ?', [runId]);
+    // Auto-populate contract_crew from run's current crew, without those who left
+    const runCrew = await db.all('SELECT * FROM run_crew WHERE run_id = ? AND left_at IS NULL', [runId]);
     for (const member of runCrew as any[]) {
       await db.run(
         'INSERT INTO contract_crew (contract_id, crew_member_id, role, payout_type, payout_value) VALUES (?, ?, ?, ?, ?)',
@@ -122,7 +122,7 @@ router.post('/:id/complete', async (req, res) => {
 
     // Fire-and-forget clan sync for completed contract
     const contract = await db.get(
-      'SELECT type, client_name, agreed_payout, bonus_payout FROM contracts WHERE id = ?',
+      'SELECT run_id, type, client_name, agreed_payout, bonus_payout FROM contracts WHERE id = ?',
       [req.params.id],
     );
     if (contract) {
@@ -135,7 +135,7 @@ router.post('/:id/complete', async (req, res) => {
           agreed_payout: contract.agreed_payout,
           bonus_payout: contract.bonus_payout ?? 0,
         },
-      });
+      }, { runId: contract.run_id, entry: `contract:${req.params.id}` });
     }
   } catch (e: unknown) { routeError(res, e); }
 });
@@ -143,6 +143,7 @@ router.post('/:id/complete', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     await db.run('DELETE FROM contracts WHERE id = ?', [req.params.id]);
+    await dropHeld(`contract:${req.params.id}`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

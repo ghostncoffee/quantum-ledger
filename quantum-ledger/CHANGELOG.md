@@ -2,6 +2,47 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Before you update
+- The app first saves a copy of your data as `backup-before-update-6.db`, in case you want to [go back](README.md#download)
+
+### Added
+- **Your trades log themselves.** The app reads the cargo you buy and sell from the game's log, and fills in the commodity, SCU, price and place on your trading run. This happens when that is the only run going on. Otherwise, pick the run yourself on the **Trading** page or on the run's **Trading** tab
+  - What you may have typed in already is listed but not added, so it doesn't count twice
+  - With Game Telemetry on, the app no longer asks what you spent the money on when it was a trade that it added
+  - **Import older logs** on Contracts also finds older trades
+- **Crew can join and leave during a run.** A run's Overview now shows who is aboard, with **Add or remove crew**. When you add someone, choose whether they join now or were there since the start. When you remove someone, choose whether they are leaving now or shouldn't be on the run at all
+  - A percentage counts for the part of the run they were aboard: 20% for half of the run comes to 10%. Fixed amounts stay whole
+  - The pencil next to a name changes their role, share and times, or gives them their full percentage. Runs you already have don't change
+- **Buttons for recent ores and salvage materials.** When you log ore or salvage on a run, the six materials you logged most recently are one click away, also from earlier runs. The cursor then goes straight to the amount. Ore that you sent to a refinery before this version isn't among them, because the app didn't keep its name
+- **What your inventory would sell for:** Inventory shows today's value of each item and where it sells best, from the prices players report to UEX. Above the list are the best single place to sell everything and what each item would bring at its own best place. Hand-mined gems are left out, because they are counted in pieces and UEX's prices are per SCU. To turn it off, go to **Settings → Sell prices**
+- **See which refining method and station paid off best.** Once you have finished refinery jobs, **What paid off best** on the **Refining** page compares them with your average for the same ore, after costs. Look at methods, stations or both together, for one ore or a shorter period, for example since a game update
+- The app suggests the game's refining methods and your own stations when you enter a refinery job, so that the same one isn't spelled in two ways
+- **The app offers to start mining and salvage runs.** With game telemetry on, it asks when you switch to mining or salvage mode, and fills in your ship, your location and the time you began. You still enter the ore or salvage yourself, because the game doesn't share that. Mining by hand isn't noticed
+- **Choose which runs your org gets.** With org sync on, each run has a **Share with org** switch, and you can also set it when you start a run. It is on unless you turn it off, so nothing changes for the runs you have
+  - While it is off, what you log on the run stays in the app and doesn't count towards org goals. Turn it on later and the app sends it after all. What was sent before you turned it off stays on the server
+  - Blueprints and ships don't belong to a run, so they are still shared
+- **The app doesn't send what your org doesn't collect.** Orgs with version 2.3 of the server can turn off runs and earnings, blueprints or ships. **Settings → Org sync** says what yours turned off. Your own data stays in the app
+
+### Changed
+- **Sell cargo by the box.** On a run's **Trading** tab you now enter a sale as boxes, SCU each and the price per box, the same way you enter a purchase. The box size is filled in, and you can change it if you sell in other sizes. **Use** fills in the suggested price for a whole box. Sales you already recorded keep their amounts
+- Each cargo on the **Trading** tab lists its sales, and you can delete one that is wrong. The cargo then counts as unsold again
+- When the app asks about money that moved during a run, the button to skip it now says **Ignore** instead of **Already recorded** or **Dismiss**. It does the same as before: nothing is recorded, and the app doesn't ask about that amount again
+- The **Crew** tab of a run comes right after Overview. It was the last one
+- **Est. value** in Inventory is now called **Total cost**, because it comes from what you paid. The list shows an item's total and unit cost in one column
+- Sell prices also recognise `RMC` as Recycled Material Composite
+- **Org goals count a corrected bag or haul once.** If your org's server has goals (version 2.3), taking back a bag or haul and checking it in again replaces what it added before. For this, the app sends the bag's, haul's or refinery job's number and when you made it along with what it already shared
+
+### Fixed
+- **Deleting bought cargo also deletes the sales you entered for it.** They used to stay behind and kept counting as revenue of the run. If that happened to you, the run's **Trading** tab now lists them under **Sales of deleted cargo**, where you can delete them
+- **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change
+  - What you still owe your crew can go down, also for old runs. Shares you marked as paid stay as they are
+  - A contract's own crew list shows who was on it, without shares to settle. Contracts no longer count as outstanding on a crew member's page
+- A salvage haul that isn't checked in no longer shows a stray 0 next to its SCU
+- Undoing a purchase, a crafting job or a run whose items were used later could leave too much in your inventory after another undo
+- **The portable app's file gets the new version number in its name** when it updates, on Windows and with the Linux AppImage. The update to this version still keeps the old name, and the app corrects it the first time you close it. Your shortcuts on the desktop, in the Start menu and on the taskbar follow, and a name you chose yourself stays. If something else opens the file, such as Steam or a Stream Deck, [point it to the new name](README.md#the-portable-files-name)
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed

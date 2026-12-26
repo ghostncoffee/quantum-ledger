@@ -4,6 +4,7 @@ import readline from 'readline';
 import { db } from '../db';
 import { syncBlueprintDiscovery, syncBlueprintsBatch, type BlueprintDiscovery } from './clanSync';
 import { matchDuePayouts, matchPayouts, requestPayoutMatch, savePayout } from './payouts';
+import { fillInPlace, parsePlace, parseRefusal, parseTradeRequest, refuseTrade, REFUSED_WITHIN_S, saveTradeRequest, settleTrades, type Side } from './logTrades';
 import { saveMissionAccepted, saveMissionEnded, saveMissionMarker } from './missions';
 
 const LIVE = 'LIVE';
@@ -18,6 +19,12 @@ interface WatcherState {
   /** Blueprints not saved because they are from before the last wipe. */
   beforeWipe: number;
   payoutsBeforeWipe: number;
+  /** Where the player is, as far as the log says. */
+  place: string | null;
+  /** Trades since the player arrived, while the log hasn't named the place. */
+  unplaced: number[];
+  /** The latest trades, newest first, in case the terminal refuses them. */
+  trades: { id: number; side: Side; ts: number }[];
   guidMap: Map<string, { debugName: string; generator: string; contractDefinitionId: string | null }>;
   active: Map<string, { guid: string; debugName: string; generator: string; startTs: number; contractDefinitionId: string | null }>;
   recentLifecycle: Array<{ trigger: 'accept' | 'complete'; guid: string; debugName: string; ts: number; contractDefinitionId: string | null }>;
@@ -81,6 +88,9 @@ function createWatcherState(): WatcherState {
     skipped: { missions: 0, blueprints: 0 },
     beforeWipe: 0,
     payoutsBeforeWipe: 0,
+    place: null,
+    unplaced: [],
+    trades: [],
     guidMap: new Map(),
     active: new Map(),
     recentLifecycle: [],
@@ -142,7 +152,7 @@ async function isBeforeWipe(ts: number): Promise<boolean> {
  * - watched: the Game.log being followed.
  * - picked: a file the player chose to import.
  * - backup: an old log the app found by itself. Only its blueprints are saved, because
- *   its missions could add income for money the player already counted.
+ *   its missions and trades could add money the player already counted.
  */
 type LogSource = 'watched' | 'picked' | 'backup';
 
@@ -151,6 +161,34 @@ async function wasRemoved(gameId: number, productName: string, discoveredAt: str
   return await db.get(
     'SELECT 1 AS yes FROM removed_blueprints WHERE game_id = ? AND product_name = ? AND removed_at > ?',
     [gameId, productName, discoveredAt]) != null;
+}
+
+/** Saves a trade at a commodity terminal, or takes it back when the terminal refused it. */
+async function processTrade(line: string, state: WatcherState, gameId: number, ts: number): Promise<boolean> {
+  const place = parsePlace(line);
+  if (place !== undefined) {
+    state.place = place;
+    if (place && state.unplaced.length > 0) await fillInPlace(state.unplaced, place);
+    state.unplaced = [];
+    return true;
+  }
+
+  const request = parseTradeRequest(line);
+  if (request) {
+    if (await isBeforeFullWipe(ts)) return true;
+    const id = await saveTradeRequest(gameId, ts, request, state.place);
+    if (!state.place) state.unplaced.push(id);
+    state.trades.unshift({ id, side: request.side, ts });
+    if (state.trades.length > 8) state.trades.pop();
+    return true;
+  }
+
+  const refused = parseRefusal(line);
+  if (!refused) return false;
+  // The latest one: a terminal answers before it takes the next request.
+  const i = state.trades.findIndex(t => (refused === 'unknown' || t.side === refused) && ts >= t.ts && ts - t.ts <= REFUSED_WITHIN_S);
+  if (i >= 0) await refuseTrade(state.trades.splice(i, 1)[0].id);
+  return true;
 }
 
 /** Saves what a log line says. Returns the blueprint if the line added a new one. */
@@ -213,6 +251,8 @@ async function processLine(line: string, state: WatcherState, gameId: number, so
     return null;
   }
 
+  if (!onlyBlueprints && await processTrade(line, state, gameId, ts)) return null;
+
   const blueprintMatch = PATTERN_BLUEPRINT.exec(line);
   if (blueprintMatch) {
     const productName = blueprintMatch[1].trim();
@@ -261,14 +301,20 @@ export interface LogImportCounts {
   payoutsBeforeWipe: number;
   /** Payouts added to income, and matched ones left out because they may be logged by hand. */
   payouts: { added: number; held: number };
+  /** New trades at commodity terminals, and how many of them were recorded on a run. */
+  trades: { found: number; added: number };
 }
 
-/** Saves the missions and blueprints from one log file's lines, and counts the new ones. */
+/** Saves the missions, trades and blueprints from one log file's lines, and counts the new ones. */
 export async function importLogLines(gameId: number, lines: string[]): Promise<LogImportCounts> {
   const countMissions = async () =>
     Number((await db.get('SELECT COUNT(*) AS c FROM missions WHERE game_id = ?', [gameId]))?.c ?? 0);
 
+  const countTrades = async () =>
+    Number((await db.get('SELECT COUNT(*) AS c FROM log_trades WHERE game_id = ?', [gameId]))?.c ?? 0);
+
   const before = await countMissions();
+  const tradesBefore = await countTrades();
   const state = createWatcherState();
   const discoveries: BlueprintDiscovery[] = [];
   for (const line of lines) {
@@ -286,6 +332,7 @@ export async function importLogLines(gameId: number, lines: string[]): Promise<L
     beforeWipe: state.beforeWipe,
     payoutsBeforeWipe: state.payoutsBeforeWipe,
     payouts: await matchPayouts(gameId),
+    trades: { found: (await countTrades()) - tradesBefore, added: await settleTrades(gameId) },
   };
 }
 
@@ -467,6 +514,7 @@ export class LogMonitor {
         this.importBackups();
       }
       if (found) await this.readNew(found);
+      await settleTrades(this.gameId);
       await matchDuePayouts(this.gameId);
     } catch (err) {
       console.error('[LogMonitor] Error reading log:', err);

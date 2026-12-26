@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { DayTotals } from './profit';
+import type { FinishedOre } from './refineryComparison';
 import type { SellPrices } from './sellPrices';
 
 // X-Quantum-Ledger marks requests as coming from the app itself — the server
@@ -62,6 +63,7 @@ export const runsApi = {
 // Mining
 export const miningApi = {
   getPipeline: (runId: number) => get(`/mining/run/${runId}`),
+  getRecent: (runId: number) => get(`/mining/run/${runId}/recent`),
   getCommitted: (gameId?: number) => get('/mining/committed', gameId ? { gameId } : undefined),
   // Bags
   addBag: (d: unknown) => post('/mining/bags', d),
@@ -86,6 +88,7 @@ export const miningApi = {
 // Refinery sessions (grouped jobs) — routes live under /api/mining/refining/sessions
 export const refinerySessionsApi = {
   list: () => get('/mining/refining/sessions'),
+  finished: (): Promise<FinishedOre[]> => get('/mining/refining/finished'),
   create: (d: unknown) => post('/mining/refining/sessions', d),
   update: (id: number, d: unknown) => put(`/mining/refining/sessions/${id}`, d),
   remove: (id: number) => del(`/mining/refining/sessions/${id}`),
@@ -146,7 +149,6 @@ export const contractsApi = {
   remove: (id: number) => del(`/contracts/${id}`),
   getCrew: (id: number) => get(`/contracts/${id}/crew`),
   addCrew: (id: number, d: unknown) => post(`/contracts/${id}/crew`, d),
-  updateCrew: (contractId: number, rowId: number, d: unknown) => put(`/contracts/${contractId}/crew/${rowId}`, d),
   removeCrew: (contractId: number, rowId: number) => del(`/contracts/${contractId}/crew/${rowId}`),
 };
 
@@ -159,6 +161,7 @@ export interface LogImportCounts {
   beforeWipe: number;
   payoutsBeforeWipe: number;
   payouts: { added: number; held: number };
+  trades: { found: number; added: number };
 }
 
 export interface LogStatus {
@@ -184,6 +187,31 @@ export const missionsApi = {
   remove: (id: number) => del(`/missions/${id}`),
 };
 
+/** Cargo bought or sold at a commodity terminal, read from the game log. */
+export interface LogTrade {
+  id: number;
+  game_id: number;
+  /** Null when it isn't on a run. */
+  run_id: number | null;
+  occurred_at: string;
+  side: 'buy' | 'sell';
+  /** Null when nobody knows this commodity yet. */
+  commodity: string | null;
+  /** Null when the log doesn't say. */
+  scu: number | null;
+  total: number;
+  location: string | null;
+  maybe_by_hand?: boolean;
+}
+
+export const logTradesApi = {
+  list: (gameId: number): Promise<LogTrade[]> => get('/log-trades', { gameId }),
+  getForRun: (runId: number): Promise<{ added: LogTrade[]; during: LogTrade[] }> => get(`/log-trades/run/${runId}`),
+  add: (id: number, runId: number, filledIn: { commodity?: string; scu?: number } = {}) => post(`/log-trades/${id}/run`, { runId, ...filledIn }),
+  takeOff: (id: number) => del(`/log-trades/${id}/run`),
+  hide: (id: number) => del(`/log-trades/${id}`),
+};
+
 // Expenses
 export const expensesApi = {
   list: (params?: Record<string, unknown>) => get('/expenses', params),
@@ -206,6 +234,7 @@ export const inventoryApi = {
 // Salvage
 export const salvageApi = {
   getForRun: (runId: number) => get(`/salvage/run/${runId}`),
+  getRecent: (runId: number) => get(`/salvage/run/${runId}/recent`),
   getHauls: (gameId?: number) => get('/salvage/hauls', gameId ? { gameId } : undefined),
   addHaul: (d: unknown) => post('/salvage/hauls', d),
   updateHaul: (id: number, d: unknown) => put(`/salvage/hauls/${id}`, d),
@@ -331,17 +360,22 @@ export const clanApi = {
   members: () => get('/clan/members'),
   blueprints: () => get('/clan/blueprints'),
   org: () => get('/clan/org'),
+  sharing: (): Promise<OrgSharing | null> => get('/clan/sharing'),
   versionNotice: (): Promise<{ blocked: boolean; text: string } | null> => get('/clan/version-notice'),
   membership: (): Promise<Membership> => get('/clan/membership'),
   leave: () => post('/clan/leave'),
   disconnect: () => post('/clan/disconnect'),
 };
+/** What the org collects from its members. */
+export interface OrgSharing { activity: boolean; blueprints: boolean; ships: boolean }
 /** Whether the org server can delete this member's data on request, and if not, why. */
 export type Membership = { canLeave: true; username: string; orgName: string } | { canLeave: false; error: string };
 
 // Game telemetry
 export const telemetryApi = {
   status: () => get('/telemetry/status'),
+  runOffer: () => get('/telemetry/run-offer'),
+  ignoreRunOffer: (type: string) => post('/telemetry/run-offer/ignore', { type }),
   changes: () => get('/telemetry/changes'),
   logExpense: (id: number, d: { category: string; itemName?: string }) => post(`/telemetry/changes/${id}/expense`, d),
   dismiss: (id: number) => post(`/telemetry/changes/${id}/dismiss`),

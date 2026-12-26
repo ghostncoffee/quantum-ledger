@@ -1,5 +1,6 @@
 import * as grpc from '@grpc/grpc-js';
 import { db } from '../db';
+import { ActivityTracker, type Activity, type ActivitySession } from './activityTracker';
 import { BalanceTracker, type BalanceChange } from './balanceTracker';
 import { decodeFrame, STREAM_PATH } from './telemetrySchema';
 import { testVersion } from './logMonitor';
@@ -41,6 +42,7 @@ export class TelemetryMonitor {
   private inGame = false;
   private location: string | null = null;
   private readonly tracker = new BalanceTracker();
+  private readonly activities = new ActivityTracker();
 
   constructor(
     private readonly passphrase: string,
@@ -83,6 +85,15 @@ export class TelemetryMonitor {
   balanceSince(since: number): number | null {
     const latest = this.tracker.latest;
     return latest && latest.at >= since ? latest.value : null;
+  }
+
+  /** What the player is mining or salvaging, or was until a short while ago. */
+  activity(): ActivitySession | null {
+    return this.activities.session(Date.now());
+  }
+
+  ignoreActivity(activity: Activity): void {
+    this.activities.ignore(activity);
   }
 
   private connect(): void {
@@ -131,6 +142,12 @@ export class TelemetryMonitor {
     this.location = frame.player.location;
     const change = this.tracker.read(frame.player.name, frame.player.balance, now);
     if (change) this.onChange(change, this.location);
+    this.activities.read({
+      activity: frame.player.activity,
+      ship: frame.ship,
+      location: this.location,
+      balance: this.tracker.latest?.value ?? null,
+    }, now);
   }
 
   private onEnd(status: grpc.StatusObject): void {
@@ -159,6 +176,7 @@ export class TelemetryMonitor {
     this.inGame = false;
     this.location = null;
     this.tracker.pause();
+    this.activities.pause();
   }
 }
 
@@ -214,6 +232,20 @@ export function stopTelemetry(): void {
 
 export function telemetryStatus(): TelemetryStatus {
   return monitor?.status() ?? { state: 'off', inGame: false, balance: null, location: null, testVersion: null };
+}
+
+export function currentActivity(): ActivitySession | null {
+  return monitor?.activity() ?? null;
+}
+
+export function ignoreActivity(activity: Activity): void {
+  monitor?.ignoreActivity(activity);
+}
+
+/** The balance when the player began mining or salvaging, for a run that starts at that moment. */
+export function balanceAtActivityStart(startedAt: number): number | null {
+  const session = currentActivity();
+  return [session?.first, session?.latest].find(start => start?.at === startedAt)?.balance ?? null;
 }
 
 /** The balance to stamp on a run that starts now, or null when the game isn't being played. */

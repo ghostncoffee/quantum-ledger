@@ -285,11 +285,11 @@
     );
   }
 
-  function renderMembers(members, fleetIsAnonymous) {
+  function renderMembers(members, settings) {
     renderRows('members-table', 'members-empty', members.filter(m => m.status === 'approved'), m =>
       '<td>' + esc(m.username) + '</td>' +
-      '<td>' + esc(m.session_count) + '</td>' +
-      '<td>' + (fleetIsAnonymous ? '—' : esc(m.ship_count)) + '</td>' +
+      '<td>' + (isCollected(settings, 'shareActivity') ? esc(m.session_count) : '—') + '</td>' +
+      '<td>' + (settings.fleetIsAnonymous || !isCollected(settings, 'shareShips') ? '—' : esc(m.ship_count)) + '</td>' +
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       (isAdmin
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
@@ -347,6 +347,82 @@
       '</article>').join('');
   }
 
+  // ── Goals ──────────────────────────────────────────────────────────────────
+
+  const goalActivity = document.getElementById('goal-activity');
+  const goalError = document.getElementById('goal-error');
+  let goalMaterials = null;
+
+  const scu = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+  function renderGoals(goals) {
+    document.getElementById('goals-empty').hidden = goals.length > 0;
+    document.getElementById('goals-list').innerHTML = goals.map(g => {
+      const state = g.isReached ? '<span class="pill goal-reached">Reached</span>' : g.isOver ? '<span class="pill">Ended</span>' : '';
+      const until = g.endsAt ? (g.isOver ? 'Ended ' : 'Until ') + fmtTime(g.endsAt) : 'Since ' + fmtTime(g.createdAt);
+      return '<article class="goal">' +
+        '<div class="goal-heading"><h3>' + esc(g.title) + ' ' + state + '</h3>' + (isAdmin ? button('pending', 'close-goal', g.id, 'Close') : '') + '</div>' +
+        (g.note ? '<p>' + esc(g.note) + '</p>' : '') +
+        '<progress max="' + esc(g.amount) + '" value="' + esc(Math.min(g.progress, g.amount)) + '" aria-label="' + esc(g.title) + '"></progress>' +
+        '<p class="goal-numbers"><span><strong>' + scu(g.progress) + '</strong> / ' + scu(g.amount) + ' SCU, ' +
+          Math.floor(g.progress / g.amount * 100) + '%</span><span class="hint">' + until + '</span></p>' +
+        '<p class="hint">' + (g.members.map(m => esc(m.username) + ' ' + scu(m.amount)).join(', ') || 'Nobody has logged any yet.') + '</p>' +
+      '</article>';
+    }).join('');
+  }
+
+  async function refreshGoals() {
+    try { renderGoals(await api('/api/goals')); } catch (e) { handleAuthError(e); }
+  }
+
+  async function suggestMaterials() {
+    try {
+      goalMaterials = goalMaterials || await api('/api/goals/materials');
+      document.getElementById('goal-materials').replaceChildren(...goalMaterials[goalActivity.value].map(name => new Option('', name)));
+    } catch (e) { handleAuthError(e); } // typing a name still works
+  }
+  goalActivity.addEventListener('change', suggestMaterials);
+  document.getElementById('goal-material').addEventListener('focus', suggestMaterials);
+
+  document.getElementById('goal-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const submit = form.querySelector('button');
+    const value = id => document.getElementById(id).value.trim();
+    submit.disabled = true;
+    goalError.textContent = '';
+    try {
+      await api('/api/goals', {
+        method: 'POST',
+        body: JSON.stringify({
+          activity: goalActivity.value,
+          material: value('goal-material') || null,
+          amount: Number(value('goal-amount')),
+          note: value('goal-note'),
+          endsAt: value('goal-ends') ? new Date(value('goal-ends')).toISOString() : null,
+        }),
+      });
+      form.reset();
+      refreshGoals();
+    } catch (err) {
+      if (!handleAuthError(err)) goalError.textContent = err.message;
+    } finally { submit.disabled = false; }
+  });
+
+  document.getElementById('goals-list').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-action="close-goal"]');
+    if (!btn) return;
+    if (btn.textContent === 'Close') { btn.textContent = 'Really close?'; return; } // a second click goes ahead
+    btn.disabled = true;
+    goalError.textContent = '';
+    try {
+      await api('/api/goals/' + btn.dataset.id + '/close', { method: 'POST' });
+    } catch (err) {
+      if (!handleAuthError(err)) goalError.textContent = 'Not closed: ' + err.message;
+    }
+    refreshGoals();
+  });
+
   // ── Settings ───────────────────────────────────────────────────────────────
 
   async function loadSettings() {
@@ -355,6 +431,7 @@
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
       renderConnection(await api('/api/connection'));
+      renderSharing(settings);
       renderAnonymousFleet(settings);
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
@@ -520,6 +597,85 @@
       e.target.checked = !on;
       if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
     }
+  });
+
+  // ── What the org collects ──────────────────────────────────────────────────
+
+  const SHARES = {
+    shareActivity: {
+      title: 'Stop collecting runs and earnings?',
+      deletes: 'This deletes every run, payout and total this server has, for all members, and can\'t be undone. The activity feed, leaderboards, stats and goals go away.',
+      returns: 'If you turn it on again, it starts from zero. Apps only send what is logged from then on.',
+    },
+    shareBlueprints: {
+      title: 'Stop collecting blueprints?',
+      deletes: 'This deletes the blueprints of all members from this server, and can\'t be undone here.',
+      returns: 'If you turn it on again, members\' apps send them again the next time they are open.',
+    },
+    shareShips: {
+      title: 'Stop collecting ships?',
+      deletes: 'This deletes the ships of all members from this server, and can\'t be undone here. Ships people already added to an operation stay there.',
+      returns: 'If you turn it on again, members\' apps send them again the next time they are open.',
+    },
+  };
+  const shareBoxes = [...document.querySelectorAll('[data-share]')];
+  const shareDialog = document.getElementById('share-dialog');
+  const shareStatus = document.getElementById('share-status');
+  const isCollected = (settings, key) => settings[key] !== 'false';
+
+  /** Hides the tabs of what isn't collected. */
+  function renderSharing(settings) {
+    const [activity, blueprints, ships] = Object.keys(SHARES).map(key => isCollected(settings, key));
+    shareBoxes.forEach(box => { box.checked = isCollected(settings, box.dataset.share); });
+    document.getElementById('activity-off').hidden = activity;
+    document.getElementById('leaderboard').hidden = !activity;
+    document.getElementById('stats-row').dataset.activity = activity;
+    const shown = { activity: activity || blueprints, blueprints, ships, goals: activity };
+    for (const [name, isShown] of Object.entries(shown)) {
+      const tab = document.querySelector('.tab[data-tab="' + name + '"]');
+      tab.hidden = !isShown;
+      if (!isShown && tab.classList.contains('active')) document.querySelector('.tab[data-tab="overview"]').click();
+    }
+  }
+
+  async function saveShare(key, on) {
+    await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ [key]: on }) });
+    renderSharing(await api('/api/settings'));
+    refreshSlow();
+    refreshFast();
+  }
+
+  shareBoxes.forEach(box => box.addEventListener('change', async () => {
+    const key = box.dataset.share;
+    shareStatus.textContent = '';
+    if (!box.checked) {
+      box.checked = true; // until it is confirmed
+      document.getElementById('share-title').textContent = SHARES[key].title;
+      document.getElementById('share-deletes').textContent = SHARES[key].deletes;
+      document.getElementById('share-return').textContent = SHARES[key].returns;
+      document.getElementById('share-error').textContent = '';
+      document.getElementById('share-confirm').dataset.share = key;
+      shareDialog.showModal();
+      return;
+    }
+    try {
+      await saveShare(key, true);
+      shareStatus.textContent = 'Saved. ' + (key === 'shareActivity' ? 'What members log from now on arrives here.' : 'It fills up as members open their app.');
+    } catch (err) {
+      box.checked = false;
+      if (!handleAuthError(err)) shareStatus.textContent = 'Could not save. Try again in a moment.';
+    }
+  }));
+  document.getElementById('share-cancel').addEventListener('click', () => shareDialog.close());
+  document.getElementById('share-confirm').addEventListener('click', async e => {
+    e.target.disabled = true;
+    try {
+      await saveShare(e.target.dataset.share, false);
+      shareDialog.close();
+      shareStatus.textContent = 'Turned off, and deleted from this server.';
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('share-error').textContent = 'Not turned off: ' + err.message;
+    } finally { e.target.disabled = false; }
   });
 
   // ── Anonymous fleet ────────────────────────────────────────────────────────
@@ -754,8 +910,9 @@
     return false;
   }
 
-  // Runs every 60 s — health, stats, activity feed
+  // Runs every 60 s — health, stats, activity feed, goals
   async function refreshFast() {
+    refreshGoals();
     try {
       const [health, clanStats, activity] = await Promise.all([
         api('/api/health'),
@@ -773,8 +930,10 @@
 
       document.getElementById('stats-row').innerHTML = [
         ['Members',          health.memberCount],
-        ['Active this week', clanStats.activeMembers],
-        ['Sessions (week)',  clanStats.sessionCount],
+        ...(document.getElementById('stats-row').dataset.activity === 'false' ? [] : [
+          ['Active this week', clanStats.activeMembers],
+          ['Sessions (week)',  clanStats.sessionCount],
+        ]),
       ].map(([label, value]) =>
         '<div class="stat">' +
           '<div class="value">' + esc(value) + '</div>' +
@@ -896,8 +1055,9 @@
         refreshLeaderboard(),
       ]);
 
+      renderSharing(settings);
       renderPending(requests);
-      renderMembers(members, settings.fleetIsAnonymous);
+      renderMembers(members, settings);
       renderDeleted(deleted);
       renderOps(ops);
 

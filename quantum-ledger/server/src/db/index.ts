@@ -138,6 +138,14 @@ CREATE TABLE IF NOT EXISTS mining_ore_lines (
   is_inert INTEGER NOT NULL DEFAULT 0
 );
 
+-- Ores whose lines were deleted when they went to a refinery, for the buttons that offer recent ones.
+CREATE TABLE IF NOT EXISTS refined_ores (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  material TEXT NOT NULL,
+  line_id INTEGER NOT NULL, -- the last line of this ore, which no longer exists
+  PRIMARY KEY (game_id, material)
+);
+
 CREATE TABLE IF NOT EXISTS refinery_sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   station TEXT,
@@ -252,6 +260,24 @@ CREATE TABLE IF NOT EXISTS log_payouts (
   ledger_entry_id INTEGER,
   dismissed INTEGER NOT NULL DEFAULT 0,
   UNIQUE (game_id, occurred_at, notice_id)
+);
+
+CREATE TABLE IF NOT EXISTS log_trades (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  game_id INTEGER NOT NULL REFERENCES games(id),
+  occurred_at TEXT NOT NULL,
+  side TEXT NOT NULL,
+  commodity_guid TEXT NOT NULL,
+  commodity TEXT,
+  shop TEXT NOT NULL,
+  total REAL NOT NULL,
+  scu REAL,
+  box_quantity REAL,
+  scu_per_box REAL,
+  location TEXT,
+  settled INTEGER NOT NULL DEFAULT 0,
+  hidden INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (game_id, occurred_at, side, commodity_guid)
 );
 
 CREATE TABLE IF NOT EXISTS contract_crew (
@@ -397,7 +423,9 @@ CREATE TABLE IF NOT EXISTS unsent_uploads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL,
   payload TEXT NOT NULL,
-  refused_by TEXT
+  refused_by TEXT,
+  run_id INTEGER,
+  entry TEXT
 );
 `;
 
@@ -445,7 +473,17 @@ export async function migrate(db: ReturnType<typeof wrap>) {
     'ALTER TABLE missions ADD COLUMN ledger_entry_id INTEGER', // stays set when the entry is deleted
     'ALTER TABLE missions ADD COLUMN balance_change_id INTEGER',
     'ALTER TABLE missions ADD COLUMN run_id INTEGER REFERENCES runs(id)',
+    'ALTER TABLE trading_entries ADD COLUMN log_trade_id INTEGER', // set on what was read from the game log, see logTrades.ts
+    'ALTER TABLE sales ADD COLUMN log_trade_id INTEGER',
+    'ALTER TABLE inventory_transactions ADD COLUMN log_trade_id INTEGER',
+    'ALTER TABLE mining_bags ADD COLUMN loads_refined INTEGER NOT NULL DEFAULT 0', // times a refinery emptied it, so that org goals count the next load too
+    'ALTER TABLE run_crew ADD COLUMN joined_at TEXT', // NULL for someone who was there from the start
+    'ALTER TABLE run_crew ADD COLUMN left_at TEXT', // NULL for someone who stayed until the end
+    'ALTER TABLE run_crew ADD COLUMN full_share INTEGER NOT NULL DEFAULT 0', // 1: the time aboard doesn't count
     'ALTER TABLE unsent_uploads ADD COLUMN refused_by TEXT', // the versions of the app and the server that refused it, see orgVersion.ts
+    'ALTER TABLE runs ADD COLUMN org_sync INTEGER NOT NULL DEFAULT 1', // 0: the org doesn't get what is logged on this run
+    'ALTER TABLE unsent_uploads ADD COLUMN run_id INTEGER',
+    'ALTER TABLE unsent_uploads ADD COLUMN entry TEXT', // which bag, haul or contract it is about, see dropHeld
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }

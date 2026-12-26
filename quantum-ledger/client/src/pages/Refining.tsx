@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { LocationInput } from '@/components/ui/LocationInput';
+import { RefineryComparison } from '@/components/RefineryComparison';
 import { SellPriceHint } from '@/components/SellPriceHint';
 import { miningApi, refinerySessionsApi, salesApi, inventoryApi } from '@/lib/api';
-import { mergeOreNames } from '@/lib/ores';
+import { mergeOreNames, REFINERY_METHODS } from '@/lib/ores';
 import { isReady, readyAt } from '@/lib/refineryJobs';
 import { useNow } from '@/hooks/useNow';
 import { MathInput } from '@/components/ui/MathInput';
@@ -276,12 +277,12 @@ export function Refining() {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div>
                 <p className="text-xs text-slate-500 mb-1">Station</p>
-                <input value={isEditing.station || ''} placeholder="Station"
+                <input list="refinery-stations" value={isEditing.station || ''} placeholder="Station"
                   onChange={e => setEditingSess(f => ({ ...f, [s.id]: { ...f[s.id], station: e.target.value } }))} />
               </div>
               <div>
                 <p className="text-xs text-slate-500 mb-1">Method</p>
-                <input value={isEditing.method || ''} placeholder="Method"
+                <input list="refinery-methods" value={isEditing.method || ''} placeholder="Method"
                   onChange={e => setEditingSess(f => ({ ...f, [s.id]: { ...f[s.id], method: e.target.value } }))} />
               </div>
               <div>
@@ -584,6 +585,12 @@ export function Refining() {
         </Button>
       </div>
 
+      {/* Picking a name used before keeps the comparison from listing it twice. */}
+      <datalist id="refinery-methods">{REFINERY_METHODS.map(m => <option key={m} value={m} />)}</datalist>
+      <datalist id="refinery-stations">
+        {[...new Set([...Object.keys(stationData), ...sessions.map(s => s.station as string)])].filter(Boolean).map(s => <option key={s} value={s} />)}
+      </datalist>
+
       {/* Stats strip */}
       {sessions.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -606,12 +613,12 @@ export function Refining() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 mb-4">
             <div>
               <p className="text-xs text-slate-400 mb-0.5">Station *</p>
-              <input value={jobForm.station} placeholder="e.g. ARC-L1 Covalex"
+              <input list="refinery-stations" value={jobForm.station} placeholder="e.g. ARC-L1 Covalex"
                 onChange={e => setJobForm(f => ({ ...f, station: e.target.value }))} />
             </div>
             <div>
               <p className="text-xs text-slate-400 mb-0.5">Method</p>
-              <input value={jobForm.method} placeholder="e.g. Dinyx Solventation"
+              <input list="refinery-methods" value={jobForm.method} placeholder="e.g. Dinyx Solventation"
                 onChange={e => setJobForm(f => ({ ...f, method: e.target.value }))} />
             </div>
             <div>
@@ -829,6 +836,8 @@ export function Refining() {
           {activeOpen && <div className="mt-2">{activeSess.map(renderSession)}</div>}
         </Card>
       )}
+
+      <RefineryComparison currency={currency} />
 
       {/* ── Completed sessions ── */}
       {doneSess.length > 0 && (

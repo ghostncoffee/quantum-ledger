@@ -45,7 +45,11 @@ export interface BotReport {
 export interface WeeklySummary extends ClanStats {
   blueprintCount: number;
   leaders: { metric: string; unit: string; username: string; value: number }[];
+  sharing?: Sharing;
 }
+
+/** What the org collects from members. Servers before 2.3 don't say, and collect everything. */
+export interface Sharing { activity: boolean; blueprints: boolean; ships: boolean }
 
 export type PostCategory = 'summary' | 'blueprints' | 'approvals';
 
@@ -59,6 +63,9 @@ export interface OrgSettings {
   personalTokensOnly: string; // 'true' or 'false', like the next one
   anonymousFleet: string;
   anonymousFleetMembers: number; // how many have it on themselves
+  shareActivity?: string; // 'false' while the org doesn't collect it. Missing before 2.3, like the next two
+  shareBlueprints?: string;
+  shareShips?: string;
 }
 
 export type AutomaticPost = { channelId: string; ids: number[] } & (
@@ -87,6 +94,7 @@ export interface LinkedMember {
   /** `ships` is then empty. */
   fleetIsAnonymous: boolean;
   blueprintCount: number;
+  sharing?: Sharing;
   week: { metric: string; unit: string; rank: number; value: number }[];
 }
 
@@ -110,6 +118,28 @@ export interface Operation extends NewOperation {
   messageId: string | null;
   eventId: string | null;
   signups: { discordId: string; name: string; role: string; ship: string | null }[];
+}
+
+export type GoalActivity = 'mining' | 'refining' | 'salvage';
+
+export interface NewGoal {
+  activity: GoalActivity;
+  material: string | null;
+  amount: number;
+  note: string;
+  endsAt: string | null;
+}
+
+export interface Goal extends NewGoal {
+  id: string;
+  title: string;
+  progress: number;
+  isReached: boolean;
+  isOver: boolean;
+  isClosed: boolean;
+  members: { username: string; amount: number }[];
+  channelId: string | null;
+  messageId: string | null;
 }
 
 /** `reason` is the server's own explanation, set when the request itself was the problem. */
@@ -166,6 +196,17 @@ export const fetchPostSettings = () =>
 export const savePostSetting = (category: PostCategory, setting: PostSetting) =>
   request('PATCH', '/api/discord', { [category]: setting });
 export const fetchOrgSettings = () => get<OrgSettings>('/api/settings');
+
+const AREAS = {
+  activity: ['shareActivity', 'runs or earnings'],
+  blueprints: ['shareBlueprints', 'blueprints'],
+  ships: ['shareShips', 'ships'],
+} as const;
+export const notCollected = (area: keyof Sharing) => `This org doesn't collect ${AREAS[area][1]}.`;
+/** What to say when there is nothing to show: `otherwise`, unless the org turned this off. */
+export const whyEmpty = async (area: keyof Sharing, otherwise: string) =>
+  ((await fetchOrgSettings())[AREAS[area][0]] === 'false' ? notCollected(area) : otherwise);
+
 export const setAnonymousFleet = (anonymousFleet: boolean) => request('PATCH', '/api/settings', { anonymousFleet });
 
 export const fetchMembers = () => request<Member[]>('GET', '/api/members?status=all&limit=500');
@@ -209,6 +250,15 @@ export const joinOp = (id: string, discordId: string, name: string, roleIndex: n
 export const leaveOp = (id: string, discordId: string) => request<Operation>('DELETE', `/api/ops/${id}/signups/${discordId}`);
 export const setOpShip = (id: string, discordId: string, ship: string | null) =>
   request<Operation>('PUT', `/api/ops/${id}/signups/${discordId}/ship`, { ship });
+
+// A bot that runs separately can be newer than the server. Goals came in 2.3, and before that these are null.
+export const fetchGoals = () => get<Goal[]>('/api/goals').catch(nullOn(404));
+export const fetchPostedGoals = () => get<Goal[]>('/api/goals/posted').catch(nullOn(404));
+export const fetchGoalMaterials = () => get<Record<GoalActivity, string[]>>('/api/goals/materials').catch(nullOn(404));
+export const createGoal = (goal: NewGoal) => request<Goal>('POST', '/api/goals', goal).catch(nullOn(404));
+export const closeGoal = (id: string) => request<Goal>('POST', `/api/goals/${id}/close`);
+export const saveGoalPost = (id: string, post: { channelId: string; messageId: string } | null) =>
+  request<Goal>('PUT', `/api/goals/${id}/post`, { post });
 
 export const fetchWipeCounts = (wipedAt: string) =>
   get<{ counts: { blueprints: number; ships: number } }>(`/api/wipe?wipedAt=${encodeURIComponent(wipedAt)}`);

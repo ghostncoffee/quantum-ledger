@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
-import { syncSession } from '../lib/clanSync';
+import { dropHeld, syncSession } from '../lib/clanSync';
+import { recentMaterials } from '../lib/recentMaterials';
 
 const router = Router();
 
@@ -18,6 +19,13 @@ router.get('/run/:runId', async (req, res) => {
       lines: await db.all('SELECT * FROM salvage_lines WHERE haul_id = ? ORDER BY id', [h.id]),
     })));
     res.json(result);
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// The materials to offer as buttons when logging salvage on a run
+router.get('/run/:runId/recent', async (req, res) => {
+  try {
+    res.json(await recentMaterials('salvage', req.params.runId));
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -69,6 +77,7 @@ router.put('/hauls/:id', async (req, res) => {
 router.delete('/hauls/:id', async (req, res) => {
   try {
     await db.run('DELETE FROM salvage_hauls WHERE id = ?', [req.params.id]);
+    await dropHeld(`salvage:${req.params.id}`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
@@ -125,13 +134,14 @@ router.post('/hauls/:id/commit', async (req, res) => {
       session_type: 'salvage',
       occurred_at: new Date().toISOString(),
       data: {
+        entry_id: `salvage:${haul.id}:${haul.created_at}`, // checking the haul in again replaces it in org goals
         label: haul.label ?? null,
         lines: (lines as any[]).map((l: any) => ({
           material: l.material,
           quantity_scu: l.quantity_scu,
         })),
       },
-    });
+    }, { runId: haul.run_id, entry: `salvage:${haul.id}` });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -164,6 +174,7 @@ router.delete('/hauls/:id/commit', async (req, res) => {
        WHERE id = ?`,
       [req.params.id],
     );
+    await dropHeld(`salvage:${req.params.id}`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

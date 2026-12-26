@@ -24,8 +24,8 @@ export function SellPriceSettings({ settings }: { settings: any }) {
     <SettingsSection
       title="Sell prices"
       isOn={savedEnabled}
-      description="Suggests a price and the best place to sell when you record a sale. You can always enter your own."
-      toggle={{ label: 'Suggest sell prices from UEX', checked: enabled, onChange: setEnabled }}
+      description="Suggests a price and the best place to sell when you record a sale, and shows what your inventory would sell for."
+      toggle={{ label: 'Show sell prices from UEX', checked: enabled, onChange: setEnabled }}
       onSave={() => save.mutate()}
       saving={save.isPending}
       changed={enabled !== savedEnabled}
@@ -34,7 +34,7 @@ export function SellPriceSettings({ settings }: { settings: any }) {
     >
       <p className="text-xs text-slate-500">
         Players report these prices, so they can be outdated. The app downloads the whole price list from uexcorp.space
-        when you fill in a sale, at most once every 3 hours. It sends nothing about you or what you sell.
+        when you fill in a sale, open Inventory, or compare refinery jobs with ore you haven't sold yet, at most once every 3 hours. It sends nothing about you or what you have.
       </p>
     </SettingsSection>
   );

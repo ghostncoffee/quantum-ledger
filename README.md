@@ -12,6 +12,7 @@ Quantum Ledger is a free desktop app for Windows, Linux and macOS that tracks wh
 - **Split payouts:** set each crew member's share and see what everyone has earned.
 - **Follow your money:** see income, expenses and profit per run, charts of your profit over time, and what earns the most per hour. Add entries of your own, and export everything to Excel or Google Sheets.
 - **Sell at a good price:** see where players got the best price when you record a sale.
+- **Refine where it pays off:** see which refining method and station did best, from your own jobs.
 - **Know what you have and where:** ore, cargo and items go into your inventory as you log them. Crafting fills in the materials you need and can take them out. **Locations** shows what is stored, refining or due at each place.
 - **Keep track of ships and blueprints:** import your pledged ships from a [HangarXPLOR](https://github.com/dolkensp/HangarXPLOR) `.json` file, add the ones you bought in game, and look up which blueprints you have, sorted into categories.
 - **Read the game log:** the app picks up new missions and blueprints from Star Citizen's `Game.log` while you play, or from older logs. A mission's payout is added to your income when it's clear which mission it was for, and counts in the run you did it on. Only LIVE counts: PTU and other test versions are left out, even if you renamed your LIVE folder.
@@ -33,6 +34,7 @@ An org leader can run this so that members' apps share their activity in one pla
 ### Discord bot (optional, part of the org server)
 
 - **Commands** for stats, leaderboards, ships and blueprints, with buttons to browse them. A panel in a channel gives everyone the same buttons.
+- **Goals:** an officer asks for an amount of a material, and a message shows how far the org is.
 - **Operations** that members sign up for with buttons, with a reminder half an hour before the start.
 - **Officer commands** to manage members, clear data after a game wipe and change settings.
 - **Automatic posts** for a weekly summary, new blueprints and approval requests. Each has its own switch.

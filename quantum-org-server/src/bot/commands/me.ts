@@ -1,5 +1,5 @@
 import { ChatInputCommandInteraction, EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
-import { fetchLinkedMember } from '../lib/orgClient';
+import { fetchLinkedMember, notCollected } from '../lib/orgClient';
 import { formatAmount, joinWithLimit, plain } from '../lib/format';
 import { BOARDS, EMBED_COLOR } from '../lib/labels';
 import { memberProblem, NOT_LINKED } from '../lib/member';
@@ -26,9 +26,9 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
     .setTitle(`👤 ${member.username}`)
     .setColor(EMBED_COLOR)
     .addFields(
-      { name: 'Last 7 days', value: week.join('\n') || 'Nothing logged yet' },
-      { name: 'Ships', value: member.fleetIsAnonymous ? 'Not shown, because the org\'s fleet is anonymous' : joinWithLimit(ships, 1024) || 'None synced yet' },
-      { name: 'Blueprints', value: String(member.blueprintCount) },
+      { name: 'Last 7 days', value: member.sharing?.activity === false ? notCollected('activity') : week.join('\n') || 'Nothing logged yet' },
+      { name: 'Ships', value: member.sharing?.ships === false ? notCollected('ships') : member.fleetIsAnonymous ? 'Not shown, because the org\'s fleet is anonymous' : joinWithLimit(ships, 1024) || 'None synced yet' },
+      { name: 'Blueprints', value: member.sharing?.blueprints === false ? notCollected('blueprints') : String(member.blueprintCount) },
     )
     .setFooter({ text: 'Quantum Org Server' });
   await interaction.editReply({ embeds: [embed] });

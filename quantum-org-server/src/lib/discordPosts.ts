@@ -2,6 +2,7 @@ import { db } from '../db';
 import { getClanStats } from './clanStats';
 import { getLeaderboard } from './leaderboard';
 import { collectReminders } from './ops';
+import { getSharing } from './sharing';
 
 // The server decides what to post and where. The Discord bot collects it from
 // here once a minute, so posts wait in the database while the bot is offline.
@@ -84,6 +85,7 @@ async function weeklySummary() {
   ]);
   return {
     ...stats,
+    sharing: await getSharing(),
     blueprintCount: blueprints.count,
     leaders: boards
       .filter(b => b.entries[0]?.value > 0)
@@ -97,7 +99,8 @@ export async function collectPosts() {
 
   const due = lastSummaryTime().toISOString();
   if (settings.summary.enabled && (await readSetting<string>('discordSummaryFor') ?? '') < due) {
-    await queuePost('summary', await weeklySummary());
+    const { activity, blueprints } = await getSharing();
+    if (activity || blueprints) await queuePost('summary', await weeklySummary());
     await writeSetting('discordSummaryFor', due);
   }
 

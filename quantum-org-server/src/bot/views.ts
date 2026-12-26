@@ -3,10 +3,11 @@ import {
 } from 'discord.js';
 import type { BlueprintCategory } from '../lib/catalogue';
 import type { ShipType } from '../lib/ships';
+import { deadline, progressLine } from './goals';
 import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/format';
 import { BOARDS, EMBED_COLOR, PERIOD_LABELS, TYPE_EMOJI } from './lib/labels';
 import { memberProblem } from './lib/member';
-import { fetchBlueprints, fetchFleet, fetchLeaderboard, fetchOps, StatsPeriod } from './lib/orgClient';
+import { fetchBlueprints, fetchFleet, fetchGoals, fetchLeaderboard, fetchOps, StatsPeriod, whyEmpty } from './lib/orgClient';
 import { discordTime } from './ops';
 
 // Messages that people browse with buttons. Each button's id says what to show, like
@@ -109,12 +110,13 @@ const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
 /** Never names owners, so it's the same whether or not the fleet is anonymous. */
 export async function fleetView(category = ALL, page = 0): Promise<View> {
+  const ships = await fetchFleet();
   return buildList({
     view: 'fleet',
     title: '🚀 Org Fleet',
-    empty: 'No ships registered yet.',
+    empty: ships.length ? '' : await whyEmpty('ships', 'No ships registered yet.'),
     emoji: SHIP_EMOJI,
-    items: await fetchFleet(),
+    items: ships,
     categoryOf: (ship) => ship.type,
     line: (ship, emoji) => `${emoji} **${ship.count}×** ${plain(ship.name)}${ship.scu_capacity > 0 ? ` (${ship.scu_capacity} SCU)` : ''}`,
     count: (ships) => `${counted(ships.reduce((sum, ship) => sum + ship.count, 0), 'ship')}, ${counted(ships.length, 'model')}`,
@@ -122,12 +124,13 @@ export async function fleetView(category = ALL, page = 0): Promise<View> {
 }
 
 export async function blueprintsView(category = ALL, page = 0): Promise<View> {
+  const blueprints = await fetchBlueprints();
   return buildList({
     view: 'blueprints',
     title: '📘 Org Blueprints',
-    empty: 'No blueprints discovered yet.',
+    empty: blueprints.length ? '' : await whyEmpty('blueprints', 'No blueprints discovered yet.'),
     emoji: BLUEPRINT_EMOJI,
-    items: await fetchBlueprints(),
+    items: blueprints,
     categoryOf: (blueprint) => blueprint.category,
     line: ({ product_name, members }, emoji) => {
       const more = members.length - NAMES_PER_BLUEPRINT;
@@ -149,7 +152,7 @@ export async function leaderboardView(wantedBoard = 'sessions', wantedPeriod = '
   const embed = new EmbedBuilder()
     .setTitle(`🏆 ${BOARDS[board]} Leaderboard — ${PERIOD_LABELS[period]}`)
     .setColor(EMBED_COLOR)
-    .setDescription(lines.join('\n') || 'Nothing logged for this period yet.')
+    .setDescription(lines.join('\n') || await whyEmpty('activity', 'Nothing logged for this period yet.'))
     .setFooter({ text: 'Quantum Org Server' })
     .setTimestamp();
   const emoji: Record<string, string> = { ...TYPE_EMOJI, sessions: '📊', payout: '💰' };
@@ -174,6 +177,19 @@ export async function operationsView(guildId: string | null): Promise<View> {
   return { embeds: [embed], components: [] };
 }
 
+export const OLD_SERVER = 'Goals need version 2.3 of the org server.';
+
+export async function goalsView(): Promise<View> {
+  const goals = await fetchGoals();
+  const lines = (goals ?? []).map((goal) =>
+    [`**${plain(goal.title)}**${goal.isReached ? ' ✅' : ''}`, progressLine(goal), deadline(goal)].filter(Boolean).join('\n') + '\n');
+  const embed = new EmbedBuilder()
+    .setTitle('📈 Org Goals')
+    .setColor(EMBED_COLOR)
+    .setDescription(joinWithLimit(lines, MAX_DESCRIPTION_LENGTH) || (goals ? await whyEmpty('activity', 'No goals right now.') : OLD_SERVER));
+  return { embeds: [embed], components: [] };
+}
+
 /** A message that stays in a channel. Its buttons open the views above, for whoever clicks. */
 export function buildPanel(orgName: string): View {
   const embed = new EmbedBuilder()
@@ -183,7 +199,8 @@ export function buildPanel(orgName: string): View {
       '🚀 **Fleet** — the ships the org has\n' +
       '📘 **Blueprints** — what is unlocked, and by whom\n' +
       '🏆 **Leaderboard** — the top 10 for each activity\n' +
-      '🎯 **Operations** — what is planned, and where to sign up\n\n' +
+      '🎯 **Operations** — what is planned, and where to sign up\n' +
+      '📈 **Goals** — what the org is collecting, and how far it is\n\n' +
       'Press a button below. Only you will see the answer.',
     );
   return {
@@ -193,6 +210,7 @@ export function buildPanel(orgName: string): View {
       button(`view:blueprints:${ALL}:0`, 'Blueprints', '📘'),
       button('view:leaderboard:sessions:week', 'Leaderboard', '🏆'),
       button('view:operations', 'Operations', '🎯'),
+      button('view:goals', 'Goals', '📈'),
     ]),
   };
 }
@@ -216,5 +234,6 @@ export async function handleViewButton(interaction: ButtonInteraction): Promise<
     case 'blueprints': await interaction.editReply(await blueprintsView(first, Number(second))); break;
     case 'leaderboard': await interaction.editReply(await leaderboardView(first, second)); break;
     case 'operations': await interaction.editReply(await operationsView(interaction.guildId)); break;
+    case 'goals': await interaction.editReply(await goalsView()); break;
   }
 }

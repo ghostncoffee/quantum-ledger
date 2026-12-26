@@ -7,13 +7,17 @@ import {
   blueprintsApi, runsApi, miningApi, tradingApi, salesApi, craftingApi,
   contractsApi, haulingApi, expensesApi, crewApi, inventoryApi, salvageApi,
 } from '@/lib/api';
+import { RecentMaterials } from '@/components/RecentMaterials';
 import { SellPriceHint } from '@/components/SellPriceHint';
+import { RunSharing } from '@/components/RunSharing';
 import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { FinishJobModal, fmtAmount, InStock, MATERIAL_LIST, MaterialNames, MaterialsPreview, UndoFinishButton, UndoneNotice, useRefreshCrafting } from '@/components/CraftingJob';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
+import { RunLogTrades } from '@/components/LogTrades';
+import { crewAmount, RunCrewCard, RunCrewPanel } from '@/components/RunCrew';
 import { RunMissions } from '@/components/RunMissions';
 import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { Modal } from '@/components/ui/Modal';
@@ -22,7 +26,8 @@ import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
 import { errorMessage, showError } from '@/lib/errors';
 import { formProblem, isNumber } from '@/lib/formProblem';
-import { mergeOreNames } from '@/lib/ores';
+import { cargoSale, defaultScuPerBox, maxBoxes, scuLeft, withBoxSize, type CargoSaleForm } from '@/lib/cargoSale';
+import { mergeOreNames, REFINERY_METHODS } from '@/lib/ores';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
 
@@ -43,7 +48,10 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
     (bags as any[]).flatMap((b: any) => (b.lines || []).map((l: any) => l.material as string).filter(Boolean))
   );
 
-  const inv = () => qc.invalidateQueries({ queryKey: ['mining', runId] });
+  const inv = () => {
+    qc.invalidateQueries({ queryKey: ['mining', runId] });
+    qc.invalidateQueries({ queryKey: ['recent-materials', 'mining'] });
+  };
 
   const addBag = useMutation({ mutationFn: (d: unknown) => miningApi.addBag(d), onSuccess: inv });
   const commitBag = useMutation({
@@ -391,6 +399,8 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                 <datalist id="sc-ores">
                   {oreDatalist.map(o => <option key={o} value={o} />)}
                 </datalist>
+                <RecentMaterials kind="mining" runId={runId} value={lf.material} amountId={`ore-scu-${bag.id}`}
+                  onPick={material => setLF(bag.id, { material })} />
                 <div className="flex gap-2 mt-2 flex-wrap items-center">
                   <input
                     list="sc-ores"
@@ -400,6 +410,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                     onChange={e => setLF(bag.id, { material: e.target.value })}
                   />
                   <MathInput
+                    id={`ore-scu-${bag.id}`}
                     placeholder="SCU"
                     className="w-20"
                     value={lf.scu}
@@ -621,6 +632,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
         </div>
       )}
 
+      <datalist id="refinery-methods">{REFINERY_METHODS.map(m => <option key={m} value={m} />)}</datalist>
+
       {/* ── Queue refining job — one form per station ── */}
       {Object.keys(bagsByLocation).length > 0 && (
         <Card>
@@ -662,7 +675,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                           onChange={e => setLF(location, { outputMaterial: e.target.value })}
                         />
                         <input
-                          placeholder="Method (e.g. Dinyx)"
+                          list="refinery-methods"
+                          placeholder="Method (e.g. Dinyx Solventation)"
                           value={lf.refineryMethod}
                           onChange={e => setLF(location, { refineryMethod: e.target.value })}
                         />
@@ -744,7 +758,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                         </div>
                         <div>
                           <p className="text-xs text-slate-500 mb-1">Method</p>
-                          <input value={editing.refinery_method || ''} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], refinery_method: e.target.value } }))} />
+                          <input list="refinery-methods" value={editing.refinery_method || ''} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], refinery_method: e.target.value } }))} />
                         </div>
                         <div>
                           <p className="text-xs text-slate-500 mb-1">Input SCU</p>
@@ -977,10 +991,15 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
 // ─── Sub-panel: Trading ───────────────────────────────────────────────────────
 function TradingPanel({ runId, currency }: { runId: number; currency: string }) {
   const qc = useQueryClient();
-  const { data: entries = [] } = useQuery({ queryKey: ['trading', runId], queryFn: () => tradingApi.getForRun(runId) });
+  const refetchInterval = 15_000; // trades from the game log are added while you play
+  const { data: entries = [], isSuccess } = useQuery({ queryKey: ['trading', runId], queryFn: () => tradingApi.getForRun(runId), refetchInterval });
+  const { data: sales = [] } = useQuery({ queryKey: ['trading', runId, 'sales'], queryFn: () => salesApi.getForRun(runId), refetchInterval });
+  // Older versions kept the sales when their cargo was deleted, so they still count but show nowhere else.
+  const lostSales = isSuccess ? (sales as any[]).filter(s => s.trading_entry_id != null && !(entries as any[]).some(e => e.id === s.trading_entry_id)) : [];
 
   const [buyForm, setBuyForm] = useState({ commodity: '', boxQuantity: '', scuPerBox: '', buyPricePerUnit: '', buyLocation: '', sellLocation: '' });
-  const [sellForm, setSellForm] = useState<{ [entryId: number]: { qty: string; price: string; location: string } }>({});
+  const [sellForm, setSellForm] = useState<{ [entryId: number]: Partial<CargoSaleForm> }>({});
+  const [deleting, setDeleting] = useState<number | null>(null);
 
   const addEntry = useMutation({
     mutationFn: (d: unknown) => tradingApi.create(d),
@@ -990,10 +1009,20 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
   });
+  const removeSale = useMutation({
+    mutationFn: (id: number) => salesApi.remove(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['log-trades'] });
+      qc.invalidateQueries({ queryKey: ['run', runId] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+    },
+  });
   const removeEntry = useMutation({
     mutationFn: (id: number) => tradingApi.remove(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['log-trades'] });
       qc.invalidateQueries({ queryKey: ['run', runId] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -1009,6 +1038,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
 
   return (
     <div className="space-y-4">
+      <RunLogTrades runId={runId} currency={currency} />
       <Card>
         <CardHeader><CardTitle>Buy Commodity</CardTitle></CardHeader>
         <div className="grid grid-cols-3 gap-2">
@@ -1054,9 +1084,15 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
       {(entries as any[]).length > 0 && (
         <div className="space-y-3">
           {(entries as any[]).map((e: any) => {
-            const remaining = e.quantity_bought - (e.sold_quantity ?? 0);
+            const remaining = scuLeft(e.quantity_bought, e.sold_quantity ?? 0);
+            const entrySales = (sales as any[]).filter(s => s.trading_entry_id === e.id);
+            const typedRevenue = entrySales.filter(s => s.log_trade_id == null).reduce((sum, s) => sum + s.total_revenue, 0);
             const margin = e.revenue > 0 ? e.revenue - e.total_cost : null;
-            const sf = sellForm[e.id] || { qty: '', price: '', location: '' };
+            const sf: CargoSaleForm = { boxes: '', scuPerBox: defaultScuPerBox(e.scu_per_box, remaining), price: '', location: '', ...sellForm[e.id] };
+            const setSale = (change: Partial<CargoSaleForm>) => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], ...change } }));
+            const inBoxes = e.scu_per_box != null;
+            const sale = cargoSale(sf);
+            const most = maxBoxes(remaining, Number(sf.scuPerBox));
             return (
               <Card key={e.id}>
                 <div className="flex items-start justify-between mb-2">
@@ -1066,9 +1102,17 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge label={e.status} />
-                    <Button variant="danger" size="sm" onClick={() => removeEntry.mutate(e.id)}><Trash2 size={12} /></Button>
+                    <Button variant="danger" size="sm" aria-label={`Delete ${e.commodity}`} disabled={removeEntry.isPending}
+                      onClick={() => typedRevenue > 0 ? setDeleting(e.id) : removeEntry.mutate(e.id)}><Trash2 size={12} /></Button>
                   </div>
                 </div>
+                {deleting === e.id && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 mb-3 text-sm text-amber-300">
+                    <span>This also deletes the sales you entered for it: {fmtCurrency(typedRevenue, currency)}.</span>
+                    <Button variant="danger" size="sm" disabled={removeEntry.isPending} onClick={() => removeEntry.mutate(e.id, { onSuccess: () => setDeleting(null) })}>Delete both</Button>
+                    <Button variant="secondary" size="sm" onClick={() => setDeleting(null)}>Cancel</Button>
+                  </div>
+                )}
                 <div className="grid grid-cols-4 gap-3 text-sm mb-3">
                   <div>
                     <p className="text-xs text-slate-500">Bought</p>
@@ -1082,22 +1126,41 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                   <div><p className="text-xs text-slate-500">Revenue</p><p className="text-emerald-400">{fmtCurrency(e.revenue, currency)}</p></div>
                   <div><p className="text-xs text-slate-500">Margin</p><p className={margin != null ? profitColor(margin) : 'text-slate-500'}>{margin != null ? fmtCurrency(margin, currency) : '—'}</p></div>
                 </div>
+                {entrySales.length > 0 && (
+                  <div className="border-t border-[#1e2d4f] pt-2 mb-2">
+                    <p className="text-xs text-slate-500 mb-1">Sold</p>
+                    {entrySales.map(s => <CargoSaleRow key={s.id} sale={s} currency={currency} busy={removeSale.isPending} onDelete={() => removeSale.mutate(s.id)} />)}
+                  </div>
+                )}
                 {remaining > 0 && (
                   <div className="border-t border-[#1e2d4f] pt-2">
-                    <p className="text-xs text-slate-500 mb-1.5">Record sale ({remaining} remaining)</p>
-                    <div className="flex gap-2">
-                      <MathInput placeholder={`Qty (max ${remaining})`} className="w-28" value={sf.qty} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], qty: ev.target.value } }))} />
-                      <MathInput placeholder="Price/unit" className="w-28" value={sf.price} onChange={ev => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], price: ev.target.value } }))} />
-                      <LocationInput placeholder="Location" className="w-32" value={sf.location ?? ''} onChange={v => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], location: v } }))} />
+                    <p className="text-xs text-slate-500 mb-1.5">Record sale ({remaining} SCU remaining)</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MathInput aria-label={inBoxes ? 'Boxes' : 'SCU'} placeholder={inBoxes ? (most > 0 ? `Boxes (max ${most})` : 'Boxes') : `SCU (max ${remaining})`} className="w-32" value={sf.boxes} onChange={ev => setSale({ boxes: ev.target.value })} />
+                      {inBoxes && (
+                        <>
+                          <span className="text-slate-600 text-xs">×</span>
+                          <MathInput aria-label="SCU each" placeholder="SCU ea" className="w-20" value={sf.scuPerBox} onChange={ev => setSale(withBoxSize(sf, ev.target.value))} />
+                          <span className="text-slate-500 text-xs">SCU each</span>
+                        </>
+                      )}
+                      <MathInput aria-label={inBoxes ? 'Price per box' : 'Price per SCU'} placeholder={inBoxes ? 'Price per box' : 'Price per SCU'} className="w-32" value={sf.price} onChange={ev => setSale({ price: ev.target.value, pricePerScu: undefined })} />
+                      <LocationInput placeholder="Location" className="w-32" value={sf.location} onChange={location => setSale({ location })} />
                       <SubmitButton size="sm" disabled={recordSale.isPending} problem={formProblem({
-                        amount: { quantity: sf.qty },
-                        number: { price: sf.price },
-                      })} onSubmit={() => {
-                        recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, quantitySold: Number(sf.qty), pricePerUnit: Number(sf.price), location: sf.location || undefined }, { onSuccess: () => setSellForm(f => ({ ...f, [e.id]: { qty: '', price: '', location: '' } })) });
+                        amount: inBoxes ? { boxes: sf.boxes, 'SCU each': sf.scuPerBox } : { SCU: sf.boxes },
+                        number: { [inBoxes ? 'price per box' : 'price per SCU']: sf.price },
+                      }) ?? (scuLeft(remaining, sale.quantitySold) < 0 ? `That is ${sale.quantitySold} SCU, but only ${remaining} SCU is left.` : null)} onSubmit={() => {
+                        recordSale.mutate({ runId, tradingEntryId: e.id, commodity: e.commodity, ...sale, location: sf.location || undefined },
+                          { onSuccess: () => setSellForm(({ [e.id]: _, ...rest }) => rest) });
                       }}><DollarSign size={12} /> Sell</SubmitButton>
                     </div>
-                    <SellPriceHint className="mt-2" commodity={e.commodity} currency={currency}
-                      onUse={o => setSellForm(f => ({ ...f, [e.id]: { ...sf, ...f[e.id], price: String(o.price), location: o.terminal } }))} />
+                    {sale.quantitySold > 0 && sale.totalRevenue > 0 && (
+                      <p className="mt-1.5 text-xs text-slate-400">
+                        {sale.quantitySold} SCU for <span className="font-semibold text-emerald-400">{fmtCurrency(sale.totalRevenue, currency)}</span>
+                      </p>
+                    )}
+                    <SellPriceHint className="mt-2" commodity={e.commodity} currency={currency} scuPerBox={Number(sf.scuPerBox) || 1}
+                      onUse={o => setSale({ ...withBoxSize({ ...sf, pricePerScu: o.price }, sf.scuPerBox), location: o.terminal })} />
                   </div>
                 )}
               </Card>
@@ -1105,6 +1168,26 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
           })}
         </div>
       )}
+
+      {lostSales.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Sales of deleted cargo</CardTitle></CardHeader>
+          <p className="text-xs text-slate-400 mb-2">You deleted the purchase of this cargo, but these sales still count as revenue of this run. Delete the ones that are wrong.</p>
+          {lostSales.map(s => <CargoSaleRow key={s.id} sale={s} currency={currency} showName busy={removeSale.isPending} onDelete={() => removeSale.mutate(s.id)} />)}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function CargoSaleRow({ sale, currency, showName, busy, onDelete }: { sale: any; currency: string; showName?: boolean; busy: boolean; onDelete: () => void }) {
+  return (
+    <div className="flex items-center gap-3 text-sm py-0.5">
+      {showName && <span className="font-medium text-slate-200">{sale.commodity}</span>}
+      <span className="text-slate-300">{sale.quantity_sold} SCU</span>
+      <span className="text-emerald-400">{fmtCurrency(sale.total_revenue, currency)}</span>
+      <span className="text-xs text-slate-500">{fmtCurrency(sale.price_per_unit, currency)}/SCU{sale.location ? ` · ${sale.location}` : ''}</span>
+      <Button variant="danger" size="sm" className="ml-auto" disabled={busy} aria-label={`Delete sale of ${sale.quantity_sold} SCU ${sale.commodity}`} onClick={onDelete}><Trash2 size={12} /></Button>
     </div>
   );
 }
@@ -1186,6 +1269,7 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
       {/* ── Add Contract Form ── */}
       <Card>
         <CardHeader><CardTitle>Add Hauling Contract</CardTitle></CardHeader>
+        <GamePaysNote />
 
         {/* Job-level fields */}
         <div className="grid grid-cols-3 gap-2 mb-3">
@@ -2031,185 +2115,46 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
   );
 }
 
-// ─── Sub-panel: Crew Payouts ──────────────────────────────────────────────────
-function CrewPanel({ runId, currency, profit, playerCrewMemberId }: {
-  runId: number;
-  currency: string;
-  profit: number;
-  playerCrewMemberId: number | null;
-}) {
-  const qc = useQueryClient();
-  const { data: crewList = [] } = useQuery({ queryKey: ['run-crew', runId], queryFn: () => runsApi.getCrew(runId) });
-  const { data: allCrew = [] } = useQuery({ queryKey: ['crew'], queryFn: () => crewApi.list() });
-
-  const [form, setForm] = useState({ crewMemberId: '', role: '', payoutType: 'percentage', payoutValue: '' });
-
-  const add = useMutation({
-    mutationFn: (d: unknown) => runsApi.addCrew(runId, d),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['run-crew', runId] }),
-  });
-  const settle = useMutation({
-    mutationFn: ({ id, amount }: { id: number; amount: number }) =>
-      runsApi.updateCrew(runId, id, { payoutSettled: true, actualPayout: amount }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['run-crew', runId] }),
-  });
-  const remove = useMutation({
-    mutationFn: (id: number) => runsApi.removeCrew(runId, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['run-crew', runId] }),
-  });
-
-  const calcPayout = (c: any) => {
-    if (c.payout_type === 'percentage') return (profit * c.payout_value) / 100;
-    return c.payout_value;
-  };
-
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader><CardTitle>Add Crew Member</CardTitle></CardHeader>
-        <div className="grid grid-cols-4 gap-2">
-          <select value={form.crewMemberId} onChange={e => setForm(f => ({ ...f, crewMemberId: e.target.value }))}>
-            <option value="">Select member</option>
-            {(allCrew as any[]).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-          <input placeholder="Role (e.g. Pilot)" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} />
-          <select value={form.payoutType} onChange={e => setForm(f => ({ ...f, payoutType: e.target.value }))}>
-            <option value="percentage">% of profit</option>
-            <option value="fixed">Fixed amount</option>
-          </select>
-          <MathInput placeholder={form.payoutType === 'percentage' ? '25 (%)' : '50000'} value={form.payoutValue} onChange={e => setForm(f => ({ ...f, payoutValue: e.target.value }))} />
-        </div>
-        <SubmitButton className="mt-2" size="sm" disabled={add.isPending} problem={form.crewMemberId ? formProblem({
-          optional: { payout: form.payoutValue },
-        }) : 'Choose a crew member.'} onSubmit={() => {
-          add.mutate({ crewMemberId: Number(form.crewMemberId), role: form.role || undefined, payoutType: form.payoutType, payoutValue: Number(form.payoutValue) || 0 }, { onSuccess: () => setForm({ crewMemberId: '', role: '', payoutType: 'percentage', payoutValue: '' }) });
-        }}><Plus size={13} /> Add</SubmitButton>
-      </Card>
-
-      <p className="text-xs text-slate-500">Run profit: <span className={profitColor(profit)}>{fmtCurrency(profit, currency)}</span></p>
-
-      {(crewList as any[]).length > 0 && (
-        <Table>
-          <thead><tr><Th>Member</Th><Th>Role</Th><Th>Payout</Th><Th>Calculated</Th><Th>Settled</Th><Th /></tr></thead>
-          <tbody>
-            {[...(crewList as any[])]
-              .sort((a, b) => {
-                // Player row first
-                const aIsPlayer = a.crew_member_id === playerCrewMemberId;
-                const bIsPlayer = b.crew_member_id === playerCrewMemberId;
-                if (aIsPlayer && !bIsPlayer) return -1;
-                if (!aIsPlayer && bIsPlayer) return 1;
-                return 0;
-              })
-              .map((c: any) => {
-                const calc = calcPayout(c);
-                const isPlayer = c.crew_member_id === playerCrewMemberId;
-                return (
-                  <Tr key={c.id} className={isPlayer ? 'bg-amber-900/10' : ''}>
-                    <Td className="font-medium text-slate-200">
-                      <span className="flex items-center gap-1.5">
-                        <Link
-                          to={`/crew/${c.crew_member_id}`}
-                          className="hover:text-blue-300 transition-colors"
-                        >
-                          {c.member_name}
-                        </Link>
-                        {isPlayer && (
-                          <span className="inline-flex items-center gap-0.5 text-xs px-1 py-0.5 rounded bg-amber-500/20 text-amber-400">
-                            <Star size={9} className="fill-amber-400" /> you
-                          </span>
-                        )}
-                      </span>
-                    </Td>
-                    <Td className="text-slate-500">{c.role || '—'}</Td>
-                    <Td>{c.payout_type === 'percentage' ? `${c.payout_value}% of profit` : fmtCurrency(c.payout_value, currency)}</Td>
-                    <Td className={isPlayer ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>{fmtCurrency(calc, currency)}</Td>
-                    <Td>
-                      {c.payout_settled
-                        ? <span className="text-emerald-400 text-xs">✓ {fmtCurrency(c.actual_payout, currency)}</span>
-                        : <Button size="sm" variant="secondary" onClick={() => settle.mutate({ id: c.id, amount: calc })}>
-                            <CheckCircle size={12} /> Mark paid
-                          </Button>
-                      }
-                    </Td>
-                    <Td><Button variant="danger" size="sm" onClick={() => remove.mutate(c.id)}><Trash2 size={12} /></Button></Td>
-                  </Tr>
-                );
-              })}
-          </tbody>
-        </Table>
-      )}
-    </div>
-  );
-}
-
-// ─── Contract "your cut" summary (always visible, shares query key with expanded section) ──
-function ContractYourCut({ contractId, contractTotal, currency, playerCrewMemberId, isShared, sharedPlayerCount }: {
-  contractId: number;
+// ─── Your part of a shared contract ───────────────────────────────────────────
+function ContractYourCut({ contractTotal, currency, sharedPlayerCount }: {
   contractTotal: number;
   currency: string;
-  playerCrewMemberId: number | null;
-  isShared: boolean;
-  sharedPlayerCount: number | null;
+  sharedPlayerCount: number;
 }) {
-  const { data: crew = [] } = useQuery({
-    queryKey: ['contract-crew', contractId],
-    queryFn: () => contractsApi.getCrew(contractId),
-    enabled: !!playerCrewMemberId && !isShared,
-  });
-
-  if (!playerCrewMemberId) return null;
-
-  // Shared contract: game splits equally, user gets 1/N
-  if (isShared && sharedPlayerCount && sharedPlayerCount > 0) {
-    const myCut = contractTotal / sharedPlayerCount;
-    return (
-      <div className="flex items-center gap-1.5 text-xs">
-        <Star size={10} className="fill-amber-400 text-amber-400 shrink-0" />
-        <span className="text-slate-500">Your cut:</span>
-        <span className={`font-semibold ${profitColor(myCut)}`}>{fmtCurrency(myCut, currency)}</span>
-        <span className="text-slate-600">· game splits {sharedPlayerCount} ways</span>
-      </div>
-    );
-  }
-
-  const calcPayout = (c: any) =>
-    c.payout_type === 'percentage' ? (contractTotal * c.payout_value) / 100 : c.payout_value;
-
-  const nonPlayerCrew = (crew as any[]).filter((c: any) => c.crew_member_id !== playerCrewMemberId);
-  const playerEntry = (crew as any[]).find((c: any) => c.crew_member_id === playerCrewMemberId);
-  const othersPaid = nonPlayerCrew.reduce((s: number, c: any) => s + calcPayout(c), 0);
-  const myCut = playerEntry ? calcPayout(playerEntry) : contractTotal - othersPaid;
-
+  const myCut = contractTotal / sharedPlayerCount;
   return (
     <div className="flex items-center gap-1.5 text-xs">
       <Star size={10} className="fill-amber-400 text-amber-400 shrink-0" />
       <span className="text-slate-500">Your cut:</span>
       <span className={`font-semibold ${profitColor(myCut)}`}>{fmtCurrency(myCut, currency)}</span>
-      {othersPaid > 0 && (
-        <span className="text-slate-600">· paying out {fmtCurrency(othersPaid, currency)} to crew</span>
-      )}
+      <span className="text-slate-600">· game splits {sharedPlayerCount} ways</span>
     </div>
   );
 }
 
+/** Contract payments aren't shared again with the run's crew. */
+function GamePaysNote() {
+  return (
+    <p className="text-xs text-slate-500 mb-3">
+      The game pays each player their own part, so enter what you receive. It isn't shared again with the run's crew.
+    </p>
+  );
+}
+
 // ─── Sub-panel: Contract crew ─────────────────────────────────────────────────
-function ContractCrewSection({
-  contractId, contractTotal, currency, runCrew, playerCrewMemberId, isShared,
-}: {
+/** Who was on the contract. The game pays them, so there is nothing to settle. */
+function ContractCrewSection({ contractId, currency, runCrew, playerCrewMemberId }: {
   contractId: number;
-  contractTotal: number;
   currency: string;
   runCrew: any[];
   playerCrewMemberId: number | null;
-  isShared: boolean;
 }) {
   const qc = useQueryClient();
   const { data: crew = [] } = useQuery({
     queryKey: ['contract-crew', contractId],
     queryFn: () => contractsApi.getCrew(contractId),
   });
-  const [addForm, setAddForm] = useState({ crewMemberId: '', payoutType: 'percentage', payoutValue: '' });
+  const [crewMemberId, setCrewMemberId] = useState('');
 
   const addCrew = useMutation({
     mutationFn: (d: unknown) => contractsApi.addCrew(contractId, d),
@@ -2219,84 +2164,41 @@ function ContractCrewSection({
     mutationFn: (rowId: number) => contractsApi.removeCrew(contractId, rowId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['contract-crew', contractId] }),
   });
-  const settleCrew = useMutation({
-    mutationFn: ({ rowId, amount }: { rowId: number; amount: number }) =>
-      contractsApi.updateCrew(contractId, rowId, { payoutSettled: true, actualPayout: amount }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['contract-crew', contractId] }),
-  });
-
-  const calcPayout = (c: any) =>
-    c.payout_type === 'percentage' ? (contractTotal * c.payout_value) / 100 : c.payout_value;
 
   return (
     <div className="space-y-1.5">
-      {(crew as any[]).map((c: any) => {
-        const calc = calcPayout(c);
-        return (
-          <div key={c.id} className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 ${c.crew_member_id === playerCrewMemberId ? 'bg-amber-900/15' : 'bg-[#0f1629]'}`}>
-            <div>
-              <span className="text-slate-200 font-medium">{c.member_name}</span>
-              {c.crew_member_id === playerCrewMemberId && (
-                <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs px-1 py-0.5 rounded bg-amber-500/20 text-amber-400">
-                  <Star size={9} className="fill-amber-400" /> you
-                </span>
-              )}
-              {c.role && <span className="ml-1.5 text-xs text-slate-500">{c.role}</span>}
-              <span className="ml-2 text-xs text-slate-500">
-                {c.payout_type === 'percentage' ? `${c.payout_value}% of contract` : fmtCurrency(c.payout_value, currency)}
-                {' → '}<span className="text-amber-400">{fmtCurrency(calc, currency)}</span>
+      {(crew as any[]).map((c: any) => (
+        <div key={c.id} className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 ${c.crew_member_id === playerCrewMemberId ? 'bg-amber-900/15' : 'bg-[#0f1629]'}`}>
+          <div>
+            <span className="text-slate-200 font-medium">{c.member_name}</span>
+            {c.crew_member_id === playerCrewMemberId && (
+              <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs px-1 py-0.5 rounded bg-amber-500/20 text-amber-400">
+                <Star size={9} className="fill-amber-400" /> you
               </span>
-            </div>
-            <div className="flex items-center gap-1">
-              {c.payout_settled
-                ? <span className="text-emerald-400 text-xs mr-1">✓ {fmtCurrency(c.actual_payout, currency)}</span>
-                : isShared
-                  ? <span className="text-xs text-slate-500 mr-1">game auto-pays</span>
-                  : <Button size="sm" variant="secondary" onClick={() => settleCrew.mutate({ rowId: c.id, amount: calc })}>
-                      <CheckCircle size={11} /> Settle
-                    </Button>
-              }
-              <Button size="sm" variant="danger" onClick={() => removeCrew.mutate(c.id)}><Trash2 size={11} /></Button>
-            </div>
+            )}
+            {c.role && <span className="ml-1.5 text-xs text-slate-500">{c.role}</span>}
           </div>
-        );
-      })}
+          <div className="flex items-center gap-1">
+            {c.payout_settled
+              ? <span className="text-emerald-400 text-xs mr-1">✓ {fmtCurrency(c.actual_payout, currency)}</span>
+              : <span className="text-xs text-slate-500 mr-1">paid by the game</span>}
+            <Button size="sm" variant="danger" onClick={() => removeCrew.mutate(c.id)}><Trash2 size={11} /></Button>
+          </div>
+        </div>
+      ))}
 
       {/* Add from run crew pool */}
       <div className="flex gap-2 flex-wrap pt-1">
-        <select
-          className="text-xs"
-          value={addForm.crewMemberId}
-          onChange={e => setAddForm(f => ({ ...f, crewMemberId: e.target.value }))}
-        >
+        <select className="text-xs" value={crewMemberId} onChange={e => setCrewMemberId(e.target.value)}>
           <option value="">Add from run crew…</option>
           {runCrew.map((m: any) => (
             <option key={m.id} value={m.crew_member_id}>{m.member_name}</option>
           ))}
         </select>
-        <select
-          className="text-xs w-32"
-          value={addForm.payoutType}
-          onChange={e => setAddForm(f => ({ ...f, payoutType: e.target.value }))}
-        >
-          <option value="percentage">% of contract</option>
-          <option value="fixed">Fixed amount</option>
-        </select>
-        <input
-          type="number"
-          className="text-xs w-20"
-          placeholder={addForm.payoutType === 'percentage' ? '% share' : 'Amount'}
-          value={addForm.payoutValue}
-          onChange={e => setAddForm(f => ({ ...f, payoutValue: e.target.value }))}
-        />
         <SubmitButton size="sm" variant="secondary" problem={!runCrew.length
           ? "Nobody is on this run yet. Add them on the run's Crew tab first."
-          : addForm.crewMemberId ? null : 'Choose a crew member.'} disabled={addCrew.isPending} onSubmit={() => {
-          addCrew.mutate({
-            crewMemberId: Number(addForm.crewMemberId),
-            payoutType: addForm.payoutType,
-            payoutValue: Number(addForm.payoutValue) || 0,
-          }, { onSuccess: () => setAddForm({ crewMemberId: '', payoutType: 'percentage', payoutValue: '' }) });
+          : crewMemberId ? null : 'Choose a crew member.'} disabled={addCrew.isPending} onSubmit={() => {
+          addCrew.mutate({ crewMemberId: Number(crewMemberId) }, { onSuccess: () => setCrewMemberId('') });
         }}><Plus size={11} /> Add</SubmitButton>
       </div>
     </div>
@@ -2370,6 +2272,7 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
       {/* Add contract form */}
       <Card>
         <CardHeader><CardTitle>Add Contract</CardTitle></CardHeader>
+        <GamePaysNote />
         <datalist id="contract-clients">
           {(clientSuggestions as string[]).map(name => <option key={name} value={name} />)}
         </datalist>
@@ -2396,7 +2299,7 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
                 onChange={e => setForm(f => ({ ...f, isShared: e.target.checked }))}
               />
               <span className="text-sm text-slate-300">Shared contract</span>
-              <span className="text-xs text-slate-500">(game auto-splits payout equally)</span>
+              <span className="text-xs text-slate-500">(the amount is for everyone: count only my part)</span>
             </label>
             {form.isShared && (
               <div className="flex items-center gap-2">
@@ -2500,15 +2403,9 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
               <div><p className="text-xs text-slate-500">Total</p><p className="text-emerald-400 font-semibold">{fmtCurrency(total, currency)}</p></div>
             </div>
 
-            {/* Your cut (always visible when player is defined) */}
-            <ContractYourCut
-              contractId={c.id}
-              contractTotal={total}
-              currency={currency}
-              playerCrewMemberId={playerCrewMemberId}
-              isShared={isShared}
-              sharedPlayerCount={sharedN}
-            />
+            {isShared && sharedN != null && sharedN > 0 && (
+              <ContractYourCut contractTotal={total} currency={currency} sharedPlayerCount={sharedN} />
+            )}
 
             {/* Crew section (collapsible) */}
             <div className="border-t border-[#1e2d4f] pt-2 mt-2">
@@ -2523,11 +2420,9 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
               {crewExpanded && (
                 <ContractCrewSection
                   contractId={c.id}
-                  contractTotal={total}
                   currency={currency}
                   runCrew={runCrew as any[]}
                   playerCrewMemberId={playerCrewMemberId}
-                  isShared={isShared}
                 />
               )}
             </div>
@@ -2589,6 +2484,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
   });
   const inv = () => {
     qc.invalidateQueries({ queryKey: ['salvage', runId] });
+    qc.invalidateQueries({ queryKey: ['recent-materials', 'salvage'] });
     qc.invalidateQueries({ queryKey: ['salvage-hauls'] });
     qc.invalidateQueries({ queryKey: ['inventory'] });
   };
@@ -2651,7 +2547,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                 <ChevronRight size={13} className={`shrink-0 text-slate-500 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} />
                 <span className="font-semibold text-slate-200 text-sm truncate">{h.label}</span>
                 <span className="text-xs text-orange-400 shrink-0">{totalScu.toFixed(2)} SCU</span>
-                {h.committed && <span className="text-xs text-emerald-400 shrink-0">✓ checked in{h.committed_location ? ` @ ${h.committed_location}` : ''}</span>}
+                {!!h.committed && <span className="text-xs text-emerald-400 shrink-0">✓ checked in{h.committed_location ? ` @ ${h.committed_location}` : ''}</span>}
               </button>
               <div className="flex items-center gap-1 shrink-0 ml-2">
                 {h.committed ? (
@@ -2722,8 +2618,10 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                 )}
 
                 {/* Add line */}
-                {!h.committed && (
-                  <div className="flex gap-2 flex-wrap items-center">
+                {!h.committed && (<>
+                  <RecentMaterials kind="salvage" runId={runId} value={lf.material} amountId={`salvage-scu-${h.id}`}
+                    onPick={material => setLineForm(f => ({ ...f, [h.id]: { ...lf, material } }))} />
+                  <div className="flex gap-2 mt-2 flex-wrap items-center">
                     <input
                       list="salvage-materials"
                       placeholder="Material (e.g. RMC)"
@@ -2732,6 +2630,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                       onChange={e => setLineForm(f => ({ ...f, [h.id]: { ...lf, material: e.target.value } }))}
                     />
                     <MathInput
+                      id={`salvage-scu-${h.id}`}
                       placeholder="SCU"
                       className="w-20"
                       value={lf.scu}
@@ -2744,7 +2643,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                       addLine.mutate({ haulId: h.id, d: { runId, material: lf.material, quantityScu: Number(lf.scu) } }, { onSuccess: () => setLineForm(f => ({ ...f, [h.id]: { material: '', scu: '' } })) });
                     }}><Plus size={13} /> Add</SubmitButton>
                   </div>
-                )}
+                </>)}
               </div>
             )}
           </Card>
@@ -2789,7 +2688,7 @@ function BalanceCheck({ start, latest, logged, active, currency }: {
 }
 
 // ─── Main RunDetail page ──────────────────────────────────────────────────────
-const TABS = ['overview', 'mining', 'refining', 'salvage', 'trading', 'hauling', 'crafting', 'contracts', 'expenses', 'crew'] as const;
+const TABS = ['overview', 'crew', 'mining', 'refining', 'salvage', 'trading', 'hauling', 'crafting', 'contracts', 'expenses'] as const;
 type Tab = typeof TABS[number];
 
 export function RunDetail() {
@@ -2841,20 +2740,16 @@ export function RunDetail() {
   const playerCrewMember = (allCrew as any[]).find((m: any) => m.is_player === 1);
   const playerCrewMemberId: number | null = playerCrewMember?.id ?? null;
 
-  const calcRunCrewPayout = (c: any) =>
-    c.payout_type === 'percentage' ? (r.profit * c.payout_value) / 100 : c.payout_value;
-
   const nonPlayerRunCrew = (r.crew || []).filter((c: any) => c.crew_member_id !== playerCrewMemberId);
-  const playerRunCrewEntry = playerCrewMemberId
-    ? (r.crew || []).find((c: any) => c.crew_member_id === playerCrewMemberId)
-    : null;
+  // More than one if the player left and came back
+  const playerRunCrew = (r.crew || []).filter((c: any) => c.crew_member_id === playerCrewMemberId);
 
   const otherCrewTotal = nonPlayerRunCrew.reduce(
-    (s: number, c: any) => s + calcRunCrewPayout(c), 0
+    (s: number, c: any) => s + crewAmount(c), 0
   );
-  // My net: if I have an explicit payout entry use that; otherwise take the remainder after paying others
-  const myNet = playerRunCrewEntry
-    ? calcRunCrewPayout(playerRunCrewEntry)
+  // My net: if I have an explicit payout entry use that, plus what isn't shared; otherwise take the remainder after paying others
+  const myNet = playerRunCrew.length
+    ? r.profit - r.sharedProfit + playerRunCrew.reduce((s: number, c: any) => s + crewAmount(c), 0)
     : r.profit - otherCrewTotal;
 
   const unsettledOtherCrew = nonPlayerRunCrew.filter((c: any) => !c.payout_settled);
@@ -2898,6 +2793,8 @@ export function RunDetail() {
         {r.durationHours != null && <span>Duration: <strong className="text-slate-300">{fmtDuration(r.durationHours)}</strong></span>}
       </div>
 
+      <RunSharing runId={r.id} shared={r.org_sync === 1} held={r.heldUploads} />
+
       {/* P&L summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Revenue" value={fmtCurrency(r.revenue, currency)} trend="up" />
@@ -2911,7 +2808,7 @@ export function RunDetail() {
           label={r.durationHours ? `${currency}/hr` : 'Crew'}
           value={r.durationHours
             ? fmtCurrency(Math.round(r.profit / r.durationHours), currency)
-            : `${(r.crew || []).length} member(s)`}
+            : `${(r.crew || []).filter((c: any) => !c.left_at).length} member(s)`}
           sub={r.durationHours ? fmtDuration(r.durationHours) : undefined}
         />
       </div>
@@ -3008,30 +2905,14 @@ export function RunDetail() {
                 </Card>
               ) : (
                 <Card>
-                  <CardHeader><CardTitle>Crew ({(r.crew || []).length})</CardTitle></CardHeader>
-                  {(r.crew || []).length === 0 ? (
-                    <p className="text-sm text-slate-500">No crew assigned.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {(r.crew || []).map((c: any) => (
-                        <div key={c.id} className="flex items-center justify-between rounded-lg bg-[#0f1629] px-3 py-2">
-                          <div>
-                            <span className="text-sm font-medium text-slate-200">{c.member_name}</span>
-                            {c.role && <span className="ml-2 text-xs text-slate-500">{c.role}</span>}
-                          </div>
-                          <span className="text-xs text-amber-400">
-                            {c.payout_type === 'percentage' ? `${c.payout_value}%` : fmtCurrency(c.payout_value, currency)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <p className="text-xs text-slate-600 mt-3 pt-2 border-t border-[#1e2d4f]">
+                  <CardHeader><CardTitle>My Earnings</CardTitle></CardHeader>
+                  <p className="text-sm text-slate-500">
                     <Link to="/crew" className="text-blue-500 hover:text-blue-400">Mark yourself on the Crew page</Link> to see your personal earnings.
                   </p>
                 </Card>
               )}
             </div>
+            <RunCrewCard run={r} playerCrewMemberId={playerCrewMemberId} onManage={() => setTab('crew')} />
           </div>
         )}
         {tab === 'mining' && <MiningPanel runId={runId} currency={currency} />}
@@ -3047,7 +2928,7 @@ export function RunDetail() {
           </div>
         )}
         {tab === 'expenses' && <ExpensesPanel runId={runId} currency={currency} />}
-        {tab === 'crew' && <CrewPanel runId={runId} currency={currency} profit={r.profit} playerCrewMemberId={playerCrewMemberId} />}
+        {tab === 'crew' && <RunCrewPanel run={r} playerCrewMemberId={playerCrewMemberId} />}
       </div>
 
       {deleteOpen && <DeleteRunModal run={r} onClose={() => setDeleteOpen(false)} onDeleted={() => navigate('/runs')} />}

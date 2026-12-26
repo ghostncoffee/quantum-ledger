@@ -33,7 +33,7 @@ export function TelemetrySettings({ settings }: { settings: any }) {
     },
   });
   const statusText = state === 'connected' && testVersion
-    ? `Connected to ${testVersion}, a test version. Its balance and location aren't used.`
+    ? `Connected to ${testVersion}, a test version. Nothing from it is used.`
     : STATUS_TEXT[state];
   const isProblem = state === 'bad_passphrase' || state === 'error';
 
@@ -41,7 +41,7 @@ export function TelemetrySettings({ settings }: { settings: any }) {
     <SettingsSection
       title="Game telemetry"
       isOn={savedEnabled}
-      description="Read your aUEC balance and location from Star Citizen while you play, to fill in locations and track what each run earns and spends."
+      description="Read your aUEC balance, location and ship from Star Citizen while you play, to fill in locations, track what each run earns and spends, and offer to start mining and salvage runs."
       toggle={{ label: 'Read telemetry from the game', checked: enabled, onChange: setEnabled }}
       onSave={() => save.mutate()}
       saving={save.isPending}

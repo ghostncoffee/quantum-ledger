@@ -12,21 +12,21 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 |---|---|
 | **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
-| **Mining** | Ore bags, per-ore quality lines, check-in at stations |
-| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
-| **Salvaging** | Haul tracking, commit hauls to stations |
-| **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
+| **Mining** | Ore bags, per-ore quality lines, check-in at stations. Buttons fill in the ores you logged most recently |
+| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory, [which method and station paid off best](#refinery-comparison) |
+| **Salvaging** | Haul tracking, commit hauls to stations. Buttons fill in the materials you logged most recently |
+| **Trading** | Buy and sell by boxes × SCU, cost tracking, auto-adds to inventory until sold. Fills itself in from the [game log](#game-log) while you trade |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
-| **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
+| **Contracts** | Client contracts with the payout you received, plus missions read from the game log |
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
-| **Inventory** | Unified view of everything you own — auto-populated from all modules |
+| **Inventory** | Unified view of everything you own — auto-populated from all modules, with what it would sell for today and the best place to sell it all |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
-| **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
+| **Crew** | Members, roles, payout percentages, earnings history. Percentages leave out contract payments, because the game already splits those. Crew can join or leave during a run, and their percentage then counts for the time they were aboard, unless you give them the full share. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
-| **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
-| **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
+| **Game Log** | Reads blueprints, missions and cargo trades from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
+| **Game Telemetry** | Optionally read your balance, location and ship from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
 | **Org** | With org sync on: your org's ships and blueprints by category, and who has them |
 
@@ -56,7 +56,7 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 >
-> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-5.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-6.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
 
 ### Back up and restore
 
@@ -91,7 +91,7 @@ When a new version is out, the app shows a notice. Nothing is downloaded or inst
 | You use | What happens |
 |---|---|
 | Windows installer | **Update now** downloads the new version, installs it and opens the app again. If you installed it for all users, Windows asks for permission first |
-| Windows portable, Linux AppImage | **Update now** replaces the file you open, so shortcuts keep working. It also keeps its name, even if that has the old version number in it. The version you have is on the **About** page |
+| Windows portable, Linux AppImage | **Update now** replaces the file you open and puts the new version number in its name. See [the file's name](#the-portable-files-name) |
 | Linux `.deb`, macOS | **Download** gets the right file for your computer. Close the app and install it as before. The app can't do this part itself: a `.deb` needs an administrator, and macOS only allows it for signed apps |
 
 After the download the app counts down 10 seconds before it restarts, and you can choose **Not now**. It doesn't restart by itself while a run is active or you are filling something in. An update you put off is installed when you close the app.
@@ -99,6 +99,13 @@ After the download the app counts down 10 seconds before it restarts, and you ca
 The app only installs files from [this project's releases](https://github.com/ghostncoffee/quantum-ledger/releases), over an encrypted connection, and only if the file's SHA-256 matches the one GitHub lists for it. That protects against a damaged or swapped download. The files aren't signed, so it doesn't protect you if someone takes over the project's GitHub account and publishes a release there.
 
 Version 2.0 only links to the download, so update from it by hand once.
+
+#### The portable file's name
+
+- **A name you chose yourself stays.** Only a file that still has the name it was downloaded with, such as `Quantum.Ledger-2.3.0-Portable-x64.exe`, gets the new version number.
+- **Your shortcuts follow:** on Windows those on your desktop, in your Start menu (also in its Startup folder) and on the taskbar, and on Linux your own menu, desktop and autostart entries.
+- **Anything else that opens the file must be pointed to the new name,** for example Steam, a Stream Deck or Task Scheduler. To avoid that, give the file a name of your own, such as `Quantum Ledger.exe`.
+- If an update to 2.3 or earlier left the old number in the name, the app corrects it the next time you close it.
 
 To find out, the app asks GitHub for the newest release when it starts and once a day while it is open. It sends nothing about you or your data, also when it downloads an update. As with any website, GitHub sees your IP address. Without internet the app works as usual and tries again later. To turn the check off, untick **Settings → New versions → Tell me when a new version is out**.
 
@@ -154,15 +161,15 @@ Output lands in `release/`. The pipeline:
 
 ## Game log
 
-The app watches Star Citizen's `Game.log` and saves the blueprints you receive and the missions you accept. Missions are listed on the **Contracts** page.
+The app watches Star Citizen's `Game.log` and saves the blueprints you receive, the missions you accept and the cargo you buy and sell. Missions are listed on the **Contracts** page.
 
 - It checks the usual install folder. If yours is elsewhere, set it in **Settings → Game log**.
 - Only LIVE is tracked. The app reads which version is running from the log itself, not from the folder name, so you can rename your LIVE folder to try PTU, EPTU or another test version. While you do, the app says that nothing is being saved.
 - A log that doesn't say which version wrote it is skipped too, and the app tells you.
 - The game keeps its old logs in a `logbackups` folder. The app finds them when it starts and when you change the location in Settings, and adds the blueprints in them. Each log is read once.
-  - Only blueprints are added this way. Old missions can also add income to Accounting, so those are left for you to import.
+  - Only blueprints are added this way. Old missions and trades can also change your totals, so those are left for you to import.
   - If you lost blueprints in a game wipe, enter it in **Settings → Wipe…** to clear the ones from before it.
-- To read old missions too, or logs you keep elsewhere, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
+- To read old missions and trades too, or logs you keep elsewhere, use **Import older logs** on Contracts or **Import Game.log** on Blueprints and choose a folder. Reading the same log twice adds nothing.
 - A blueprint you remove stays removed when the app reads logs by itself. Importing a log yourself brings it back.
 - A mission's payout is added to your income in **Accounting** when it clearly belongs to that mission.
   - A mission that finishes while one run is going on is linked to that run, and its payout counts in the run's profit. If several runs were going on, or none, you choose: use **Link to run** on Contracts, or the run's **Contracts** tab.
@@ -172,6 +179,14 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
   - A payout that could belong to several missions, or to none, is listed above the missions for you to add or leave out.
   - If you may have logged the same money by hand, the payout is shown but not added. That is the case for the same amount within about a day, or a contract or haul in a run that was going on at the time.
   - Payouts from test versions or from before your last full wipe are left out, and payouts from the log or your balance are never sent to the org server.
+- Cargo you buy or sell at a commodity terminal is added to your trading run, with the commodity, SCU, price and place. It takes a few seconds, because the terminal can still refuse the trade.
+  - This happens by itself when one run is going on and it is a trading run. Otherwise you choose: use **Add to this run** on the run's **Trading** tab, or **Add to run** on the **Trading** page. Until then the trade doesn't count in your totals.
+  - A sale is taken from the cargo of that commodity on the run, oldest first.
+  - If you may have entered the same trade by hand, it is listed but not added. That is the case for the same amount, or the same commodity bought or sold on that run.
+  - The place comes from [Game Telemetry](#game-telemetry-optional) if you have it on. Otherwise it is where you last opened your inventory, or empty if you travelled since.
+  - The log only says when a terminal refused a trade, never that it went through. If a trade is listed that didn't happen, use **Take off this run**.
+  - Loose items are logged without their SCU, so the app asks you for it.
+  - Trades from test versions or from before your last full wipe are left out.
 - The game doesn't always log how a mission ended, for example after a crash. Such a mission stays active until you remove it.
 
 ---
@@ -190,6 +205,18 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 - **Excel:** open the file. The app picks the signs your computer uses, such as semicolons and a decimal comma with Dutch settings. For another computer, change **Number format** first.
 - **Google Sheets:** use **File → Import**. If amounts look wrong, choose the number format of the sheet's own country (**File → Settings → Locale**).
 - Text that starts with `=`, `+`, `-` or `@` gets a `'` in front, so that it can't run as a formula.
+
+---
+
+## Refinery comparison
+
+**What paid off best** on the **Refining** page compares refining methods and stations, from your own finished jobs. Jobs from a run's Refining tab count too.
+
+- **Against average** is what the refined material is worth after refining costs, next to your average for the same ore. A method you only use for valuable ore doesn't win because of that. An ore you always refine the same way can't be compared, so it is left out of this column.
+- Every ore has one price: what you got for it on average when you sold it with **Sell** on its refinery job, or else the best price on [UEX](#sell-prices). So one good sale doesn't make a station look better.
+- A job without a refining cost only counts for the yield and time, because it would look better than it was. Enter the cost and the amount you really got to include it.
+- A few jobs can give a wrong picture. **Refined** shows how much each result is based on.
+- Stations are compared by the name you gave them, so `ARC-L1` and `ARC-L1 Wide Forest` are listed apart. Pick one from the suggestions to keep them together.
 
 ---
 
@@ -258,6 +285,9 @@ The app can optionally sync activity to a self-hosted **Quantum Org Server** run
 - Each checked-in mining bag or salvage haul, delivered haul, completed contract and finished refining job is uploaded immediately in the background.
 - Mining, salvage and refining uploads leave out where you checked in or refined. Hauls include the pickup, drop-off and notes you typed.
 - Your blueprint catalogue and vehicle hangar are pushed on every change.
+- **Share with org** on a run's page decides whether the org gets what you log on that run. It is on for every run unless you turn it off there or when you start the run. While it is off, the app keeps back what would have been sent, and sends it if you turn it on later. What was sent before stays on the server. Blueprints and ships don't belong to a run, so they are still shared.
+- If a refinery job has ore from several runs, only the part from shared runs is sent.
+- Your org can choose not to collect runs and earnings, blueprints or ships. The app asks the server and doesn't send those. **Settings → Org sync** says which. Your own data stays in the app. This needs version 2.3 of the org server.
 - Anyone with access to the org's server can see what you share, and members see your ships and blueprints on the **Org** page of their app. If your org uses the Discord bot, your handle, totals, rankings, blueprints and ships can also appear in Discord.
 - The server keeps sessions for 90 days unless your org changes that, and its activity feed for 30 days. All-time totals, blueprints and ships stay until you [leave the org](#leave-your-org) or an officer deletes your data. Turning org sync off stops new uploads but doesn't remove what was already sent.
 - **Hide who owns which ship** sends your ships under a random code instead of your handle, and without their nicknames. While you or anyone else in the org has it on, the server hides the owner of every ship, and only shows how many of each the org has. Whoever runs the server could still work out who sent what. The ships sent under the code are removed when you turn it or org sync off, or a month after the app last reached the server. It needs version 2.1 of the org server.
@@ -295,7 +325,7 @@ See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how or
 
 ## Game telemetry (optional)
 
-The app can read your aUEC balance and current location from Star Citizen's local Telemetry API while you play. It is off by default.
+The app can read your aUEC balance, current location and ship from Star Citizen's local Telemetry API while you play, and whether you are mining or salvaging. It is off by default.
 
 To turn it on:
 
@@ -306,14 +336,17 @@ What it does:
 
 - Fills in your current location on runs, check-ins, purchases and sales. Anything you type yourself is kept.
 - Records your balance when a run starts and ends, and compares the change with what the run has logged.
-- Asks about money that moves during an active run, so you can log it as an expense.
+- Asks if you want to start a run when your seat has been in mining or salvage mode for a few seconds. The run gets your ship, your location and the time you began. **Change first…** opens the form to change them or add crew. After **Ignore**, it asks again once you've taken a break of half an hour. It doesn't ask during a run of that type, or a mixed one.
+- Asks about money that moves during an active run, so you can log it as an expense. **Ignore** records nothing: the message goes away, and the change is no longer listed under **Add Entry**.
 - Lists recent balance changes in **Accounting → Add Entry**, in or outside a run. Picking one fills in the type, amount, place and date.
 - Fills in the payout of a mission from the [game log](#game-log) when your balance rises right after it ends.
 
 What it doesn't do:
 
 - The API gives only the total balance, so the app can't tell what you bought. Changes made while the app or the connection is off show up in the run's balance check, but not as a prompt.
-- It doesn't use the balance or location from a test version such as PTU. It learns which version is running from the [game log](#game-log), so this needs the app to find your Game.log.
+- It doesn't use anything from a test version such as PTU. It learns which version is running from the [game log](#game-log), so this needs the app to find your Game.log.
+- The API doesn't say which ore or salvage you collect, or how much. You enter that yourself.
+- A ship that isn't under **Vehicles** isn't added, so the run starts without one. Mining by hand isn't noticed, because it has no seat.
 - It never sends actions to the game.
 
 **Your data:** the app connects only to the game on this computer. Run balances, balance changes and locations are saved in the local database and are never uploaded. Org sync never sends check-in or refinery locations, whether the game filled them in or you typed them. It does send the pickup and drop-off places you type on hauls. The passphrase is saved in the same database, unencrypted. Balances and changes are deleted with their run. For changes outside a run, only the newest 50 are kept. For questions or privacy concerns, [open an issue](https://github.com/ghostncoffee/Quantum-Ledger/issues).
@@ -328,10 +361,13 @@ This project is unofficial and independent. It is neither endorsed nor supported
 
 When you record a sale, or a purchase you want to sell on, the app shows where players got the best price for it, how long ago that was reported, and up to four other places. **Use** fills in the price and location. Nothing is filled in by itself, and you can always enter your own.
 
+**Inventory** shows what each item would sell for today and where, next to what it cost you. Above the list are two totals: selling everything at the best single place, and selling each item at its own best place. **Show more** lists up to four other single places.
+
+- Quantities count as SCU. Hand-mined gems such as Hadanite are counted in pieces, which UEX has no price for, so they aren't in the totals. Neither are items UEX doesn't know, such as weapons and armour, or raw ore that is still at a station.
 - The prices come from [UEX](https://uexcorp.space), where players report them. They can be outdated or wrong. A price that is a week old or more is marked, and one that nobody has reported for 30 days comes after the newer ones. The app doesn't know how much a place still wants to buy.
 - The app suggests nothing for things UEX has no price for. Refined and unrefined ore have separate prices, so write `Gold (Ore)` for the unrefined one.
-- The app downloads the whole price list when you fill in a sale, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
-- It needs no account and sends nothing about you or what you sell. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Suggest sell prices from UEX**.
+- The app downloads the whole price list when you fill in a sale, open **Inventory**, or compare refinery jobs with ore you haven't sold yet. It does so at most once every 3 hours, and keeps the list on your computer. Without internet it uses the saved list.
+- It needs no account and sends nothing about you or what you have. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Show sell prices from UEX**.
 
 ---
 

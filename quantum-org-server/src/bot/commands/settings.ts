@@ -73,6 +73,7 @@ async function show(interaction: ChatInputCommandInteraction): Promise<void> {
           `Org name: ${plain(org.clanName)}`,
           `Time zone: ${config.timeZone}`,
           `Officer role: ${config.officerRoleId ? `<@&${config.officerRoleId}>` : 'none, only people with Manage Server'}`,
+          `Collected from members: ${describeSharing(org)}`,
           `Personal tokens only: ${org.personalTokensOnly === 'true' ? 'on' : 'off'}`,
         ].join('\n'),
       },
@@ -105,6 +106,12 @@ async function changePost(interaction: ChatInputCommandInteraction): Promise<voi
     ? ` The first one comes <t:${Math.floor(Date.parse((await fetchPostSettings()).nextSummaryAt) / 1000)}:F>.`
     : '';
   await interaction.editReply(`**${name}** is on, in this channel.${next}`);
+}
+
+function describeSharing({ shareActivity, shareBlueprints, shareShips }: OrgSettings): string {
+  const on = [[shareActivity, 'runs and earnings'], [shareBlueprints, 'blueprints'], [shareShips, 'ships']]
+    .filter(([value]) => value !== 'false').map(([, name]) => name);
+  return on.join(', ') || 'nothing';
 }
 
 /** Members can ask for this too, and the fleet stays anonymous while anyone does. */

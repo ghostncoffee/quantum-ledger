@@ -129,18 +129,44 @@ export async function testClanConnection(
   return { ok: true, serverId: health.serverId, orgName: String(health.clanName ?? "your org's server") };
 }
 
+/** What the org collects from its members. Servers before 2.3 can't turn any of it off. */
+export interface OrgSharing { activity: boolean; blueprints: boolean; ships: boolean }
+const SHARE_ALL: OrgSharing = { activity: true, blueprints: true, ships: true };
+let orgSharing: { serverUrl: string; sharing: OrgSharing } | null = null;
+
+/** As far as this server said since the app started. */
+const knownSharing = ({ serverUrl }: Pick<ClanSyncConfig, 'serverUrl'>): OrgSharing | null =>
+  (orgSharing?.serverUrl === serverUrl ? orgSharing.sharing : null);
+
+/** What the org collects, or null while org sync is off. Asks the server nothing. */
+export async function currentSharing(): Promise<OrgSharing | null> {
+  const config = await loadClanSyncConfig();
+  return config && (knownSharing(config) ?? SHARE_ALL);
+}
+
 /**
- * What members may see of the server's settings. This also tells the version of a server that doesn't
- * say it. 'missing' is a server without settings.
+ * What members may see of the server's settings, including what the org collects. This also tells
+ * the version of a server that doesn't say it. 'missing' is a server without settings.
  */
 async function askSettings({ serverUrl, authToken }: Pick<ClanSyncConfig, 'serverUrl' | 'authToken'>): Promise<Record<string, any> | 'missing' | 'failed'> {
   try {
     const url = `${serverUrl}/api/settings`;
     const res = await fetch(url, { headers: { Authorization: `Bearer ${authToken}` }, signal: AbortSignal.timeout(15_000) });
-    if (res.status === 404) return 'missing';
+    if (res.status === 404) {
+      orgSharing = { serverUrl, sharing: SHARE_ALL };
+      return 'missing';
+    }
     const settings: any = res.ok ? await res.json() : null;
     if (!settings || typeof settings !== 'object') return 'failed';
     noteSettings(url, res.headers, settings);
+    orgSharing = {
+      serverUrl,
+      sharing: {
+        activity: settings.shareActivity !== 'false',
+        blueprints: settings.shareBlueprints !== 'false',
+        ships: settings.shareShips !== 'false',
+      },
+    };
     return settings;
   } catch {
     return 'failed';
@@ -250,17 +276,29 @@ export async function fetchClanMembers(): Promise<any[] | null> {
 // server being away and an app restart. The server ignores a session it already has.
 // One that the server refuses is set aside, unless both have the same version, because an update of
 // either may be all it takes. `refused_by` says between which versions that was.
+// What is logged on a run that isn't shared is held back here, and only sent once the player shares the run.
+
+const PRIVATE_RUNS = 'SELECT id FROM runs WHERE org_sync = 0';
+/** SQL for the uploads that are held back. Anything without a run is never one of them. */
+const HELD = `(run_id IS NOT NULL AND run_id IN (${PRIVATE_RUNS}))`;
 
 const BLUEPRINTS_PER_UPLOAD = 1000;
 
+/** The run that something was logged on, and which bag, haul or contract it is, such as "salvage:3". */
+export interface UploadSource { runId?: number | null; entry?: string | null }
+
 /** Saves uploads and sends them with anything else that is waiting. Never throws. No-ops when clan sync isn't configured. */
-async function queueUploads(kind: 'session' | 'blueprint', payloads: object[]): Promise<void> {
+async function queueUploads(kind: 'session' | 'blueprint', payloads: object[], { runId = null, entry = null }: UploadSource = {}): Promise<void> {
   try {
     if (payloads.length === 0 || !await loadClanSyncConfig()) return;
-    await db.batch(payloads.map(payload => ({
-      sql: 'INSERT INTO unsent_uploads (kind, payload) VALUES (?, ?)',
-      args: [kind, JSON.stringify(payload)],
-    })));
+    await db.batch([
+      // Checked in again after a correction: only the last one counts.
+      ...(entry ? [{ sql: `DELETE FROM unsent_uploads WHERE entry = ? AND ${HELD}`, args: [entry] }] : []),
+      ...payloads.map(payload => ({
+        sql: 'INSERT INTO unsent_uploads (kind, payload, run_id, entry) VALUES (?, ?, ?, ?)',
+        args: [kind, JSON.stringify(payload), runId, entry],
+      })),
+    ]);
   } catch (err) {
     console.error(`[clan-sync] could not queue ${kind} upload`, err);
     return;
@@ -268,8 +306,27 @@ async function queueUploads(kind: 'session' | 'blueprint', payloads: object[]): 
   await flushUploads();
 }
 
-/** Sends a completed activity session to the clan server, now or once it is reachable. */
-export const syncSession = (session: SessionUpload): Promise<void> => queueUploads('session', [session]);
+/** Sends a completed activity session to the clan server, now or once it is reachable. If its run isn't shared, only once it is. */
+export const syncSession = (session: SessionUpload, source?: UploadSource): Promise<void> => queueUploads('session', [session], source);
+
+/** Call when the player deletes or takes back something, so that sharing its run later doesn't send it. `entry` can end in a *. */
+export const dropHeld = (entry: string) => db.run(`DELETE FROM unsent_uploads WHERE entry GLOB ? AND ${HELD}`, [entry]);
+
+/** How many entries of this run are held back. */
+export const countHeld = async (runId: number): Promise<number> =>
+  Number((await db.get(`SELECT COUNT(*) AS n FROM unsent_uploads WHERE run_id = ? AND ${HELD}`, [runId])).n);
+
+/** For when the run is deleted. */
+export const dropHeldOfRun = (runId: number) => ({ sql: `DELETE FROM unsent_uploads WHERE run_id = ? AND ${HELD}`, args: [runId] });
+
+/**
+ * For when all runs are replaced by those of a backup, where a run's number can belong to another run.
+ * What was held back must not be sent because of that. The rest was on its way already.
+ */
+export const forgetRunsOfUploads = [
+  { sql: `DELETE FROM main.unsent_uploads WHERE ${HELD.replace('FROM runs', 'FROM main.runs')}`, args: [] },
+  { sql: 'UPDATE main.unsent_uploads SET run_id = NULL, entry = NULL', args: [] },
+];
 
 /** Sends blueprints to the clan server's blueprint index, now or once it is reachable. */
 export const syncBlueprintsBatch = (blueprints: BlueprintSyncEntry[]): Promise<void> =>
@@ -289,9 +346,18 @@ export const forgetUnsentUploads = () => db.run('DELETE FROM unsent_uploads');
 
 /** Stops at the first failure, so a server that is away gets one request per try. Returns false when it has to be tried again. */
 async function sendUnsentUploads(config: ClanSyncConfig): Promise<boolean> {
-  const waiting = await db.all('SELECT id, kind, payload, refused_by FROM unsent_uploads ORDER BY id');
-  // Whether to try those again depends on the server's version, which isn't known yet after a restart.
-  if (waiting.some(r => r.refused_by) && serverVersion(config.serverUrl) === null && await askSettings(config) === 'failed') return false;
+  let waiting = await db.all(`SELECT id, kind, payload, refused_by FROM unsent_uploads WHERE NOT ${HELD} ORDER BY id`);
+  if (waiting.length === 0) return true;
+  const isCollected = (kind: string) => knownSharing(config)?.[kind === 'session' ? 'activity' : 'blueprints'];
+  // Whether to try refused ones again depends on the server's version, which isn't known yet after a restart.
+  // What the org doesn't collect is dropped, but only after asking whether that is still so.
+  const isUnsure = (waiting.some(r => r.refused_by) && serverVersion(config.serverUrl) === null) || waiting.some(r => !isCollected(r.kind));
+  if (isUnsure && await askSettings(config) === 'failed') return false;
+  const unwanted = waiting.filter(r => !isCollected(r.kind));
+  if (unwanted.length) {
+    await db.run('DELETE FROM unsent_uploads WHERE id IN (SELECT value FROM json_each(?))', [JSON.stringify(unwanted.map(r => r.id))]);
+    waiting = waiting.filter(r => isCollected(r.kind));
+  }
   const rows = waiting.filter(r => r.refused_by !== versionPair(config.serverUrl));
   const send = async (batch: any[], push: () => Promise<UploadResult>): Promise<boolean> => {
     const result = await push();
@@ -311,6 +377,8 @@ async function sendUnsentUploads(config: ClanSyncConfig): Promise<boolean> {
     if (!await send(batch, () => pushBlueprints(config, batch.map(r => JSON.parse(r.payload))))) return false;
   }
   for (const row of rows.filter(r => r.kind === 'session')) {
+    // The player may have stopped sharing its run while the ones before it were sent.
+    if (!await db.get(`SELECT 1 AS yes FROM unsent_uploads WHERE id = ? AND NOT ${HELD}`, [row.id])) continue;
     if (!await send([row], () => upload(config, 'session', JSON.parse(row.payload)))) return false;
   }
   return true;
@@ -390,6 +458,8 @@ async function withdrawFleetCode(config: ClanSyncConfig): Promise<boolean> {
 async function shareShips(config: ClanSyncConfig, ships: HangarShip[]): Promise<UploadResult> {
   const outcome = (result: Awaited<ReturnType<typeof pushHangar>>): UploadResult =>
     (result === 'waiting' ? 'sent' : result === 'forbidden' ? 'failed' : result);
+  // Still sends an empty list, because that is how officers get to see a new member who waits for approval.
+  if (knownSharing(config)?.ships === false) ships = [];
   if (!await wantsAnonymousFleet()) {
     // First, so that the ships don't count twice.
     if (!await withdrawFleetCode(config)) return 'failed';
@@ -518,7 +588,8 @@ async function checkOrgWipe(config: ClanSyncConfig): Promise<boolean> {
   if (known?.id === wipe?.id) return true;
 
   const gameId = await starCitizenId();
-  const blueprints = await db.all(
+  // The server has a new id once it collects them again, so nothing is missed.
+  const blueprints = knownSharing(config)?.blueprints === false ? [] : await db.all(
     'SELECT product_name, mission_trigger, MAX(discovered_at) AS discovered_at FROM blueprints WHERE game_id = ? GROUP BY product_name',
     [gameId]) as BlueprintSyncEntry[];
   for (let i = 0; i < blueprints.length; i += BLUEPRINTS_PER_UPLOAD) {
@@ -653,7 +724,7 @@ export function stopUploadRetry(): void {
 export async function orgVersionNotice(): Promise<VersionNotice | null> {
   const config = await loadClanSyncConfig();
   if (!config) return null;
-  const refused = Number((await db.get('SELECT COUNT(*) AS n FROM unsent_uploads WHERE refused_by IS NOT NULL')).n);
+  const refused = Number((await db.get(`SELECT COUNT(*) AS n FROM unsent_uploads WHERE refused_by IS NOT NULL AND NOT ${HELD}`)).n);
   const hiddenShips = await wantsAnonymousFleet();
   const ships = !(hiddenShips && isServerBefore(config.serverUrl, '2.1')) && await setting(HANGAR_REFUSED_KEY) ? 1 : 0;
   return versionNotice(config.serverUrl, { refused: refused + ships, hiddenShips });
@@ -718,6 +789,7 @@ async function forgetOrg(): Promise<void> {
 
 /** Clears what was fetched from the org, so that the next one doesn't show it. */
 function forgetOrgData(): void {
+  orgSharing = null;
   blueprintsCache = null;
 }
 
