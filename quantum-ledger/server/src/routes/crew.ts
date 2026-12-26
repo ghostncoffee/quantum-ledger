@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { crewPayout } from '../lib/crewShare';
 import { MISSION_INCOME } from '../lib/payouts';
 import { LIST_COSTS, LIST_JOINS, LIST_SALES } from '../lib/totals';
 
@@ -60,9 +61,9 @@ router.get('/:id/history', async (req, res) => {
     const runCrewRows = await db.all(`
       SELECT
         rc.id, rc.run_id, rc.role, rc.payout_type, rc.payout_value,
-        rc.payout_settled, rc.actual_payout,
+        rc.payout_settled, rc.actual_payout, rc.joined_at, rc.left_at, rc.full_share,
         r.title as run_title, r.type as run_type, r.status as run_status,
-        r.created_at as run_created_at, r.started_at,
+        r.created_at as run_created_at, r.started_at, r.ended_at,
         g.name as game_name, g.currency,
         ${LIST_SALES}
           + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
@@ -100,9 +101,7 @@ router.get('/:id/history', async (req, res) => {
 
     const runCrew = (runCrewRows as any[]).map((rc: any) => ({
       ...rc,
-      calculated_payout: rc.payout_type === 'percentage'
-        ? (rc.run_profit * rc.payout_value) / 100
-        : rc.payout_value,
+      calculated_payout: crewPayout(rc, rc, rc.run_profit),
     }));
 
     const contractCrew = (contractCrewRows as any[]).map((cc: any) => {

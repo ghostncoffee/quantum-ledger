@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { crewPayout, staysOverlap, timeAboard } from '../lib/crewShare';
 import { MISSION_INCOME } from '../lib/payouts';
 import { LIST_COSTS, LIST_JOINS, LIST_SALES, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
 import { parseTime } from '../lib/time';
@@ -38,7 +39,7 @@ router.get('/', async (req, res) => {
           + ${MISSION_INCOME('r.id')}
           as total_revenue,
         ${LIST_COSTS} as total_expenses,
-        (SELECT COUNT(*) FROM run_crew WHERE run_id = r.id) as crew_count,
+        (SELECT COUNT(DISTINCT crew_member_id) FROM run_crew WHERE run_id = r.id) as crew_count,
         CASE
           WHEN r.started_at IS NOT NULL AND r.ended_at IS NOT NULL
           THEN ROUND((julianday(r.ended_at) - julianday(r.started_at)) * 24, 2)
@@ -70,7 +71,7 @@ router.get('/:id', async (req, res) => {
     `, [req.params.id]);
     if (!run) return res.status(404).json({ error: 'not found' });
 
-    const crew = await db.all(`
+    const crewRows = await db.all(`
       SELECT rc.*, cm.name as member_name, cm.game_handle
       FROM run_crew rc
       JOIN crew_members cm ON rc.crew_member_id = cm.id
@@ -100,6 +101,11 @@ router.get('/:id', async (req, res) => {
     const { cargoCost } = await db.get(
       'SELECT COALESCE(SUM(total_cost), 0) AS cargoCost FROM trading_entries WHERE run_id = ?', [req.params.id]);
     const profit = revenue - costs;
+    const crew = crewRows.map(c => ({
+      ...c,
+      time_aboard: timeAboard(c, run),
+      calculated_payout: crewPayout(c, run, profit),
+    }));
 
     // What the player's balance should have moved by, for comparison with the game's own figure.
     // Ore is often refined and sold on the Refining page after the run, when its end balance is already known.
@@ -210,6 +216,23 @@ router.delete('/:id', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+/** Why someone can't be on a run at these times, or null when they can. */
+async function stayProblem(
+  runId: string, crewMemberId: number, stay: { joined_at: string | null; left_at: string | null }, rowId?: string,
+): Promise<string | null> {
+  const [from, to] = [stay.joined_at, stay.left_at].map(t => (t == null ? null : parseTime(String(t))));
+  if (Number.isNaN(from) || Number.isNaN(to)) return 'Enter a valid date and time.';
+  if (from != null && to != null && to < from) return 'The time they left must be after the time they joined.';
+  const others = await db.all(
+    `SELECT rc.joined_at, rc.left_at, cm.name FROM run_crew rc JOIN crew_members cm ON cm.id = rc.crew_member_id
+     WHERE rc.run_id = ? AND rc.crew_member_id = ? AND rc.id <> ?`, [runId, crewMemberId, rowId ?? 0]);
+  const clash = others.find(o => staysOverlap(o, stay));
+  if (!clash) return null;
+  return clash.left_at
+    ? `${clash.name} was on this run before. Change the times of that entry, or add them from now.`
+    : `${clash.name} is already in the crew of this run.`;
+}
+
 router.get('/:id/crew', async (req, res) => {
   try {
     const rows = await db.all(`
@@ -223,29 +246,46 @@ router.get('/:id/crew', async (req, res) => {
 });
 
 router.post('/:id/crew', async (req, res) => {
-  const { crewMemberId, role, payoutType = 'percentage', payoutValue = 0 } = req.body;
+  const { crewMemberId, role, payoutType = 'percentage', payoutValue = 0, joinedAt = null } = req.body;
   if (!crewMemberId) return res.status(400).json({ error: 'crewMemberId required' });
   try {
+    const problem = await stayProblem(req.params.id, crewMemberId, { joined_at: joinedAt, left_at: null });
+    if (problem) return res.status(400).json({ error: problem });
     const result = await db.run(
-      'INSERT INTO run_crew (run_id, crew_member_id, role, payout_type, payout_value) VALUES (?, ?, ?, ?, ?)',
-      [req.params.id, crewMemberId, role ?? null, payoutType, payoutValue]
+      'INSERT INTO run_crew (run_id, crew_member_id, role, payout_type, payout_value, joined_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [req.params.id, crewMemberId, role ?? null, payoutType, payoutValue, joinedAt]
     );
     res.status(201).json({ id: result.lastInsertRowid });
   } catch (e: unknown) { routeError(res, e); }
 });
 
 router.put('/:id/crew/:crewId', async (req, res) => {
-  const { role, payoutType, payoutValue, payoutSettled, actualPayout } = req.body;
+  const { role, payoutType, payoutValue, payoutSettled, actualPayout, joinedAt, leftAt, fullShare } = req.body;
   try {
+    const row = await db.get('SELECT * FROM run_crew WHERE id = ? AND run_id = ?', [req.params.crewId, req.params.id]);
+    if (!row) return res.status(404).json({ error: 'They are no longer in the crew of this run.' });
+    // Null clears a time, and one that isn't sent stays.
+    const stay = {
+      joined_at: joinedAt === undefined ? row.joined_at : joinedAt,
+      left_at: leftAt === undefined ? row.left_at : leftAt,
+    };
+    if (joinedAt !== undefined || leftAt !== undefined) {
+      const problem = await stayProblem(req.params.id, row.crew_member_id, stay, req.params.crewId);
+      if (problem) return res.status(400).json({ error: problem });
+    }
     await db.run(`
       UPDATE run_crew SET
         role = COALESCE(?, role),
         payout_type = COALESCE(?, payout_type),
         payout_value = COALESCE(?, payout_value),
         payout_settled = COALESCE(?, payout_settled),
-        actual_payout = COALESCE(?, actual_payout)
+        actual_payout = COALESCE(?, actual_payout),
+        joined_at = ?,
+        left_at = ?,
+        full_share = COALESCE(?, full_share)
       WHERE id = ? AND run_id = ?
-    `, [role ?? null, payoutType ?? null, payoutValue ?? null, payoutSettled ?? null, actualPayout ?? null, req.params.crewId, req.params.id]);
+    `, [role ?? null, payoutType ?? null, payoutValue ?? null, payoutSettled ?? null, actualPayout ?? null,
+        stay.joined_at, stay.left_at, fullShare == null ? null : Number(Boolean(fullShare)), req.params.crewId, req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
