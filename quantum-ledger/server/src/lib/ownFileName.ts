@@ -16,7 +16,7 @@ export function renamedFile(file: string, version: string): string | null {
   return fs.existsSync(renamed) ? null : renamed;
 }
 
-/** Windows can write one folder in several ways, such as C:\\Users\\RUNNER~1 for C:\\Users\\runneradmin. */
+/** Windows can write one folder in several ways, such as C:\Users\RUNNER~1 for C:\Users\runneradmin. */
 function fullPath(file: string): string {
   let folder = path.dirname(file);
   try { folder = fs.realpathSync.native(folder); } catch { /* the folder is gone */ }
