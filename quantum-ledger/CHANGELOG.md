@@ -11,6 +11,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Crew can join and leave during a run.** A run's Overview now shows who is aboard, with **Add or remove crew**. When you add someone, choose whether they join now or were there since the start. When you remove someone, choose whether they are leaving now or shouldn't be on the run at all
   - A percentage counts for the part of the run they were aboard: 20% for half of the run comes to 10%. Fixed amounts stay whole
   - The pencil next to a name changes their role, share and times, or gives them their full percentage. Runs you already have don't change
+- **Buttons for recent ores and salvage materials.** When you log ore or salvage on a run, the six materials you logged most recently are one click away, also from earlier runs. The cursor then goes straight to the amount. Ore that you sent to a refinery before this version isn't among them, because the app didn't keep its name
 
 ### Changed
 - When the app asks about money that moved during a run, the button to skip it now says **Ignore** instead of **Already recorded** or **Dismiss**. It does the same as before: nothing is recorded, and the app doesn't ask about that amount again
@@ -20,6 +21,7 @@ All notable changes to Quantum Ledger will be documented here.
 - **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change
   - What you still owe your crew can go down, also for old runs. Shares you marked as paid stay as they are
   - A contract's own crew list shows who was on it, without shares to settle. Contracts no longer count as outstanding on a crew member's page
+- A salvage haul that isn't checked in no longer shows a stray 0 next to its SCU
 
 ## [2.2.1] — 2026-12-26
 

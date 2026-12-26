@@ -5,6 +5,7 @@ import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { NOT_WIPED } from '../lib/wipe';
 import { syncSession } from '../lib/clanSync';
+import { recentMaterials } from '../lib/recentMaterials';
 
 const router = Router();
 
@@ -78,6 +79,13 @@ router.get('/run/:runId', async (req, res) => {
       refiningJobs,
       sales: [...linkedSales, ...directSales],
     });
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// The ores to offer as buttons when logging ore on a run
+router.get('/run/:runId/recent', async (req, res) => {
+  try {
+    res.json(await recentMaterials('mining', req.params.runId));
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -318,6 +326,13 @@ router.post('/refining/sessions', async (req, res) => {
       // Grab affected bag IDs before deletion
       const affectedBags = await db.all(
         `SELECT DISTINCT bag_id FROM mining_ore_lines WHERE id IN (${ph})`,
+        allOreLineIds
+      );
+      await db.run(
+        `INSERT INTO refined_ores (game_id, material, line_id)
+         SELECT r.game_id, l.material, MAX(l.id) FROM mining_ore_lines l JOIN runs r ON r.id = l.run_id
+         WHERE l.id IN (${ph}) GROUP BY r.game_id, l.material
+         ON CONFLICT (game_id, material) DO UPDATE SET line_id = MAX(line_id, excluded.line_id)`,
         allOreLineIds
       );
       await db.run(`DELETE FROM mining_ore_lines WHERE id IN (${ph})`, allOreLineIds);

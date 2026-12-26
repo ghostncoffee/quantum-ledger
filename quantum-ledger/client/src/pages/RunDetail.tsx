@@ -7,6 +7,7 @@ import {
   blueprintsApi, runsApi, miningApi, tradingApi, salesApi, craftingApi,
   contractsApi, haulingApi, expensesApi, crewApi, inventoryApi, salvageApi,
 } from '@/lib/api';
+import { RecentMaterials } from '@/components/RecentMaterials';
 import { SellPriceHint } from '@/components/SellPriceHint';
 import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -44,7 +45,10 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
     (bags as any[]).flatMap((b: any) => (b.lines || []).map((l: any) => l.material as string).filter(Boolean))
   );
 
-  const inv = () => qc.invalidateQueries({ queryKey: ['mining', runId] });
+  const inv = () => {
+    qc.invalidateQueries({ queryKey: ['mining', runId] });
+    qc.invalidateQueries({ queryKey: ['recent-materials', 'mining'] });
+  };
 
   const addBag = useMutation({ mutationFn: (d: unknown) => miningApi.addBag(d), onSuccess: inv });
   const commitBag = useMutation({
@@ -392,6 +396,8 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                 <datalist id="sc-ores">
                   {oreDatalist.map(o => <option key={o} value={o} />)}
                 </datalist>
+                <RecentMaterials kind="mining" runId={runId} value={lf.material} amountId={`ore-scu-${bag.id}`}
+                  onPick={material => setLF(bag.id, { material })} />
                 <div className="flex gap-2 mt-2 flex-wrap items-center">
                   <input
                     list="sc-ores"
@@ -401,6 +407,7 @@ function MiningPanel({ runId, currency }: { runId: number; currency: string }) {
                     onChange={e => setLF(bag.id, { material: e.target.value })}
                   />
                   <MathInput
+                    id={`ore-scu-${bag.id}`}
                     placeholder="SCU"
                     className="w-20"
                     value={lf.scu}
@@ -2402,6 +2409,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
   });
   const inv = () => {
     qc.invalidateQueries({ queryKey: ['salvage', runId] });
+    qc.invalidateQueries({ queryKey: ['recent-materials', 'salvage'] });
     qc.invalidateQueries({ queryKey: ['salvage-hauls'] });
     qc.invalidateQueries({ queryKey: ['inventory'] });
   };
@@ -2464,7 +2472,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                 <ChevronRight size={13} className={`shrink-0 text-slate-500 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} />
                 <span className="font-semibold text-slate-200 text-sm truncate">{h.label}</span>
                 <span className="text-xs text-orange-400 shrink-0">{totalScu.toFixed(2)} SCU</span>
-                {h.committed && <span className="text-xs text-emerald-400 shrink-0">✓ checked in{h.committed_location ? ` @ ${h.committed_location}` : ''}</span>}
+                {!!h.committed && <span className="text-xs text-emerald-400 shrink-0">✓ checked in{h.committed_location ? ` @ ${h.committed_location}` : ''}</span>}
               </button>
               <div className="flex items-center gap-1 shrink-0 ml-2">
                 {h.committed ? (
@@ -2535,8 +2543,10 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                 )}
 
                 {/* Add line */}
-                {!h.committed && (
-                  <div className="flex gap-2 flex-wrap items-center">
+                {!h.committed && (<>
+                  <RecentMaterials kind="salvage" runId={runId} value={lf.material} amountId={`salvage-scu-${h.id}`}
+                    onPick={material => setLineForm(f => ({ ...f, [h.id]: { ...lf, material } }))} />
+                  <div className="flex gap-2 mt-2 flex-wrap items-center">
                     <input
                       list="salvage-materials"
                       placeholder="Material (e.g. RMC)"
@@ -2545,6 +2555,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                       onChange={e => setLineForm(f => ({ ...f, [h.id]: { ...lf, material: e.target.value } }))}
                     />
                     <MathInput
+                      id={`salvage-scu-${h.id}`}
                       placeholder="SCU"
                       className="w-20"
                       value={lf.scu}
@@ -2557,7 +2568,7 @@ function SalvagePanel({ runId, currency: _currency }: { runId: number; currency:
                       addLine.mutate({ haulId: h.id, d: { runId, material: lf.material, quantityScu: Number(lf.scu) } }, { onSuccess: () => setLineForm(f => ({ ...f, [h.id]: { material: '', scu: '' } })) });
                     }}><Plus size={13} /> Add</SubmitButton>
                   </div>
-                )}
+                </>)}
               </div>
             )}
           </Card>
