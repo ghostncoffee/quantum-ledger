@@ -53,3 +53,16 @@ export function mergeOreNames(existing: string[]): string[] {
   }
   return result;
 }
+
+/** The refining methods in the game. */
+export const REFINERY_METHODS: readonly string[] = [
+  'Cormack',
+  'Dinyx Solventation',
+  'Electrostarolysis',
+  'Ferron Exchange',
+  'Gaskin Process',
+  'Kazen Winnowing',
+  'Pyrometric Chromalysis',
+  'Thermonatic Deposition',
+  'XCR Reaction',
+];
