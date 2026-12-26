@@ -20,7 +20,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
 | **Contracts** | Client contracts with the payout you received, plus missions read from the game log |
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
-| **Inventory** | Unified view of everything you own — auto-populated from all modules |
+| **Inventory** | Unified view of everything you own — auto-populated from all modules, with what it would sell for today and the best place to sell it all |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
 | **Crew** | Members, roles, payout percentages, earnings history. Percentages leave out contract payments, because the game already splits those. Crew can join or leave during a run, and their percentage then counts for the time they were aboard, unless you give them the full share. Enter your in-game name in **Settings** and you are added yourself |
@@ -328,10 +328,13 @@ This project is unofficial and independent. It is neither endorsed nor supported
 
 When you record a sale, or a purchase you want to sell on, the app shows where players got the best price for it, how long ago that was reported, and up to four other places. **Use** fills in the price and location. Nothing is filled in by itself, and you can always enter your own.
 
+**Inventory** shows what each item would sell for today and where, next to what it cost you. Above the list are two totals: selling everything at the best single place, and selling each item at its own best place. **Show more** lists up to four other single places.
+
+- Quantities count as SCU. Hand-mined gems such as Hadanite are counted in pieces, which UEX has no price for, so they aren't in the totals. Neither are items UEX doesn't know, such as weapons and armour, or raw ore that is still at a station.
 - The prices come from [UEX](https://uexcorp.space), where players report them. They can be outdated or wrong. A price that is a week old or more is marked, and one that nobody has reported for 30 days comes after the newer ones. The app doesn't know how much a place still wants to buy.
 - The app suggests nothing for things UEX has no price for. Refined and unrefined ore have separate prices, so write `Gold (Ore)` for the unrefined one.
-- The app downloads the whole price list when you fill in a sale, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
-- It needs no account and sends nothing about you or what you sell. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Suggest sell prices from UEX**.
+- The app downloads the whole price list when you fill in a sale or open **Inventory**, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
+- It needs no account and sends nothing about you or what you have. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Show sell prices from UEX**.
 
 ---
 

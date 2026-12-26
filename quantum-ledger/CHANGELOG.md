@@ -12,10 +12,13 @@ All notable changes to Quantum Ledger will be documented here.
   - A percentage counts for the part of the run they were aboard: 20% for half of the run comes to 10%. Fixed amounts stay whole
   - The pencil next to a name changes their role, share and times, or gives them their full percentage. Runs you already have don't change
 - **Buttons for recent ores and salvage materials.** When you log ore or salvage on a run, the six materials you logged most recently are one click away, also from earlier runs. The cursor then goes straight to the amount. Ore that you sent to a refinery before this version isn't among them, because the app didn't keep its name
+- **What your inventory would sell for:** Inventory shows today's value of each item and where it sells best, from the prices players report to UEX. Above the list are the best single place to sell everything and what each item would bring at its own best place. Hand-mined gems are left out, because they are counted in pieces and UEX's prices are per SCU. To turn it off, go to **Settings → Sell prices**
 
 ### Changed
 - When the app asks about money that moved during a run, the button to skip it now says **Ignore** instead of **Already recorded** or **Dismiss**. It does the same as before: nothing is recorded, and the app doesn't ask about that amount again
 - The **Crew** tab of a run comes right after Overview. It was the last one
+- **Est. value** in Inventory is now called **Total cost**, because it comes from what you paid. The list shows an item's total and unit cost in one column
+- Sell prices also recognise `RMC` as Recycled Material Composite
 
 ### Fixed
 - **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change
