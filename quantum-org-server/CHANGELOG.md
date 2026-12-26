@@ -2,7 +2,7 @@
 
 All notable changes to Quantum Org Server will be documented here.
 
-## [Unreleased]
+## [2.2.1] — 2026-12-26
 
 ### Fixed
 - **Blueprints get their category when the server can't download the Star Citizen Wiki's list.** The dashboard, the Discord bot and the Org page in the app then showed nearly everything under Other. The categories of all blueprints known at the time of a release now come with the server, and the wiki only has to add newer ones
