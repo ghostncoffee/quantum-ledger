@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { countHeld, flushUploads } from '../lib/clanSync';
 import { crewPayout, staysOverlap, timeAboard } from '../lib/crewShare';
 import { CONTRACT_INCOME, LIST_COSTS, LIST_JOINS, LIST_SALES, profitToShare, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
 import { parseTime } from '../lib/time';
@@ -118,12 +119,12 @@ router.get('/:id', async (req, res) => {
       durationHours = Math.round((ms / 3600000) * 100) / 100;
     }
 
-    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, contractIncome, sharedProfit, durationHours, loggedChange, latestBalance });
+    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, contractIncome, sharedProfit, durationHours, loggedChange, latestBalance, heldUploads: await countHeld(run.id) });
   } catch (e: unknown) { routeError(res, e); }
 });
 
 router.post('/', async (req, res) => {
-  const { gameId, vehicleId, type, title, location, startedAt, notes, crew = [] } = req.body;
+  const { gameId, vehicleId, type, title, location, startedAt, notes, orgSync = true, crew = [] } = req.body;
   if (!gameId || !type) return res.status(400).json({ error: 'gameId and type required' });
   try {
     // Checked before the run is saved, so a refused run isn't left behind without its crew.
@@ -136,8 +137,8 @@ router.post('/', async (req, res) => {
       }
     }
     const result = await db.run(
-      'INSERT INTO runs (game_id, vehicle_id, type, title, location, started_at, notes, start_balance) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [gameId, vehicleId ?? null, type, title ?? null, location ?? null, startedAt ?? new Date().toISOString(), notes ?? null, await startBalance(gameId, startedAt)]
+      'INSERT INTO runs (game_id, vehicle_id, type, title, location, started_at, notes, start_balance, org_sync) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [gameId, vehicleId ?? null, type, title ?? null, location ?? null, startedAt ?? new Date().toISOString(), notes ?? null, await startBalance(gameId, startedAt), orgSync ? 1 : 0]
     );
     const runId = result.lastInsertRowid;
 
@@ -153,7 +154,7 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const { vehicleId, status, title, location, startedAt, endedAt, notes } = req.body;
+  const { vehicleId, status, title, location, startedAt, endedAt, notes, orgSync } = req.body;
   try {
     await db.run(`
       UPDATE runs SET
@@ -164,9 +165,11 @@ router.put('/:id', async (req, res) => {
         started_at = COALESCE(?, started_at),
         ended_at = COALESCE(?, ended_at),
         notes = COALESCE(?, notes),
+        org_sync = COALESCE(?, org_sync),
         end_balance = CASE WHEN ? = 'active' THEN NULL ELSE end_balance END
       WHERE id = ?
-    `, [vehicleId ?? null, status ?? null, title ?? null, location ?? null, startedAt ?? null, endedAt ?? null, notes ?? null, status ?? null, req.params.id]);
+    `, [vehicleId ?? null, status ?? null, title ?? null, location ?? null, startedAt ?? null, endedAt ?? null, notes ?? null, orgSync == null ? null : Number(Boolean(orgSync)), status ?? null, req.params.id]);
+    if (orgSync) void flushUploads(); // what was held back until now
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

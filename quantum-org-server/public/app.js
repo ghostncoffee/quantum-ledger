@@ -285,11 +285,11 @@
     );
   }
 
-  function renderMembers(members, fleetIsAnonymous) {
+  function renderMembers(members, settings) {
     renderRows('members-table', 'members-empty', members.filter(m => m.status === 'approved'), m =>
       '<td>' + esc(m.username) + '</td>' +
-      '<td>' + esc(m.session_count) + '</td>' +
-      '<td>' + (fleetIsAnonymous ? '—' : esc(m.ship_count)) + '</td>' +
+      '<td>' + (isCollected(settings, 'shareActivity') ? esc(m.session_count) : '—') + '</td>' +
+      '<td>' + (settings.fleetIsAnonymous || !isCollected(settings, 'shareShips') ? '—' : esc(m.ship_count)) + '</td>' +
       '<td>' + fmtTime(m.last_seen) + '</td>' +
       (isAdmin
         ? '<td>' + (m.has_discord ? 'Linked' : '—') + '</td>' +
@@ -431,6 +431,7 @@
       document.getElementById('setting-org-name').value = settings.clanName ?? '';
       document.getElementById('personal-only').checked = settings.personalTokensOnly === 'true';
       renderConnection(await api('/api/connection'));
+      renderSharing(settings);
       renderAnonymousFleet(settings);
       renderDiscord(await api('/api/discord'));
       renderLastWipe((await api('/api/wipe')).last);
@@ -596,6 +597,85 @@
       e.target.checked = !on;
       if (!handleAuthError(err)) status.textContent = 'Could not save. Try again in a moment.';
     }
+  });
+
+  // ── What the org collects ──────────────────────────────────────────────────
+
+  const SHARES = {
+    shareActivity: {
+      title: 'Stop collecting runs and earnings?',
+      deletes: 'This deletes every run, payout and total this server has, for all members, and can\'t be undone. The activity feed, leaderboards, stats and goals go away.',
+      returns: 'If you turn it on again, it starts from zero. Apps only send what is logged from then on.',
+    },
+    shareBlueprints: {
+      title: 'Stop collecting blueprints?',
+      deletes: 'This deletes the blueprints of all members from this server, and can\'t be undone here.',
+      returns: 'If you turn it on again, members\' apps send them again the next time they are open.',
+    },
+    shareShips: {
+      title: 'Stop collecting ships?',
+      deletes: 'This deletes the ships of all members from this server, and can\'t be undone here. Ships people already added to an operation stay there.',
+      returns: 'If you turn it on again, members\' apps send them again the next time they are open.',
+    },
+  };
+  const shareBoxes = [...document.querySelectorAll('[data-share]')];
+  const shareDialog = document.getElementById('share-dialog');
+  const shareStatus = document.getElementById('share-status');
+  const isCollected = (settings, key) => settings[key] !== 'false';
+
+  /** Hides the tabs of what isn't collected. */
+  function renderSharing(settings) {
+    const [activity, blueprints, ships] = Object.keys(SHARES).map(key => isCollected(settings, key));
+    shareBoxes.forEach(box => { box.checked = isCollected(settings, box.dataset.share); });
+    document.getElementById('activity-off').hidden = activity;
+    document.getElementById('leaderboard').hidden = !activity;
+    document.getElementById('stats-row').dataset.activity = activity;
+    const shown = { activity: activity || blueprints, blueprints, ships, goals: activity };
+    for (const [name, isShown] of Object.entries(shown)) {
+      const tab = document.querySelector('.tab[data-tab="' + name + '"]');
+      tab.hidden = !isShown;
+      if (!isShown && tab.classList.contains('active')) document.querySelector('.tab[data-tab="overview"]').click();
+    }
+  }
+
+  async function saveShare(key, on) {
+    await api('/api/settings', { method: 'PATCH', body: JSON.stringify({ [key]: on }) });
+    renderSharing(await api('/api/settings'));
+    refreshSlow();
+    refreshFast();
+  }
+
+  shareBoxes.forEach(box => box.addEventListener('change', async () => {
+    const key = box.dataset.share;
+    shareStatus.textContent = '';
+    if (!box.checked) {
+      box.checked = true; // until it is confirmed
+      document.getElementById('share-title').textContent = SHARES[key].title;
+      document.getElementById('share-deletes').textContent = SHARES[key].deletes;
+      document.getElementById('share-return').textContent = SHARES[key].returns;
+      document.getElementById('share-error').textContent = '';
+      document.getElementById('share-confirm').dataset.share = key;
+      shareDialog.showModal();
+      return;
+    }
+    try {
+      await saveShare(key, true);
+      shareStatus.textContent = 'Saved. ' + (key === 'shareActivity' ? 'What members log from now on arrives here.' : 'It fills up as members open their app.');
+    } catch (err) {
+      box.checked = false;
+      if (!handleAuthError(err)) shareStatus.textContent = 'Could not save. Try again in a moment.';
+    }
+  }));
+  document.getElementById('share-cancel').addEventListener('click', () => shareDialog.close());
+  document.getElementById('share-confirm').addEventListener('click', async e => {
+    e.target.disabled = true;
+    try {
+      await saveShare(e.target.dataset.share, false);
+      shareDialog.close();
+      shareStatus.textContent = 'Turned off, and deleted from this server.';
+    } catch (err) {
+      if (!handleAuthError(err)) document.getElementById('share-error').textContent = 'Not turned off: ' + err.message;
+    } finally { e.target.disabled = false; }
   });
 
   // ── Anonymous fleet ────────────────────────────────────────────────────────
@@ -850,8 +930,10 @@
 
       document.getElementById('stats-row').innerHTML = [
         ['Members',          health.memberCount],
-        ['Active this week', clanStats.activeMembers],
-        ['Sessions (week)',  clanStats.sessionCount],
+        ...(document.getElementById('stats-row').dataset.activity === 'false' ? [] : [
+          ['Active this week', clanStats.activeMembers],
+          ['Sessions (week)',  clanStats.sessionCount],
+        ]),
       ].map(([label, value]) =>
         '<div class="stat">' +
           '<div class="value">' + esc(value) + '</div>' +
@@ -973,8 +1055,9 @@
         refreshLeaderboard(),
       ]);
 
+      renderSharing(settings);
       renderPending(requests);
-      renderMembers(members, settings.fleetIsAnonymous);
+      renderMembers(members, settings);
       renderDeleted(deleted);
       renderOps(ops);
 

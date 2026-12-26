@@ -168,7 +168,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Blueprints** | Blueprint catalogue with category, owner count and member list. Categories come from the [Star Citizen Wiki](https://api.star-citizen.wiki), which the server asks at most once a week, or once a day while a member has a ship or blueprint it doesn't know. Without internet, the server uses the blueprint categories it came with |
 | **Goals** | What the org is collecting, how far it is and who helped. Admins set and close [goals](#goals) here |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord. The bot reminds everyone who signed up |
-| **Settings** | Org name, starting with Windows (`.exe` only), the address members connect to, member tokens, anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
+| **Settings** | Org name, starting with Windows (`.exe` only), the address members connect to, member tokens, [what the org collects](#what-the-org-collects), anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
 
 ### Adding members
 
@@ -209,6 +209,21 @@ When Star Citizen is wiped, use **Wipe…** under **Settings**, or `/wipe clear`
 - Members keep the data in their own app, which asks them whether to clear it too.
 
 **Undo** in **Settings**, or `/wipe undo` in Discord, goes back one wipe and shows what it had cleared. The server keeps no copy, so that comes back as members' apps send it again. What a member cleared in their own app doesn't.
+
+### What the org collects
+
+Under **Settings**, an admin can turn each of these off for the whole org. All are on to begin with.
+
+| Switch | What goes when it is off |
+|---|---|
+| **Runs and earnings** | Sessions, totals, their entries in the activity feed, leaderboards and stats. Goals are hidden |
+| **Blueprints** | Everyone's blueprints, and their entries in the activity feed |
+| **Ships** | Everyone's ships, also those sent under a code |
+
+- **Turning one off deletes that data for good,** for all members, also from the `backup-before-update-*.db` copies. The dashboard asks you to confirm. Your own backups, messages already posted in Discord and ships already added to an operation stay. Members keep their data in their app.
+- Apps read the switches in `GET /api/settings`. From version 2.3 on, they don't send what is off. Older apps still do: the server answers `{ "ok": true, "collected": false }` and stores nothing.
+- Turned on again, blueprints and ships come back as members open their app. Runs don't: only what is logged from then on arrives, and goals start again from zero.
+- Members can also keep single runs to themselves in version 2.3 of the app. Those never reach the server, so they don't count towards goals.
 
 ### Anonymous fleet
 
@@ -322,7 +337,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/stats/member/:username` | — | Session and activity counts for one approved member |
 | `/api/stats/activity/recent` | `limit` | Recent activity log entries |
 | `/api/blueprints` | — | Blueprint catalogue with each blueprint's category and member list |
-| `/api/org` | `username` | What the app's Org page shows: `orgName`, `fleetIsAnonymous`, `ships` and `blueprints`, the last two as in `/api/members/ships` and `/api/blueprints`. Only for approved members. `username` says who is asking when the shared token is used. Send the `ETag` back as `If-None-Match` to get an empty `304` if nothing changed |
+| `/api/org` | `username` | What the app's Org page shows: `orgName`, `fleetIsAnonymous`, `ships` and `blueprints` as in `/api/members/ships` and `/api/blueprints`, and `sharing`, which says what the org collects. Only for approved members. `username` says who is asking when the shared token is used. Send the `ETag` back as `If-None-Match` to get an empty `304` if nothing changed |
 | `/api/leaderboard/sessions` | `period`, `limit` | Top members by session count |
 | `/api/leaderboard/activity` | `period`, `limit` | Top members by activity events |
 | `/api/leaderboard/payout` | `period`, `limit` | Top members by haul and contract payouts (UEC) |
@@ -331,7 +346,7 @@ All routes except `GET /api/health` require `Authorization: Bearer <token>`, wit
 | `/api/ops` | — | Operations that aren't over, with their sign-ups |
 | `/api/goals` | — | Goals that aren't closed, with their `progress` and what each member added |
 | `/api/requests` | — | *Admin.* New members and Discord links waiting for an officer |
-| `/api/settings` | — | The org name, as `clanName`, `personalTokensOnly`, the last game `wipe`, the `anonymousFleet` switch, and `fleetIsAnonymous`, which is also true while a member asks for it. Admins also get `anonymousFleetMembers`, how many do |
+| `/api/settings` | — | The org name, as `clanName`, `personalTokensOnly`, the last game `wipe`, the `anonymousFleet` switch, and `fleetIsAnonymous`, which is also true while a member asks for it. `shareActivity`, `shareBlueprints` and `shareShips` are `"false"` for what the org [doesn't collect](#what-the-org-collects). Admins also get `anonymousFleetMembers`, how many do |
 | `/api/discord` | — | *Admin.* The Discord bot's settings and status, without its token, and the automatic posts |
 
 Leaderboard payouts are the full agreed amount plus bonus of each haul or contract a member logged. How a member splits a payout with their crew stays in their app, so it isn't subtracted. Each response includes a `unit` (`count`, `UEC` or `SCU`).
@@ -339,8 +354,10 @@ Leaderboard payouts are the full agreed amount plus bonus of each haul or contra
 ### Settings (`PATCH /api/settings`, *admin*)
 
 ```json
-{ "clanName": "My Org", "personalTokensOnly": true, "anonymousFleet": false }
+{ "clanName": "My Org", "personalTokensOnly": true, "anonymousFleet": false, "shareActivity": true, "shareBlueprints": true, "shareShips": true }
 ```
+
+Every field is optional. **Setting one of the `share` fields to `false` deletes that data right away**, without asking.
 
 ### Discord posts (`PATCH /api/discord`, *admin*)
 
@@ -391,7 +408,7 @@ Valid values: `approved`, `rejected`, `pending`. Anything but `approved` also en
 | `POST /api/members/:id/token` | — | Creates a member's personal token and returns it once |
 | `POST /api/requests/member/:id` | `{ approve }` | Decides on a new member. `409` if someone already did |
 | `POST /api/requests/link/:discordId` | `{ approve }` | Decides on a Discord link. Approving also approves the member |
-| `POST /api/goals` | `{ activity, amount, material?, note?, endsAt? }` | Sets a goal. `activity` is `mining`, `refining` or `salvage` |
+| `POST /api/goals` | `{ activity, amount, material?, note?, endsAt? }` | Sets a goal. `activity` is `mining`, `refining` or `salvage`. `409` if the org doesn't collect runs |
 | `POST /api/goals/:id/close` | — | Closes a goal |
 | `GET /api/goals/materials` | — | Material names to suggest for each activity |
 

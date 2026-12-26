@@ -17,6 +17,11 @@ All notable changes to Quantum Ledger will be documented here.
 - The app suggests the game's refining methods and your own stations when you enter a refinery job, so that the same one isn't spelled in two ways
 - **The app offers to start mining and salvage runs.** With game telemetry on, it asks when you switch to mining or salvage mode, and fills in your ship, your location and the time you began. You still enter the ore or salvage yourself, because the game doesn't share that. Mining by hand isn't noticed
 
+- **Choose which runs your org gets.** With org sync on, each run has a **Share with org** switch, and you can also set it when you start a run. It is on unless you turn it off, so nothing changes for the runs you have
+  - While it is off, what you log on the run stays in the app and doesn't count towards org goals. Turn it on later and the app sends it after all. What was sent before you turned it off stays on the server
+  - Blueprints and ships don't belong to a run, so they are still shared
+- **The app doesn't send what your org doesn't collect.** Orgs with version 2.3 of the server can turn off runs and earnings, blueprints or ships. **Settings → Org sync** says what yours turned off. Your own data stays in the app
+
 ### Changed
 - When the app asks about money that moved during a run, the button to skip it now says **Ignore** instead of **Already recorded** or **Dismiss**. It does the same as before: nothing is recorded, and the app doesn't ask about that amount again
 - The **Crew** tab of a run comes right after Overview. It was the last one

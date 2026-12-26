@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
-import { fetchBlueprints, BlueprintEntry } from '../lib/orgClient';
+import { fetchBlueprints, BlueprintEntry, whyEmpty } from '../lib/orgClient';
 import { plain, truncate } from '../lib/format';
 import { findClosest } from '../lib/match';
 import { blueprintsView } from '../views';
@@ -27,7 +27,7 @@ export async function execute(interaction: ChatInputCommandInteraction): Promise
 
   const blueprints = await fetchBlueprints();
   if (!blueprints.length) {
-    await interaction.editReply('No blueprints discovered yet.');
+    await interaction.editReply(await whyEmpty('blueprints', 'No blueprints discovered yet.'));
     return;
   }
   await interaction.editReply({ embeds: [buildMatchEmbed(query, findClosest(query, blueprints, (bp) => bp.product_name))] });

@@ -17,6 +17,8 @@ import { SortTh, Table, Td, Th, Tr } from '@/components/ui/Table';
 interface OrgPage {
   orgName: string;
   fleetIsAnonymous: boolean;
+  /** What the org collects. */
+  sharing: { ships: boolean; blueprints: boolean };
   ships: { name: string; type: string; scu_capacity: number; count: number; owners: { username: string; count: number }[] }[];
   blueprints: { product_name: string; category: string; members: string[] }[];
 }
@@ -125,6 +127,8 @@ export function Org() {
   const passes = !error || (error as any).response?.status === 502;
   const org = connected && passes ? data : undefined;
   const rows = org && toRows(org);
+  const views = (Object.keys(VIEWS) as View[]).filter(v => org?.sharing[v]);
+  const shownView = views.includes(view) ? view : views[0];
   const ships = org?.ships.reduce((sum, s) => sum + s.count, 0) ?? 0;
   const time = new Date(dataUpdatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -134,7 +138,7 @@ export function Org() {
         <div>
           <h1 className="text-2xl font-bold text-slate-100">{org?.orgName || 'Org'}</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {org ? `${plural(ships, 'ship')} · ${plural(org.blueprints.length, 'blueprint')} · from ${time}` : "Your org's ships and blueprints"}
+            {org ? [org.sharing.ships && plural(ships, 'ship'), org.sharing.blueprints && plural(org.blueprints.length, 'blueprint'), `from ${time}`].filter(Boolean).join(' · ') : "Your org's ships and blueprints"}
           </p>
         </div>
         {connected && (
@@ -158,16 +162,17 @@ export function Org() {
       )}
       {connected && !org && isFetching && <p className="py-4 text-center text-sm text-slate-500">Fetching…</p>}
 
-      {rows && (
+      {rows && !shownView && <Notice kind="info">Your org doesn't collect ships or blueprints.</Notice>}
+      {rows && shownView && (
         <>
           <div role="group" aria-label="What to show" className="flex gap-2">
-            {(Object.keys(VIEWS) as View[]).map(v => (
-              <Button key={v} variant={v === view ? 'primary' : 'secondary'} aria-pressed={v === view} onClick={() => setView(v)}>
+            {views.map(v => (
+              <Button key={v} variant={v === shownView ? 'primary' : 'secondary'} aria-pressed={v === shownView} onClick={() => setView(v)}>
                 {VIEWS[v].label}
               </Button>
             ))}
           </div>
-          <OrgList key={view} view={view} rows={rows[view]} anonymous={org!.fleetIsAnonymous} />
+          <OrgList key={shownView} view={shownView} rows={rows[shownView]} anonymous={org!.fleetIsAnonymous} />
         </>
       )}
     </div>

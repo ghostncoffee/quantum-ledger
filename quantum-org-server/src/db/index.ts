@@ -225,6 +225,21 @@ async function cleanOnce(): Promise<void> {
 
 export const backupFiles = () => backupPaths(DB_PATH);
 
+/** Deletes rows from the copies from before updates too. The rest of each copy stays, to go back to. */
+export async function clearBackups(rows: { table: string; where?: string }[]): Promise<void> {
+  for (const file of backupFiles()) {
+    const copy = createClient({ url: `file:${file}` });
+    try {
+      let deleted = 0;
+      for (const { table, where } of rows) {
+        const exists = (await copy.execute({ sql: "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", args: [table] })).rows.length > 0;
+        if (exists) deleted += (await copy.execute(`DELETE FROM ${table}${where ? ` WHERE ${where}` : ''}`)).rowsAffected;
+      }
+      if (deleted) await copy.execute('VACUUM');
+    } finally { copy.close(); }
+  }
+}
+
 /** Copies from before updates still name members whose data is deleted later. */
 export const deleteBackups = () => backupFiles().forEach(file => fs.rmSync(file, { force: true }));
 

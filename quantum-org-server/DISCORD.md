@@ -59,7 +59,7 @@ A new member uses `/link` with their in-game handle, an officer approves it, and
 | `/members remove <name>`, `/members restore <name>` | Officers: hide a member and stop their token, or bring them back. To erase someone's data for good, use the dashboard. |
 | `/wipe clear [what] [date]` | Officers: after a game wipe, clear everyone's blueprints and in-game ships from before it. It shows what goes and asks you to confirm. See [Game wipe](README.md#game-wipe). |
 | `/wipe undo` | Officers: undo the last wipe. |
-| `/settings show` | Officers: the current settings. Only you see them. |
+| `/settings show` | Officers: the current settings, and what the org [collects from members](README.md#what-the-org-collects). Only you see them. |
 | `/settings posts <post> <switch>` | Officers: switch an automatic post on in this channel, or off. |
 | `/settings anonymous-fleet <switch>` | Officers: hide or show who owns the org's ships. Switching it on says what changes and asks you to confirm. Owners stay hidden while any member has it on in their own app. |
 | `/panel` | Officers: post a [panel](#panel) in this channel. |

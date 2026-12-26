@@ -123,9 +123,9 @@ async function check(appVersion, serverVersion) {
   const { id: runId } = await ok(player('POST', '/api/runs', { gameId, type: 'mining' }));
   const addShip = (name, origin = 'pledge') => ok(player('POST', '/api/vehicles', { name, type: 'other', gameId, origin }));
   const findBlueprint = name => ok(player('POST', '/api/missions/import-log', { gameId, lines: blueprintLog(name) }));
-  const mine = async () => {
-    const { id } = await ok(player('POST', '/api/mining/bags', { runId, label: 'Bag' }));
-    await ok(player('POST', `/api/mining/bags/${id}/lines`, { runId, material: 'Gold', scu: 5 }));
+  const mine = async (run = runId) => {
+    const { id } = await ok(player('POST', '/api/mining/bags', { runId: run, label: 'Bag' }));
+    await ok(player('POST', `/api/mining/bags/${id}/lines`, { runId: run, material: 'Gold', scu: 5 }));
     await ok(player('POST', `/api/mining/bags/${id}/commit`, { location: 'ARC-L1' }));
   };
 
@@ -177,8 +177,19 @@ async function check(appVersion, serverVersion) {
   await addShip('Aurora MR');
   await seen('ships', ships, ['Aurora MR', 'Cutlass Black', 'Titan', 'Vulture']);
   // Version 2.0 of the app only kept ships. That can't be changed any more.
-  await seen('mining sessions', () => sessions('mining'), appHas('2.1.0') ? 3 : 2);
+  let mined = appHas('2.1.0') ? 3 : 2;
+  await seen('mining sessions', () => sessions('mining'), mined);
   await seen('blueprints', blueprints, appHas('2.1.0') ? ['Coil', 'Laser'] : ['Coil']);
+
+  // ── A run that the player doesn't share, until they do ──
+  if (appHas('2.3.0')) {
+    const { id: ownRun } = await ok(player('POST', '/api/runs', { gameId, type: 'mining', orgSync: false }));
+    await mine(ownRun);
+    await wait(500);
+    assert.equal(await sessions('mining'), mined, 'a run that is not shared stays in the app');
+    await ok(player('PUT', `/api/runs/${ownRun}`, { orgSync: true }));
+    await seen('mining sessions once the run is shared', () => sessions('mining'), ++mined);
+  }
 
   // ── A game wipe on the server, and undoing it ──
   await ok(officer('POST', '/api/wipe', { blueprints: true, ships: true }));
@@ -217,6 +228,26 @@ async function check(appVersion, serverVersion) {
     assert.deepEqual(await members(), ['ana'], 'a code never becomes a member');
   }
 
+  // ── An org that doesn't collect something, whether or not the app knows that this exists ──
+  if (serverHas('2.3.0')) {
+    await ok(officer('PATCH', '/api/settings', { shareActivity: false, shareBlueprints: false, shareShips: false }));
+    const nothing = async () => [await sessions('mining'), await blueprints(), await ships()];
+    assert.deepEqual(await nothing(), [0, [], []]);
+    await mine();
+    await findBlueprint('Rifle');
+    await addShip('Hornet');
+    await wait(500);
+    assert.deepEqual(await nothing(), [0, [], []], 'nothing of it is stored');
+    await ok(officer('PATCH', '/api/settings', { shareActivity: true, shareBlueprints: true, shareShips: true }));
+    await addShip('Idris');
+    everything.push('Hornet', 'Idris');
+    everything.sort();
+    await seen('ships once they are collected again', ships, everything);
+    await seen('blueprints once they are collected again', blueprints, ['Coil', 'Laser', 'Rifle']);
+    await mine();
+    await seen('mining sessions once they are collected again', () => sessions('mining'), 1);
+  }
+
   // ── What came in 2.2: each side knows the other's version, the Org page, and leaving ──
   if (serverHas('2.2.0') && !appHas('2.2.0')) {
     const { app_version, app_is_old } = (await ok(officer('GET', '/api/members')))[0];
@@ -242,7 +273,7 @@ async function check(appVersion, serverVersion) {
       await server.stop();
       server = await start(THIS, 'quantum-org-server', serverEnv);
       await mine();
-      await seen('mining sessions after the update', () => sessions('mining'), 4);
+      await seen('mining sessions after the update', () => sessions('mining'), mined + 1);
       assert.deepEqual([await ships(), await blueprints()], [everything, ['Coil', 'Laser']]);
       assert.equal((await ok(officer('GET', '/api/members')))[0].app_is_old, false);
       assert.equal((await ok(player('GET', '/api/clan/version-notice'))), null);

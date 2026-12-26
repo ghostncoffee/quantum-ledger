@@ -53,6 +53,12 @@ export async function lastGameWipe(): Promise<{ at: string } & WipedParts | null
   };
 }
 
+/** Has every app send all its blueprints and ships again, without wiping or undoing anything. */
+export async function resendStatement() {
+  const wipe = await read() ?? { at: new Date().toISOString(), blueprintsBefore: null, shipsBefore: null, previous: null };
+  return save({ ...wipe, id: crypto.randomUUID() });
+}
+
 /** A time without a zone comes from SQLite and is UTC. */
 export const toIso = (time: string) => (/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(time) ? `${time.replace(' ', 'T')}Z` : time);
 

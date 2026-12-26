@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
-import { syncSession } from '../lib/clanSync';
+import { dropHeld, syncSession } from '../lib/clanSync';
 import { recentMaterials } from '../lib/recentMaterials';
 
 const router = Router();
@@ -77,6 +77,7 @@ router.put('/hauls/:id', async (req, res) => {
 router.delete('/hauls/:id', async (req, res) => {
   try {
     await db.run('DELETE FROM salvage_hauls WHERE id = ?', [req.params.id]);
+    await dropHeld(`salvage:${req.params.id}`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
@@ -140,7 +141,7 @@ router.post('/hauls/:id/commit', async (req, res) => {
           quantity_scu: l.quantity_scu,
         })),
       },
-    });
+    }, { runId: haul.run_id, entry: `salvage:${haul.id}` });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -173,6 +174,7 @@ router.delete('/hauls/:id/commit', async (req, res) => {
        WHERE id = ?`,
       [req.params.id],
     );
+    await dropHeld(`salvage:${req.params.id}`);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

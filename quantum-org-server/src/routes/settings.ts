@@ -4,6 +4,7 @@ import { countAnonymousMembers, isFleetAnonymous, updateFleet } from '../lib/ano
 import { getGameWipe } from '../lib/gameWipe';
 import { orgName } from '../lib/orgName';
 import { routeError } from '../lib/routeError';
+import { AREAS, getSharing, setSharing, SHARING_KEYS, type Sharing } from '../lib/sharing';
 import { requireAdmin } from '../middleware/auth';
 
 const router = Router();
@@ -20,6 +21,8 @@ router.get('/', async (_req, res) => {
     const map: Record<string, string> = { personalTokensOnly: 'false', anonymousFleet: 'false' };
     for (const r of rows as any[]) map[r.key] = r.value;
     map.clanName = orgName(map.clanName);
+    const sharing = await getSharing();
+    for (const area of AREAS) map[SHARING_KEYS[area]] = String(sharing[area]); // apps look here for what they may send
     res.json({
       ...map,
       wipe: await getGameWipe(), // apps look here for a wipe
@@ -30,6 +33,14 @@ router.get('/', async (_req, res) => {
 });
 
 router.patch('/', requireAdmin, async (req, res) => {
+  const sharing: Partial<Sharing> = {};
+  for (const area of AREAS) {
+    const value = req.body[SHARING_KEYS[area]];
+    if (value === undefined) continue;
+    // Turning one off deletes data, so nothing else may be taken for that.
+    if (typeof value !== 'boolean') { res.status(400).json({ error: `${SHARING_KEYS[area]} must be true or false` }); return; }
+    sharing[area] = value;
+  }
   try {
     for (const key of ALLOWED_KEYS) {
       if (req.body[key] !== undefined) {
@@ -41,6 +52,7 @@ router.patch('/', requireAdmin, async (req, res) => {
         );
       }
     }
+    if (Object.keys(sharing).length) await setSharing(sharing);
     await updateFleet();
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }

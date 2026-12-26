@@ -9,6 +9,7 @@ import {
 } from '@/lib/api';
 import { RecentMaterials } from '@/components/RecentMaterials';
 import { SellPriceHint } from '@/components/SellPriceHint';
+import { RunSharing } from '@/components/RunSharing';
 import { RunTitle } from '@/components/RunTitle';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -2720,6 +2721,8 @@ export function RunDetail() {
         {r.ended_at && <span>Ended: {fmtDatetime(r.ended_at)}</span>}
         {r.durationHours != null && <span>Duration: <strong className="text-slate-300">{fmtDuration(r.durationHours)}</strong></span>}
       </div>
+
+      <RunSharing runId={r.id} shared={r.org_sync === 1} held={r.heldUploads} />
 
       {/* P&L summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -405,7 +405,9 @@ CREATE TABLE IF NOT EXISTS unsent_uploads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL,
   payload TEXT NOT NULL,
-  refused_by TEXT
+  refused_by TEXT,
+  run_id INTEGER,
+  entry TEXT
 );
 `;
 
@@ -458,6 +460,9 @@ export async function migrate(db: ReturnType<typeof wrap>) {
     'ALTER TABLE run_crew ADD COLUMN left_at TEXT', // NULL for someone who stayed until the end
     'ALTER TABLE run_crew ADD COLUMN full_share INTEGER NOT NULL DEFAULT 0', // 1: the time aboard doesn't count
     'ALTER TABLE unsent_uploads ADD COLUMN refused_by TEXT', // the versions of the app and the server that refused it, see orgVersion.ts
+    'ALTER TABLE runs ADD COLUMN org_sync INTEGER NOT NULL DEFAULT 1', // 0: the org doesn't get what is logged on this run
+    'ALTER TABLE unsent_uploads ADD COLUMN run_id INTEGER',
+    'ALTER TABLE unsent_uploads ADD COLUMN entry TEXT', // which bag, haul or contract it is about, see dropHeld
   ];
   for (const sql of migrations) {
     try { await db.run(sql); } catch { /* column already exists */ }

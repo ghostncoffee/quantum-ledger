@@ -57,7 +57,9 @@
       <section class="panel tab-content active" id="tab-overview">
         <h2>Overview <span class="pill">last 7 days</span></h2>
         <div class="stats-row" id="stats-row"></div>
+        <p class="hint" id="activity-off" hidden>This org doesn't collect runs or earnings, so there are no totals or leaderboards.</p>
 
+        <div id="leaderboard">
         <div class="panel-heading">
           <h2>Leaderboard</h2>
           <div class="pickers">
@@ -83,6 +85,7 @@
           <tbody></tbody>
         </table>
         <div class="empty" id="leaderboard-empty" hidden>Nothing logged for this period yet.</div>
+        </div>
       </section>
 
       <!-- Activity -->
@@ -300,6 +303,35 @@
         </label>
         <p class="hint" id="personal-only-missing"></p>
         <p class="hint" id="personal-only-status"></p>
+
+        <div class="section-divider"></div>
+        <h2>What the org collects</h2>
+        <p class="hint">Members' apps ask this server what it collects, and don't send the rest. That needs version 2.3 of the app. What older apps still send isn't stored.</p>
+        <label class="post-toggle">
+          <input type="checkbox" data-share="shareActivity" />
+          <span><strong>Runs and earnings</strong><small>Mining, salvage, refining, hauling and contracts, with materials and payouts. The activity feed, leaderboards, stats and goals need this. Members can also leave out single runs in their app.</small></span>
+        </label>
+        <label class="post-toggle">
+          <input type="checkbox" data-share="shareBlueprints" />
+          <span><strong>Blueprints</strong><small>Which blueprints each member has unlocked.</small></span>
+        </label>
+        <label class="post-toggle">
+          <input type="checkbox" data-share="shareShips" />
+          <span><strong>Ships</strong><small>The ships in each member's hangar.</small></span>
+        </label>
+        <p class="hint" id="share-status" role="status"></p>
+
+        <dialog id="share-dialog" aria-labelledby="share-title">
+          <h2 id="share-title"></h2>
+          <p id="share-deletes"></p>
+          <p>It also goes from the copies this server saved before updates. Backups you made yourself and messages already posted in Discord stay. Members keep everything in their own app.</p>
+          <p id="share-return"></p>
+          <p class="err-text" id="share-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="button" class="btn-reject" id="share-confirm">Turn off and delete</button>
+            <button type="button" class="btn-plain" id="share-cancel" autofocus>Cancel</button>
+          </div>
+        </dialog>
 
         <div class="section-divider"></div>
         <h2>Anonymous fleet</h2>

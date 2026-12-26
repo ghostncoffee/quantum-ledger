@@ -3,6 +3,7 @@ import { db } from '../db';
 import { hasToken } from '../lib/memberTokens';
 import { orgName } from '../lib/orgName';
 import { orgBlueprints, orgShips } from '../lib/orgLists';
+import { getSharing } from '../lib/sharing';
 import { routeError } from '../lib/routeError';
 
 const router = Router();
@@ -24,12 +25,13 @@ router.get('/', async (req, res) => {
         return;
       }
     }
-    const [name, fleet, blueprints] = await Promise.all([
+    const [name, fleet, blueprints, sharing] = await Promise.all([
       db.get("SELECT value FROM server_settings WHERE key = 'clanName'"),
       orgShips(),
       orgBlueprints(),
+      getSharing(),
     ]);
-    res.json({ orgName: orgName(name?.value), fleetIsAnonymous: fleet.anonymous, ships: fleet.ships, blueprints });
+    res.json({ orgName: orgName(name?.value), fleetIsAnonymous: fleet.anonymous, ships: fleet.ships, blueprints, sharing });
   } catch (e: unknown) { routeError(res, e); }
 });
 
