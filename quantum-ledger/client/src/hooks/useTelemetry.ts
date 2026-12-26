@@ -34,6 +34,28 @@ export function useBalanceChanges(): BalanceChange[] {
   return data ?? [];
 }
 
+/** A mining or salvage run that the player seems to be on, without a run in the app. */
+export interface RunOffer {
+  type: 'mining' | 'salvage';
+  startedAt: string;
+  location: string | null;
+  /** The ship as the game names it. */
+  ship: string | null;
+  /** Null when that ship isn't under Vehicles. */
+  vehicleId: number | null;
+}
+
+export function useRunOffer(): RunOffer | null {
+  const { state } = useTelemetry();
+  const { data } = useQuery<RunOffer | null>({
+    queryKey: ['telemetry', 'run-offer'],
+    queryFn: telemetryApi.runOffer,
+    enabled: state !== 'off',
+    refetchInterval: 3_000,
+  });
+  return state === 'off' ? null : data ?? null;
+}
+
 /** Live status of the connection to the game. Only polls while the player has it turned on. */
 export function useTelemetry(): TelemetryStatus {
   const { data } = useQuery<TelemetryStatus>({
