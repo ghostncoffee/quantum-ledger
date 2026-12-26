@@ -112,6 +112,28 @@ export interface Operation extends NewOperation {
   signups: { discordId: string; name: string; role: string; ship: string | null }[];
 }
 
+export type GoalActivity = 'mining' | 'refining' | 'salvage';
+
+export interface NewGoal {
+  activity: GoalActivity;
+  material: string | null;
+  amount: number;
+  note: string;
+  endsAt: string | null;
+}
+
+export interface Goal extends NewGoal {
+  id: string;
+  title: string;
+  progress: number;
+  isReached: boolean;
+  isOver: boolean;
+  isClosed: boolean;
+  members: { username: string; amount: number }[];
+  channelId: string | null;
+  messageId: string | null;
+}
+
 /** `reason` is the server's own explanation, set when the request itself was the problem. */
 export class OrgServerError extends Error {
   constructor(readonly status: number, path: string, readonly reason: string | null) {
@@ -209,6 +231,15 @@ export const joinOp = (id: string, discordId: string, name: string, roleIndex: n
 export const leaveOp = (id: string, discordId: string) => request<Operation>('DELETE', `/api/ops/${id}/signups/${discordId}`);
 export const setOpShip = (id: string, discordId: string, ship: string | null) =>
   request<Operation>('PUT', `/api/ops/${id}/signups/${discordId}/ship`, { ship });
+
+// A bot that runs separately can be newer than the server. Goals came in 2.3, and before that these are null.
+export const fetchGoals = () => get<Goal[]>('/api/goals').catch(nullOn(404));
+export const fetchPostedGoals = () => get<Goal[]>('/api/goals/posted').catch(nullOn(404));
+export const fetchGoalMaterials = () => get<Record<GoalActivity, string[]>>('/api/goals/materials').catch(nullOn(404));
+export const createGoal = (goal: NewGoal) => request<Goal>('POST', '/api/goals', goal).catch(nullOn(404));
+export const closeGoal = (id: string) => request<Goal>('POST', `/api/goals/${id}/close`);
+export const saveGoalPost = (id: string, post: { channelId: string; messageId: string } | null) =>
+  request<Goal>('PUT', `/api/goals/${id}/post`, { post });
 
 export const fetchWipeCounts = (wipedAt: string) =>
   get<{ counts: { blueprints: number; ships: number } }>(`/api/wipe?wipedAt=${encodeURIComponent(wipedAt)}`);

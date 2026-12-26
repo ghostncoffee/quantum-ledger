@@ -12,9 +12,17 @@ const PAYOUT = `(${capped("json_extract(s.session_data, '$.agreed_payout')")}
 
 // Looks each line up by its full path, so a malformed line counts as nothing
 // instead of failing the whole board.
-const scuTotal = (list: string, field: string) =>
+const scuTotal = ({ list, field }: { list: string; field: string }) =>
   capped(`(SELECT SUM(${capped(`json_extract(s.session_data, line.fullkey || '.${field}')`)})
       FROM json_each(s.session_data, '$.${list}') line)`);
+
+/** Where a session of each type lists its materials, and which field of a line has the SCU. */
+export const SCU_LINES = {
+  mining:   { list: 'ore_lines', field: 'scu' },
+  salvage:  { list: 'lines',     field: 'quantity_scu' },
+  refining: { list: 'outputs',   field: 'quantity' },
+};
+export type ScuActivity = keyof typeof SCU_LINES;
 
 // Boards that add up an amount from the uploaded sessions themselves. Mining,
 // salvage and refining have no price when they are logged, so they rank by SCU.
@@ -22,9 +30,9 @@ const AMOUNT_BOARDS: Record<string, AmountBoard> = {
   payout:   { unit: 'UEC', types: ['hauling', 'contract'], value: PAYOUT },
   hauling:  { unit: 'UEC', types: ['hauling'],  value: PAYOUT },
   contract: { unit: 'UEC', types: ['contract'], value: PAYOUT },
-  mining:   { unit: 'SCU', types: ['mining'],   value: scuTotal('ore_lines', 'scu') },
-  salvage:  { unit: 'SCU', types: ['salvage'],  value: scuTotal('lines', 'quantity_scu') },
-  refining: { unit: 'SCU', types: ['refining'], value: scuTotal('outputs', 'quantity') },
+  mining:   { unit: 'SCU', types: ['mining'],   value: scuTotal(SCU_LINES.mining) },
+  salvage:  { unit: 'SCU', types: ['salvage'],  value: scuTotal(SCU_LINES.salvage) },
+  refining: { unit: 'SCU', types: ['refining'], value: scuTotal(SCU_LINES.refining) },
 };
 
 export const METRICS = ['sessions', 'activity', ...Object.keys(AMOUNT_BOARDS)];

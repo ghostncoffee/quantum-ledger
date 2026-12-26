@@ -33,6 +33,7 @@ An org leader can run this so that members' apps share their activity in one pla
 ### Discord bot (optional, part of the org server)
 
 - **Commands** for stats, leaderboards, ships and blueprints, with buttons to browse them. A panel in a channel gives everyone the same buttons.
+- **Goals:** an officer asks for an amount of a material, and a message shows how far the org is.
 - **Operations** that members sign up for with buttons, with a reminder half an hour before the start.
 - **Officer commands** to manage members, clear data after a game wipe and change settings.
 - **Automatic posts** for a weekly summary, new blueprints and approval requests. Each has its own switch.

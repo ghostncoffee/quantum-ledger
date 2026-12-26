@@ -21,6 +21,7 @@ async function main(): Promise<void> {
       '/api/settings': { clanName: 'Test Org' },
       '/api/leaderboard/mining?period=month&limit=10': { unit: 'SCU', entries: [{ rank: 1, username: 'digger', value: 1200 }] },
       '/api/leaderboard/sessions?period=week&limit=10': { unit: 'count', entries: [] },
+      '/api/goals': [],
       '/api/ops': [{ id: 'o', title: 'Raid', startsAt: '2026-12-27T20:00:00Z', signups: [], channelId: '5', messageId: '6' }],
     };
     const answer = answers[req.url!];
@@ -156,7 +157,7 @@ async function main(): Promise<void> {
   assert.match(reply.body.content, /^Posted/);
   const panel = check(post.body);
   assert.match(panel.embed.title, /Test Org/);
-  assert.deepEqual(labels(panel.buttons), ['Fleet', 'Blueprints', 'Leaderboard', 'Operations']);
+  assert.deepEqual(labels(panel.buttons), ['Fleet', 'Blueprints', 'Leaderboard', 'Operations', 'Goals']);
   for (const { custom_id } of panel.buttons) {
     const opened = await click(custom_id, messageFrom(null));
     assert.deepEqual([opened.ack.type, opened.ack.data.flags], [DEFER_REPLY, MessageFlags.Ephemeral], custom_id);

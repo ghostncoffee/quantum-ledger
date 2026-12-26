@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Changed
+- **Org goals count a corrected bag or haul once.** If your org's server has goals (version 2.3), taking back a bag or haul and checking it in again replaces what it added before. For this, the app sends the bag's, haul's or refinery job's number and when you made it along with what it already shared
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed

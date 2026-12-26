@@ -125,6 +125,7 @@ router.post('/hauls/:id/commit', async (req, res) => {
       session_type: 'salvage',
       occurred_at: new Date().toISOString(),
       data: {
+        entry_id: `salvage:${haul.id}:${haul.created_at}`, // checking the haul in again replaces it in org goals
         label: haul.label ?? null,
         lines: (lines as any[]).map((l: any) => ({
           material: l.material,

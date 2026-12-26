@@ -47,6 +47,7 @@
       </button>
       <button class="tab" data-tab="ships">Ships</button>
       <button class="tab" data-tab="blueprints">Blueprints</button>
+      <button class="tab" data-tab="goals">Goals</button>
       <button class="tab" data-tab="ops">Operations</button>
       <button class="tab" data-tab="settings" id="settings-tab" hidden>Settings</button>
     </nav>
@@ -192,6 +193,43 @@
         </table>
         <p class="hint">Blueprint data: <a href="https://api.star-citizen.wiki" target="_blank" rel="noreferrer">Star Citizen Wiki</a></p>
         <div class="empty" id="blueprints-empty" hidden>No blueprints synced yet.</div>
+      </section>
+
+      <!-- Goals -->
+      <section class="panel tab-content" id="tab-goals">
+        <h2>Org Goals</h2>
+        <p class="hint">Counts what members log in their app and sync, from the moment a goal is set. It doesn't check whether anyone handed it in.</p>
+        <form id="goal-form" class="goal-form admin-only" hidden>
+          <div class="form-group">
+            <label for="goal-activity">What to do</label>
+            <select id="goal-activity">
+              <option value="mining">Mine</option>
+              <option value="refining">Refine</option>
+              <option value="salvage">Salvage</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="goal-amount">SCU</label>
+            <input type="number" id="goal-amount" min="1" max="10000000" step="any" placeholder="500" required />
+          </div>
+          <div class="form-group">
+            <label for="goal-material">Material</label>
+            <input type="text" id="goal-material" maxlength="64" list="goal-materials" placeholder="Anything" autocomplete="off" />
+            <datalist id="goal-materials"></datalist>
+          </div>
+          <div class="form-group">
+            <label for="goal-ends">Until (optional)</label>
+            <input type="datetime-local" id="goal-ends" />
+          </div>
+          <div class="form-group goal-note">
+            <label for="goal-note">Note (optional)</label>
+            <input type="text" id="goal-note" maxlength="200" placeholder="What it is for" />
+          </div>
+          <div class="form-actions"><button type="submit">Set goal</button></div>
+        </form>
+        <p class="err-text" id="goal-error" role="alert"></p>
+        <div id="goals-list"></div>
+        <div class="empty" id="goals-empty" hidden>No goals right now.</div>
       </section>
 
       <!-- Operations -->
