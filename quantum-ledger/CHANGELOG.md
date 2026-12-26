@@ -2,6 +2,15 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Added
+- **What your inventory would sell for:** Inventory shows today's value of each item and where it sells best, from the prices players report to UEX. Above the list are the best single place to sell everything and what each item would bring at its own best place. Hand-mined gems are left out, because they are counted in pieces and UEX's prices are per SCU. To turn it off, go to **Settings → Sell prices**
+
+### Changed
+- **Est. value** in Inventory is now called **Total cost**, because it comes from what you paid. The list shows an item's total and unit cost in one column
+- Sell prices also recognise `RMC` as Recycled Material Composite
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed

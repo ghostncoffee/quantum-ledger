@@ -10,7 +10,6 @@ const REFRESH_TERMINALS_AFTER_MS = 24 * HOUR_MS;
 const RETRY_AFTER_MS = 15 * 60 * 1000;
 // A higher price that nobody has confirmed for this long comes after the newer ones.
 const RECENT_MS = 30 * 24 * HOUR_MS;
-const OFFERS_PER_COMMODITY = 5;
 
 export interface SellOffer {
   terminal: string;
@@ -147,13 +146,13 @@ function bestOffers({ rows, terminals }: Saved): CommodityOffers[] {
   return [...byName]
     .map(([name, offers]) => ({
       name,
-      offers: offers.sort((a, b) => isOld(a) - isOld(b) || b.price - a.price || b.reportedAt - a.reportedAt).slice(0, OFFERS_PER_COMMODITY),
+      offers: offers.sort((a, b) => isOld(a) - isOld(b) || b.price - a.price || b.reportedAt - a.reportedAt),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
- * The best places to sell each commodity. Answers at once with the saved prices, and downloads
+ * Everywhere each commodity can be sold, the best place first. Answers at once with the saved prices, and downloads
  * newer ones in the background if those are old. Nothing is downloaded unless this is called.
  */
 export async function getSellPrices(): Promise<SellPrices> {
