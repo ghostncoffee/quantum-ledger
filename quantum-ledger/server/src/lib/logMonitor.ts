@@ -4,7 +4,7 @@ import readline from 'readline';
 import { db } from '../db';
 import { syncBlueprintDiscovery, syncBlueprintsBatch, type BlueprintDiscovery } from './clanSync';
 import { matchDuePayouts, matchPayouts, requestPayoutMatch, savePayout } from './payouts';
-import { parsePlace, parseRefusal, parseTradeRequest, refuseTrade, REFUSED_WITHIN_S, saveTradeRequest, settleTrades, type Side } from './logTrades';
+import { fillInPlace, parsePlace, parseRefusal, parseTradeRequest, refuseTrade, REFUSED_WITHIN_S, saveTradeRequest, settleTrades, type Side } from './logTrades';
 import { saveMissionAccepted, saveMissionEnded, saveMissionMarker } from './missions';
 
 const LIVE = 'LIVE';
@@ -21,6 +21,8 @@ interface WatcherState {
   payoutsBeforeWipe: number;
   /** Where the player is, as far as the log says. */
   place: string | null;
+  /** Trades since the player arrived, while the log hasn't named the place. */
+  unplaced: number[];
   /** The latest trades, newest first, in case the terminal refuses them. */
   trades: { id: number; side: Side; ts: number }[];
   guidMap: Map<string, { debugName: string; generator: string; contractDefinitionId: string | null }>;
@@ -87,6 +89,7 @@ function createWatcherState(): WatcherState {
     beforeWipe: 0,
     payoutsBeforeWipe: 0,
     place: null,
+    unplaced: [],
     trades: [],
     guidMap: new Map(),
     active: new Map(),
@@ -165,13 +168,17 @@ async function processTrade(line: string, state: WatcherState, gameId: number, t
   const place = parsePlace(line);
   if (place !== undefined) {
     state.place = place;
+    if (place && state.unplaced.length > 0) await fillInPlace(state.unplaced, place);
+    state.unplaced = [];
     return true;
   }
 
   const request = parseTradeRequest(line);
   if (request) {
     if (await isBeforeFullWipe(ts)) return true;
-    state.trades.unshift({ id: await saveTradeRequest(gameId, ts, request, state.place), side: request.side, ts });
+    const id = await saveTradeRequest(gameId, ts, request, state.place);
+    if (!state.place) state.unplaced.push(id);
+    state.trades.unshift({ id, side: request.side, ts });
     if (state.trades.length > 8) state.trades.pop();
     return true;
   }

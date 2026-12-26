@@ -78,6 +78,7 @@ export function parsePlace(line: string): string | null | undefined {
 
 const STATIONS: Record<string, string> = {
   RR_ARC_LEO: 'Baijini Point', RR_CRU_LEO: 'Seraphim Station', RR_HUR_LEO: 'Everus Harbor', RR_MIC_LEO: 'Port Tressler',
+  AsteroidClusterBase_Nyx_Social_Keeger_002: "People's Service Station Delta", // the other numbers aren't known
 };
 
 /** Turns the game's code for a place into its name: "Stanton4_NewBabbage" into "New Babbage". Null if it isn't clear. */
@@ -117,6 +118,15 @@ export async function saveTradeRequest(gameId: number, ts: number, request: Trad
     'SELECT id FROM log_trades WHERE game_id = ? AND occurred_at = ? AND side = ? AND commodity_guid = ?',
     [gameId, at, request.side, request.guid])).id;
 }
+
+/** Adds the place to trades that were saved before the log named it. */
+export const fillInPlace = (ids: number[], place: string): Promise<void> => inTurn(async () => {
+  await db.batch(ids.flatMap(id => [
+    { sql: 'UPDATE log_trades SET location = ? WHERE id = ? AND location IS NULL', args: [place, id] },
+    { sql: 'UPDATE trading_entries SET buy_location = ? WHERE log_trade_id = ? AND buy_location IS NULL', args: [place, id] },
+    { sql: 'UPDATE sales SET location = ? WHERE log_trade_id = ? AND location IS NULL', args: [place, id] },
+  ]));
+});
 
 /** Forgets a trade that the terminal refused, also if it was recorded already. */
 export const refuseTrade = (id: number): Promise<void> => inTurn(async () => {

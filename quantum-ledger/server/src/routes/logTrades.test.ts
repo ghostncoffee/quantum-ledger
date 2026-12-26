@@ -10,7 +10,8 @@ const WASTE = 'b999ef65-35be-45bf-908a-5eac6e06ba12';
 const NEW_ONE = '00000000-1111-2222-3333-444444444444';
 const day = '2026-10-04';
 
-// The layout of these lines is from public logs of October and November 2026. Not yet checked against 5.0.
+// The layout of these lines is from public logs of October and November 2026. Purchases, sales and
+// places are the same in a log of 5.0. No refusal has been seen in 5.0 yet.
 const line = (time: string, text: string, level = 'Notice') => `<${day}T${time}Z> [${level}] <CEntityComponentCommodityUIProvider::${text}`;
 const buy = (time: string, guid: string, scu: number, total: number, box = 8, shop = 'SCShop_Levski_CargoOffice_Commodities') => line(time,
   `SendCommodityBuyRequest> Sending SShopCommodityBuyRequest - playerId[204713014658] shopId[833998721419] shopName[${shop}] kioskId[833998721416] price[${total}.000000] shopPricePerCentiSCU[86.400002] resourceGUID[${guid}] autoLoading[1] quantity[${scu * 100}.000000 cSCU] Cargo Box Data: boxSize[${box}.000000] | unitAmount[${Math.ceil(scu / box)}] [Team_CoreGameplayFeatures][Shops][UI]`);
@@ -24,6 +25,7 @@ const place = (time: string, code: string) =>
 async function main(): Promise<void> {
   process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
   const { db, initDb } = await import('../db');
+  const { sameCommodity } = await import('../lib/commodities');
   const { placeName, parseTradeRequest, settleTrades } = await import('../lib/logTrades');
   await initDb();
   const app = express().use(express.json());
@@ -160,6 +162,39 @@ async function main(): Promise<void> {
   assert.deepEqual((await trades(typed)).during.map((t: any) => t.maybe_by_hand), [true, true]);
   assert.equal((await cargo(typed))[0].status, 'sold', 'the sale is taken from the cargo that was typed in');
   assert.equal((await run(typed)).profit, 900000 - 640000 - 5000);
+
+  // ── A run in 5.0, typed in with a slip in the name and a rounded price ──
+  const real = [
+    '<2026-10-04T15:06:25.768Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommodityBuyRequest> Sending SShopCommodityBuyRequest - playerId[1] shopId[990699694609] shopName[SCShop_AdminOffice_Nyx_SocialStation] kioskId[990699694608] price[82110.000000] shopPricePerCentiSCU[205.274994] resourceGUID[53513e3d-93cc-4079-b87b-cf20a4692661] autoLoading[0] quantity[400.000000 cSCU] Cargo Box Data: boxSize[4.000000] | unitAmount[1] [Team_CoreGameplayFeatures][Shops][UI]',
+    place('15:09:31.558', 'AsteroidClusterBase_Nyx_Social_Keeger_002'), // opened after buying
+    '<2026-10-04T15:15:59.457Z> [Notice] <Quantum Drive Arrived - Arrived at Final Destination> [ItemNavigation][CL][29700] | NOT AUTH | CNOU_Nomad_1031327057821[1031327057821]|CSCItemNavigation::OnQuantumDriveArrived|Quantum Drive has arrived at final destination [Team_CGP4][QuantumTravel]',
+    place('15:19:06.784', 'Nyx_Levski'),
+    '<2026-10-04T15:22:04.026Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending SShopCommoditySellRequest - playerId[1] shopId[990699055312] shopName[SCShop_Levski_CargoOffice_Commodities] kioskId[990699055310] amount[101200.000000] resourceGUID[53513e3d-93cc-4079-b87b-cf20a4692661] autoLoading[0] quantity[4] transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[4] | unitAmount[1]] [Team_CoreGameplayFeatures][Shops][UI]',
+  ];
+  const slip = await newRun('15', '16');
+  await send('POST', '/trading', { runId: slip, commodity: 'Dymmantium', boxQuantity: 1, scuPerBox: 4, buyPricePerUnit: 82200 });
+  assert.deepEqual(await load(...real), { found: 2, added: 1 }, 'the purchase is not added twice');
+  assert.deepEqual((await cargo(slip)).map((e: any) => [e.sold_quantity, e.revenue, e.status]), [[4, 101200, 'sold']]);
+  assert.equal(await stock('Dymmantium'), 0);
+  assert.deepEqual((await trades(slip)).during.map((t: any) => [t.location, t.maybe_by_hand]), [["People's Service Station Delta", true]]);
+  assert.equal((await trades(slip)).added[0].location, 'Levski');
+
+  const auto = await newRun('17', '18');
+  await load(...real.map(l => l.replace('T15:', 'T17:')));
+  assert.deepEqual((await cargo(auto)).map((e: any) => [e.commodity, e.quantity_bought, e.box_quantity, e.total_cost, e.buy_location, e.sold_quantity, e.status]),
+    [['Dymantium', 4, 1, 82110, "People's Service Station Delta", 4, 'sold']]);
+  assert.equal((await run(auto)).profit, 19090, 'what the balance went up by');
+
+  // The place of a trade that is on a run already is filled in too.
+  const [boughtLater] = (await trades(auto)).added;
+  await db.run('UPDATE log_trades SET location = NULL WHERE id = ?', [boughtLater.id]);
+  await db.run('UPDATE trading_entries SET buy_location = NULL WHERE log_trade_id = ?', [boughtLater.id]);
+  await load(...real.slice(0, 2).map(l => l.replace('T15:', 'T17:')));
+  assert.equal((await cargo(auto))[0].buy_location, "People's Service Station Delta");
+
+  assert.ok(sameCommodity('Aluminium', 'Aluminum'));
+  assert.ok(!sameCommodity('Gold', 'Gild') && !sameCommodity('Gold', 'Gold (Ore)'));
+  assert.ok(!sameCommodity('Tin (Ore)', 'Iron (Ore)'));
 
   // ── What the log doesn't say ──
   const unknown = await newRun('11', '12');
