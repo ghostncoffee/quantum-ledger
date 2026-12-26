@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryOut } from '../lib/inventory';
+import { removeTrade } from '../lib/logTrades';
 import { deleteCargoSale, updateEntryStatus } from '../lib/trading';
 
 const router = Router();
@@ -62,8 +63,10 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    const sale = await db.get('SELECT trading_entry_id FROM sales WHERE id = ?', [req.params.id]);
-    if (sale?.trading_entry_id != null) await deleteCargoSale(Number(req.params.id));
+    const sale = await db.get('SELECT log_trade_id, trading_entry_id FROM sales WHERE id = ?', [req.params.id]);
+    // One sale in the game log can be several rows here, for cargo bought at different times.
+    if (sale?.log_trade_id != null) await removeTrade(sale.log_trade_id);
+    else if (sale?.trading_entry_id != null) await deleteCargoSale(Number(req.params.id));
     else await db.run('DELETE FROM sales WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }

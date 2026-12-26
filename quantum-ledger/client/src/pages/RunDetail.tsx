@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { FinishJobModal, fmtAmount, InStock, MATERIAL_LIST, MaterialNames, MaterialsPreview, UndoFinishButton, UndoneNotice, useRefreshCrafting } from '@/components/CraftingJob';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
+import { RunLogTrades } from '@/components/LogTrades';
 import { crewAmount, RunCrewCard, RunCrewPanel } from '@/components/RunCrew';
 import { RunMissions } from '@/components/RunMissions';
 import { DeleteRunModal } from '@/components/DeleteRunModal';
@@ -990,8 +991,9 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
 // ─── Sub-panel: Trading ───────────────────────────────────────────────────────
 function TradingPanel({ runId, currency }: { runId: number; currency: string }) {
   const qc = useQueryClient();
-  const { data: entries = [], isSuccess } = useQuery({ queryKey: ['trading', runId], queryFn: () => tradingApi.getForRun(runId) });
-  const { data: sales = [] } = useQuery({ queryKey: ['trading', runId, 'sales'], queryFn: () => salesApi.getForRun(runId) });
+  const refetchInterval = 15_000; // trades from the game log are added while you play
+  const { data: entries = [], isSuccess } = useQuery({ queryKey: ['trading', runId], queryFn: () => tradingApi.getForRun(runId), refetchInterval });
+  const { data: sales = [] } = useQuery({ queryKey: ['trading', runId, 'sales'], queryFn: () => salesApi.getForRun(runId), refetchInterval });
   // Older versions kept the sales when their cargo was deleted, so they still count but show nowhere else.
   const lostSales = isSuccess ? (sales as any[]).filter(s => s.trading_entry_id != null && !(entries as any[]).some(e => e.id === s.trading_entry_id)) : [];
 
@@ -1011,6 +1013,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
     mutationFn: (id: number) => salesApi.remove(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['log-trades'] });
       qc.invalidateQueries({ queryKey: ['run', runId] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -1019,6 +1022,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
     mutationFn: (id: number) => tradingApi.remove(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trading', runId] });
+      qc.invalidateQueries({ queryKey: ['log-trades'] });
       qc.invalidateQueries({ queryKey: ['run', runId] });
       qc.invalidateQueries({ queryKey: ['inventory'] });
     },
@@ -1034,6 +1038,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
 
   return (
     <div className="space-y-4">
+      <RunLogTrades runId={runId} currency={currency} />
       <Card>
         <CardHeader><CardTitle>Buy Commodity</CardTitle></CardHeader>
         <div className="grid grid-cols-3 gap-2">
@@ -1081,6 +1086,7 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
           {(entries as any[]).map((e: any) => {
             const remaining = scuLeft(e.quantity_bought, e.sold_quantity ?? 0);
             const entrySales = (sales as any[]).filter(s => s.trading_entry_id === e.id);
+            const typedRevenue = entrySales.filter(s => s.log_trade_id == null).reduce((sum, s) => sum + s.total_revenue, 0);
             const margin = e.revenue > 0 ? e.revenue - e.total_cost : null;
             const sf: CargoSaleForm = { boxes: '', scuPerBox: defaultScuPerBox(e.scu_per_box, remaining), price: '', location: '', ...sellForm[e.id] };
             const setSale = (change: Partial<CargoSaleForm>) => setSellForm(f => ({ ...f, [e.id]: { ...f[e.id], ...change } }));
@@ -1097,12 +1103,12 @@ function TradingPanel({ runId, currency }: { runId: number; currency: string }) 
                   <div className="flex items-center gap-2">
                     <Badge label={e.status} />
                     <Button variant="danger" size="sm" aria-label={`Delete ${e.commodity}`} disabled={removeEntry.isPending}
-                      onClick={() => e.sold_quantity > 0 ? setDeleting(e.id) : removeEntry.mutate(e.id)}><Trash2 size={12} /></Button>
+                      onClick={() => typedRevenue > 0 ? setDeleting(e.id) : removeEntry.mutate(e.id)}><Trash2 size={12} /></Button>
                   </div>
                 </div>
                 {deleting === e.id && (
                   <div role="alert" className="flex flex-wrap items-center gap-2 mb-3 text-sm text-amber-300">
-                    <span>This also deletes what you sold of it: {fmtCurrency(e.revenue, currency)}.</span>
+                    <span>This also deletes the sales you entered for it: {fmtCurrency(typedRevenue, currency)}.</span>
                     <Button variant="danger" size="sm" disabled={removeEntry.isPending} onClick={() => removeEntry.mutate(e.id, { onSuccess: () => setDeleting(null) })}>Delete both</Button>
                     <Button variant="secondary" size="sm" onClick={() => setDeleting(null)}>Cancel</Button>
                   </div>

@@ -8,6 +8,10 @@ All notable changes to Quantum Ledger will be documented here.
 - The app first saves a copy of your data as `backup-before-update-6.db`, in case you want to [go back](README.md#download)
 
 ### Added
+- **Your trades log themselves.** The app reads the cargo you buy and sell from the game's log, and fills in the commodity, SCU, price and place on your trading run. This happens when that is the only run going on. Otherwise, pick the run yourself on the **Trading** page or on the run's **Trading** tab
+  - What you may have typed in already is listed but not added, so it doesn't count twice
+  - With Game Telemetry on, the app no longer asks what you spent the money on when it was a trade that it added
+  - **Import older logs** on Contracts also finds older trades
 - **Crew can join and leave during a run.** A run's Overview now shows who is aboard, with **Add or remove crew**. When you add someone, choose whether they join now or were there since the start. When you remove someone, choose whether they are leaving now or shouldn't be on the run at all
   - A percentage counts for the part of the run they were aboard: 20% for half of the run comes to 10%. Fixed amounts stay whole
   - The pencil next to a name changes their role, share and times, or gives them their full percentage. Runs you already have don't change
@@ -32,11 +36,12 @@ All notable changes to Quantum Ledger will be documented here.
 - **Org goals count a corrected bag or haul once.** If your org's server has goals (version 2.3), taking back a bag or haul and checking it in again replaces what it added before. For this, the app sends the bag's, haul's or refinery job's number and when you made it along with what it already shared
 
 ### Fixed
-- **Deleting bought cargo also deletes its sales.** They used to stay behind and kept counting as revenue of the run. If that happened to you, the run's **Trading** tab now lists them under **Sales of deleted cargo**, where you can delete them
+- **Deleting bought cargo also deletes the sales you entered for it.** They used to stay behind and kept counting as revenue of the run. If that happened to you, the run's **Trading** tab now lists them under **Sales of deleted cargo**, where you can delete them
 - **Contract payments are no longer split a second time.** The game already pays each player their own part, so contracts, hauls and missions from the game log stay out of the profit that crew percentages are taken from. Other income, such as sales, is shared as before, after costs. Fixed amounts for crew don't change
   - What you still owe your crew can go down, also for old runs. Shares you marked as paid stay as they are
   - A contract's own crew list shows who was on it, without shares to settle. Contracts no longer count as outstanding on a crew member's page
 - A salvage haul that isn't checked in no longer shows a stray 0 next to its SCU
+- Undoing a purchase, a crafting job or a run whose items were used later could leave too much in your inventory after another undo
 
 ## [2.2.1] — 2026-12-26
 

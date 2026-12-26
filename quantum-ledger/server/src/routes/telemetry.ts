@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { TRADE_IN_PROGRESS } from '../lib/logTrades';
 import { runOffer } from '../lib/runOffer';
 import { ignoreActivity, telemetryStatus } from '../lib/telemetryMonitor';
 
@@ -32,7 +33,7 @@ router.get('/changes', async (_req, res) => {
       FROM balance_changes bc
       LEFT JOIN runs r ON bc.run_id = r.id
       LEFT JOIN games g ON r.game_id = g.id
-      WHERE bc.status = 'pending'
+      WHERE bc.status = 'pending' AND NOT ${TRADE_IN_PROGRESS}
       ORDER BY bc.id DESC
     `));
   } catch (e: unknown) { routeError(res, e); }

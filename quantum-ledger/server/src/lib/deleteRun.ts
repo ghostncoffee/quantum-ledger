@@ -9,6 +9,8 @@ export interface StockChange {
   from: number;
   to: number;
   unitCost: number | null;
+  /** What was taken out later and can now only be taken in part, because less was there. */
+  shortened: { id: number; quantity: number }[];
 }
 
 export interface RunDeletion {
@@ -23,8 +25,10 @@ export interface RunDeletion {
 }
 
 export interface Transaction {
+  id: number;
   run_id: number | null;
   crafting_job_id?: number | null;
+  log_trade_id?: number | null;
   type: string;
   quantity: number;
   unit_cost: number | null;
@@ -50,7 +54,7 @@ export function stockWithout(
   current: { quantity: number; unitCost: number | null },
   history: Transaction[],
   isUndone: (t: Transaction) => boolean,
-): { quantity: number; unitCost: number | null } {
+): Pick<StockChange, 'unitCost' | 'shortened'> & { quantity: number } {
   let quantity = current.quantity;
   let cost = current.unitCost ?? 0;
   for (const t of [...history].reverse()) {
@@ -61,9 +65,14 @@ export function stockWithout(
   }
   quantity = Math.max(0, quantity);
 
+  const shortened: StockChange['shortened'] = [];
   for (const t of history) {
     if (isUndone(t)) continue;
-    if (t.type !== 'in') { quantity = Math.max(0, quantity - t.quantity); continue; }
+    if (t.type !== 'in') {
+      if (t.quantity > quantity + 1e-6) shortened.push({ id: t.id, quantity: round(quantity) });
+      quantity = Math.max(0, quantity - t.quantity);
+      continue;
+    }
     const after = quantity + t.quantity;
     if (changesCost(t)) cost = (cost * quantity + t.quantity * t.unit_cost!) / after;
     quantity = after;
@@ -74,11 +83,12 @@ export function stockWithout(
   return {
     quantity: round(quantity),
     unitCost: costChanged && quantity > 0 && cost > 1e-6 ? round(cost) : current.unitCost,
+    shortened,
   };
 }
 
-/** What undoing everything a run or crafting job did to the stock would change. */
-export async function stockChanges(column: 'run_id' | 'crafting_job_id', id: number): Promise<StockChange[]> {
+/** What undoing everything a run, crafting job or trade from the game log did to the stock would change. */
+export async function stockChanges(column: 'run_id' | 'crafting_job_id' | 'log_trade_id', id: number): Promise<StockChange[]> {
   const items = await db.all(
     `SELECT id, item, quantity, unit_cost FROM inventory
      WHERE id IN (SELECT inventory_id FROM inventory_transactions WHERE ${column} = ?) ORDER BY item`,
@@ -87,19 +97,23 @@ export async function stockChanges(column: 'run_id' | 'crafting_job_id', id: num
   const changes: StockChange[] = [];
   for (const i of items) {
     const history = await db.all(
-      'SELECT run_id, crafting_job_id, type, quantity, unit_cost FROM inventory_transactions WHERE inventory_id = ? ORDER BY id',
+      'SELECT id, run_id, crafting_job_id, log_trade_id, type, quantity, unit_cost FROM inventory_transactions WHERE inventory_id = ? ORDER BY id',
       [i.id],
     );
     const to = stockWithout({ quantity: i.quantity, unitCost: i.unit_cost }, history as Transaction[], t => t[column] === id);
-    changes.push({ id: i.id, item: i.item, from: i.quantity, to: to.quantity, unitCost: to.unitCost });
+    changes.push({ id: i.id, item: i.item, from: i.quantity, to: to.quantity, unitCost: to.unitCost, shortened: to.shortened });
   }
   return changes;
 }
 
-export const setStock = (s: StockChange) => ({
-  sql: "UPDATE inventory SET quantity = ?, unit_cost = ?, updated_at = datetime('now') WHERE id = ?",
-  args: [s.to, s.unitCost, s.id],
-});
+/** The history has to match what is left, or undoing something else later would bring back too much. */
+export const setStock = (s: StockChange) => [
+  {
+    sql: "UPDATE inventory SET quantity = ?, unit_cost = ?, updated_at = datetime('now') WHERE id = ?",
+    args: [s.to, s.unitCost, s.id],
+  },
+  ...s.shortened.map(t => ({ sql: 'UPDATE inventory_transactions SET quantity = ? WHERE id = ?', args: [t.quantity, t.id] })),
+];
 
 /** What deleting a run would do to sales, totals and stock, or null if there is no such run. */
 export async function previewRunDeletion(runId: number): Promise<RunDeletion | null> {
@@ -144,7 +158,7 @@ export async function deleteRun(runId: number): Promise<void> {
     { sql: `DELETE ${SALES}`, args: [runId, runId, runId] },
     // A sale on another run keeps its income there.
     { sql: `UPDATE sales SET refining_job_id = NULL WHERE refining_job_id IN (${JOBS})`, args: [runId, runId] },
-    ...stock.map(setStock),
+    ...stock.flatMap(setStock),
     { sql: 'DELETE FROM inventory_transactions WHERE run_id = ?', args: [runId] },
     // Without this they would lose their run but still count in the totals.
     { sql: 'DELETE FROM expenses WHERE run_id = ?', args: [runId] },
