@@ -1,19 +1,22 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
-import { MISSION_INCOME } from '../lib/payouts';
-import { LIST_COSTS, LIST_JOINS, LIST_SALES, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
+import { crewPayout, staysOverlap, timeAboard } from '../lib/crewShare';
+import { CONTRACT_INCOME, LIST_COSTS, LIST_JOINS, LIST_SALES, profitToShare, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
 import { parseTime } from '../lib/time';
 import { deleteRun, previewRunDeletion } from '../lib/deleteRun';
-import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
+import { balanceAtActivityStart, balanceSince, currentBalance } from '../lib/telemetryMonitor';
 
 const router = Router();
 
-/** The in-game balance for a Star Citizen run that starts now. Backdated runs get none. */
+/** The in-game balance for a Star Citizen run that starts now, or when the player began mining or salvaging. */
 async function startBalance(gameId: number, startedAt?: string): Promise<number | null> {
-  if (startedAt && Math.abs(Date.now() - Date.parse(startedAt)) > 60_000) return null;
   const game = await db.get('SELECT name FROM games WHERE id = ?', [gameId]);
-  return game?.name === 'Star Citizen' ? currentBalance() : null;
+  if (game?.name !== 'Star Citizen') return null;
+  if (!startedAt) return currentBalance();
+  const at = Date.parse(startedAt);
+  // Other backdated runs get none.
+  return balanceAtActivityStart(at) ?? (Math.abs(Date.now() - at) > 60_000 ? null : currentBalance());
 }
 
 router.get('/', async (req, res) => {
@@ -27,18 +30,10 @@ router.get('/', async (req, res) => {
         v.name as vehicle_name,
         v.type as vehicle_type,
         ${LIST_SALES}
-          + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
-                      FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
-          + COALESCE((SELECT SUM(
-              CASE WHEN is_shared = 1 AND shared_player_count > 0
-                THEN (agreed_payout + COALESCE(bonus_payout, 0)) / shared_player_count
-                ELSE (agreed_payout + COALESCE(bonus_payout, 0))
-              END)
-              FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
-          + ${MISSION_INCOME('r.id')}
+          + ${CONTRACT_INCOME('r.id')}
           as total_revenue,
         ${LIST_COSTS} as total_expenses,
-        (SELECT COUNT(*) FROM run_crew WHERE run_id = r.id) as crew_count,
+        (SELECT COUNT(DISTINCT crew_member_id) FROM run_crew WHERE run_id = r.id) as crew_count,
         CASE
           WHEN r.started_at IS NOT NULL AND r.ended_at IS NOT NULL
           THEN ROUND((julianday(r.ended_at) - julianday(r.started_at)) * 24, 2)
@@ -70,7 +65,7 @@ router.get('/:id', async (req, res) => {
     `, [req.params.id]);
     if (!run) return res.status(404).json({ error: 'not found' });
 
-    const crew = await db.all(`
+    const crewRows = await db.all(`
       SELECT rc.*, cm.name as member_name, cm.game_handle
       FROM run_crew rc
       JOIN crew_members cm ON rc.crew_member_id = cm.id
@@ -83,23 +78,20 @@ router.get('/:id', async (req, res) => {
     const contracts = await db.all('SELECT * FROM contracts WHERE run_id = ? ORDER BY id', [req.params.id]);
 
     const salesRevenue = (sales as any[]).reduce((s: number, r: any) => s + r.total_revenue, 0);
-    const haulingRevenue = (haulingJobs as any[])
-      .filter((j: any) => j.status === 'delivered')
-      .reduce((s: number, j: any) => s + j.agreed_payout + (j.bonus_payout || 0), 0);
-    const contractRevenue = (contracts as any[])
-      .filter((c: any) => c.status === 'complete')
-      .reduce((s: number, c: any) => {
-        const total = c.agreed_payout + (c.bonus_payout || 0);
-        return s + (c.is_shared && c.shared_player_count > 0 ? total / c.shared_player_count : total);
-      }, 0);
-    const { missionRevenue } = await db.get(`SELECT ${MISSION_INCOME('?')} AS missionRevenue`, [req.params.id]);
-    const revenue = salesRevenue + haulingRevenue + contractRevenue + missionRevenue;
+    const { contractIncome } = await db.get(`SELECT ${CONTRACT_INCOME('?1')} AS contractIncome`, [req.params.id]);
+    const revenue = salesRevenue + contractIncome;
     const { costs } = await db.get(`SELECT ${RUN_COSTS('?1')} AS costs`, [req.params.id]);
     const fees = await db.all(`SELECT f.fee, f.time FROM ${RUN_FEES('?')}`, [req.params.id]);
     const refineryFees = fees.reduce((s: number, f: any) => s + f.fee, 0);
     const { cargoCost } = await db.get(
       'SELECT COALESCE(SUM(total_cost), 0) AS cargoCost FROM trading_entries WHERE run_id = ?', [req.params.id]);
     const profit = revenue - costs;
+    const sharedProfit = profitToShare(profit, contractIncome);
+    const crew = crewRows.map(c => ({
+      ...c,
+      time_aboard: timeAboard(c, run),
+      calculated_payout: crewPayout(c, run, sharedProfit),
+    }));
 
     // What the player's balance should have moved by, for comparison with the game's own figure.
     // Ore is often refined and sold on the Refining page after the run, when its end balance is already known.
@@ -126,7 +118,7 @@ router.get('/:id', async (req, res) => {
       durationHours = Math.round((ms / 3600000) * 100) / 100;
     }
 
-    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, durationHours, loggedChange, latestBalance });
+    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, contractIncome, sharedProfit, durationHours, loggedChange, latestBalance });
   } catch (e: unknown) { routeError(res, e); }
 });
 
@@ -210,6 +202,23 @@ router.delete('/:id', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+/** Why someone can't be on a run at these times, or null when they can. */
+async function stayProblem(
+  runId: string, crewMemberId: number, stay: { joined_at: string | null; left_at: string | null }, rowId?: string,
+): Promise<string | null> {
+  const [from, to] = [stay.joined_at, stay.left_at].map(t => (t == null ? null : parseTime(String(t))));
+  if (Number.isNaN(from) || Number.isNaN(to)) return 'Enter a valid date and time.';
+  if (from != null && to != null && to < from) return 'The time they left must be after the time they joined.';
+  const others = await db.all(
+    `SELECT rc.joined_at, rc.left_at, cm.name FROM run_crew rc JOIN crew_members cm ON cm.id = rc.crew_member_id
+     WHERE rc.run_id = ? AND rc.crew_member_id = ? AND rc.id <> ?`, [runId, crewMemberId, rowId ?? 0]);
+  const clash = others.find(o => staysOverlap(o, stay));
+  if (!clash) return null;
+  return clash.left_at
+    ? `${clash.name} was on this run before. Change the times of that entry, or add them from now.`
+    : `${clash.name} is already in the crew of this run.`;
+}
+
 router.get('/:id/crew', async (req, res) => {
   try {
     const rows = await db.all(`
@@ -223,29 +232,46 @@ router.get('/:id/crew', async (req, res) => {
 });
 
 router.post('/:id/crew', async (req, res) => {
-  const { crewMemberId, role, payoutType = 'percentage', payoutValue = 0 } = req.body;
+  const { crewMemberId, role, payoutType = 'percentage', payoutValue = 0, joinedAt = null } = req.body;
   if (!crewMemberId) return res.status(400).json({ error: 'crewMemberId required' });
   try {
+    const problem = await stayProblem(req.params.id, crewMemberId, { joined_at: joinedAt, left_at: null });
+    if (problem) return res.status(400).json({ error: problem });
     const result = await db.run(
-      'INSERT INTO run_crew (run_id, crew_member_id, role, payout_type, payout_value) VALUES (?, ?, ?, ?, ?)',
-      [req.params.id, crewMemberId, role ?? null, payoutType, payoutValue]
+      'INSERT INTO run_crew (run_id, crew_member_id, role, payout_type, payout_value, joined_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [req.params.id, crewMemberId, role ?? null, payoutType, payoutValue, joinedAt]
     );
     res.status(201).json({ id: result.lastInsertRowid });
   } catch (e: unknown) { routeError(res, e); }
 });
 
 router.put('/:id/crew/:crewId', async (req, res) => {
-  const { role, payoutType, payoutValue, payoutSettled, actualPayout } = req.body;
+  const { role, payoutType, payoutValue, payoutSettled, actualPayout, joinedAt, leftAt, fullShare } = req.body;
   try {
+    const row = await db.get('SELECT * FROM run_crew WHERE id = ? AND run_id = ?', [req.params.crewId, req.params.id]);
+    if (!row) return res.status(404).json({ error: 'They are no longer in the crew of this run.' });
+    // Null clears a time, and one that isn't sent stays.
+    const stay = {
+      joined_at: joinedAt === undefined ? row.joined_at : joinedAt,
+      left_at: leftAt === undefined ? row.left_at : leftAt,
+    };
+    if (joinedAt !== undefined || leftAt !== undefined) {
+      const problem = await stayProblem(req.params.id, row.crew_member_id, stay, req.params.crewId);
+      if (problem) return res.status(400).json({ error: problem });
+    }
     await db.run(`
       UPDATE run_crew SET
         role = COALESCE(?, role),
         payout_type = COALESCE(?, payout_type),
         payout_value = COALESCE(?, payout_value),
         payout_settled = COALESCE(?, payout_settled),
-        actual_payout = COALESCE(?, actual_payout)
+        actual_payout = COALESCE(?, actual_payout),
+        joined_at = ?,
+        left_at = ?,
+        full_share = COALESCE(?, full_share)
       WHERE id = ? AND run_id = ?
-    `, [role ?? null, payoutType ?? null, payoutValue ?? null, payoutSettled ?? null, actualPayout ?? null, req.params.crewId, req.params.id]);
+    `, [role ?? null, payoutType ?? null, payoutValue ?? null, payoutSettled ?? null, actualPayout ?? null,
+        stay.joined_at, stay.left_at, fullShare == null ? null : Number(Boolean(fullShare)), req.params.crewId, req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });

@@ -7,6 +7,7 @@ import { logger } from '../lib/logger';
 import { noteApp } from '../lib/appVersions';
 import { queuePost } from '../lib/discordPosts';
 import { MAX_AMOUNT } from '../lib/leaderboard';
+import { goalStatements } from '../lib/goals';
 import { getGameWipe, isWiped, toIso } from '../lib/gameWipe';
 import { isDeletedName } from '../lib/deleteMember';
 import { hasToken } from '../lib/memberTokens';
@@ -136,14 +137,17 @@ router.post('/session', async (req, res) => {
 
     const sessionId = crypto.randomUUID();
     const hash = dedupeHash(session_type, occurred_at, data);
-    const insertResult = await db.run(
-      `INSERT INTO uploaded_sessions (id, member_id, session_type, session_data, occurred_at, dedupe_hash)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (member_id, dedupe_hash) DO NOTHING`,
-      [sessionId, member.id, session_type, JSON.stringify(data), occurred_at, hash]
-    );
+    const [inserted] = await db.batch([
+      {
+        sql: `INSERT INTO uploaded_sessions (id, member_id, session_type, session_data, occurred_at, dedupe_hash)
+              VALUES (?, ?, ?, ?, ?, ?)
+              ON CONFLICT (member_id, dedupe_hash) DO NOTHING`,
+        args: [sessionId, member.id, session_type, JSON.stringify(data), occurred_at, hash],
+      },
+      ...await goalStatements(member.id, session_type, occurred_at, data, hash),
+    ]);
 
-    if (insertResult.rowsAffected === 0) {
+    if (inserted === 0) {
       const existing = await db.get(
         'SELECT id FROM uploaded_sessions WHERE member_id = ? AND dedupe_hash = ?',
         [member.id, hash]

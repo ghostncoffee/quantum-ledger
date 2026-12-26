@@ -138,6 +138,14 @@ CREATE TABLE IF NOT EXISTS mining_ore_lines (
   is_inert INTEGER NOT NULL DEFAULT 0
 );
 
+-- Ores whose lines were deleted when they went to a refinery, for the buttons that offer recent ones.
+CREATE TABLE IF NOT EXISTS refined_ores (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  material TEXT NOT NULL,
+  line_id INTEGER NOT NULL, -- the last line of this ore, which no longer exists
+  PRIMARY KEY (game_id, material)
+);
+
 CREATE TABLE IF NOT EXISTS refinery_sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   station TEXT,
@@ -466,6 +474,10 @@ export async function migrate(db: ReturnType<typeof wrap>) {
     'ALTER TABLE trading_entries ADD COLUMN log_trade_id INTEGER', // set on what was read from the game log, see logTrades.ts
     'ALTER TABLE sales ADD COLUMN log_trade_id INTEGER',
     'ALTER TABLE inventory_transactions ADD COLUMN log_trade_id INTEGER',
+    'ALTER TABLE mining_bags ADD COLUMN loads_refined INTEGER NOT NULL DEFAULT 0', // times a refinery emptied it, so that org goals count the next load too
+    'ALTER TABLE run_crew ADD COLUMN joined_at TEXT', // NULL for someone who was there from the start
+    'ALTER TABLE run_crew ADD COLUMN left_at TEXT', // NULL for someone who stayed until the end
+    'ALTER TABLE run_crew ADD COLUMN full_share INTEGER NOT NULL DEFAULT 0', // 1: the time aboard doesn't count
     'ALTER TABLE unsent_uploads ADD COLUMN refused_by TEXT', // the versions of the app and the server that refused it, see orgVersion.ts
   ];
   for (const sql of migrations) {

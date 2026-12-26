@@ -4,7 +4,9 @@ import { REFINERY_FEES } from '../lib/totals';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { NOT_WIPED } from '../lib/wipe';
+import { dayOf } from '../lib/time';
 import { syncSession } from '../lib/clanSync';
+import { recentMaterials } from '../lib/recentMaterials';
 
 const router = Router();
 
@@ -81,6 +83,13 @@ router.get('/run/:runId', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+// The ores to offer as buttons when logging ore on a run
+router.get('/run/:runId/recent', async (req, res) => {
+  try {
+    res.json(await recentMaterials('mining', req.params.runId));
+  } catch (e: unknown) { routeError(res, e); }
+});
+
 // ─── Bags ─────────────────────────────────────────────────────────────────────
 router.post('/bags', async (req, res) => {
   const { runId, label, capacityScu, notes } = req.body;
@@ -141,6 +150,8 @@ router.post('/bags/:id/commit', async (req, res) => {
       session_type: 'mining',
       occurred_at: new Date().toISOString(),
       data: {
+        // Checking the bag in again replaces it in org goals, unless a refinery took the ore and this is a new load.
+        entry_id: `mining:${req.params.id}:${bag?.created_at}${bag?.loads_refined ? `:${bag.loads_refined}` : ''}`,
         bag_label: bag?.label ?? null,
         run_title: bag?.run_title ?? null,
         ore_lines: (lines as any[]).map((l: any) => ({
@@ -259,6 +270,35 @@ router.get('/refining/sessions', async (req, res) => {
   } catch (e: unknown) { routeError(res, e); }
 });
 
+// Every finished material with its share of the fee, to compare refining methods and stations.
+// Deleting a session leaves its materials behind without one. Those don't count here, unlike jobs
+// from a run's Refining tab, which never had a session but do have a completion time.
+router.get('/refining/finished', async (_req, res) => {
+  try {
+    const rows = await db.all(`
+      SELECT rj.id, rj.session_id, f.fee,
+        COALESCE(NULLIF(rs.station, ''), rj.refinery_name) AS station,
+        COALESCE(NULLIF(rs.method, ''), rj.refinery_method) AS method,
+        rj.output_material AS material, rj.input_quantity AS input, rj.output_quantity AS output,
+        COALESCE(rs.duration_minutes, rj.duration_minutes) AS minutes,
+        COALESCE(f.time, rj.completed_at) AS time,
+        (SELECT COALESCE(SUM(quantity_sold), 0) FROM sales WHERE refining_job_id = rj.id) AS sold,
+        (SELECT COALESCE(SUM(total_revenue), 0) FROM sales WHERE refining_job_id = rj.id) AS revenue
+      FROM refining_jobs rj
+      JOIN ${REFINERY_FEES} f ON f.id = rj.id
+      LEFT JOIN refinery_sessions rs ON rs.id = rj.session_id
+      WHERE (rj.status = 'done' OR rs.status = 'done') AND (rs.id IS NOT NULL OR rj.completed_at IS NOT NULL)
+        AND rj.input_quantity > 0 AND rj.output_quantity IS NOT NULL
+      ORDER BY rj.id DESC
+    `);
+    res.json((rows as any[]).map(({ id, session_id, time, ...r }) => ({
+      ...r,
+      job: session_id ? `session-${session_id}` : `job-${id}`,
+      day: time ? dayOf(time) : null,
+    })));
+  } catch (e: unknown) { routeError(res, e); }
+});
+
 router.post('/refining/sessions', async (req, res) => {
   const { station, method, totalCost, durationMinutes, lines, gameId } = req.body;
   if (!Array.isArray(lines) || lines.length === 0) {
@@ -320,6 +360,13 @@ router.post('/refining/sessions', async (req, res) => {
         `SELECT DISTINCT bag_id FROM mining_ore_lines WHERE id IN (${ph})`,
         allOreLineIds
       );
+      await db.run(
+        `INSERT INTO refined_ores (game_id, material, line_id)
+         SELECT r.game_id, l.material, MAX(l.id) FROM mining_ore_lines l JOIN runs r ON r.id = l.run_id
+         WHERE l.id IN (${ph}) GROUP BY r.game_id, l.material
+         ON CONFLICT (game_id, material) DO UPDATE SET line_id = MAX(line_id, excluded.line_id)`,
+        allOreLineIds
+      );
       await db.run(`DELETE FROM mining_ore_lines WHERE id IN (${ph})`, allOreLineIds);
       // Uncommit any bag that now has no non-inert ore remaining
       for (const { bag_id } of affectedBags as any[]) {
@@ -329,7 +376,7 @@ router.post('/refining/sessions', async (req, res) => {
         );
         if ((rem?.c ?? 0) === 0) {
           await db.run(
-            'UPDATE mining_bags SET committed = 0, committed_location = NULL, committed_at = NULL WHERE id = ?',
+            'UPDATE mining_bags SET committed = 0, committed_location = NULL, committed_at = NULL, loads_refined = loads_refined + 1 WHERE id = ?',
             [bag_id]
           );
         }
@@ -390,13 +437,14 @@ router.put('/refining/sessions/:id', async (req, res) => {
 
         // Fire-and-forget clan sync for refining completion, without the station (see above)
         const sessionRow = await db.get(
-          'SELECT method, total_cost FROM refinery_sessions WHERE id = ?',
+          'SELECT method, total_cost, created_at FROM refinery_sessions WHERE id = ?',
           [req.params.id],
         );
         void syncSession({
           session_type: 'refining',
           occurred_at: new Date().toISOString(),
           data: {
+            entry_id: `refining:${req.params.id}:${sessionRow?.created_at}`, // see above
             method: sessionRow?.method ?? null,
             total_cost: sessionRow?.total_cost ?? null,
             outputs: (completedLines as any[]).map((l: any) => ({

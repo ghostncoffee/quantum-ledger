@@ -140,7 +140,9 @@ async function check(appVersion, serverVersion) {
   await ok(connect());
   assert.deepEqual((await ok(player('GET', '/api/clan/members'))).map(m => m.username), ['ana']);
 
-  // ── Every kind of upload ──
+  // ── Every kind of upload, and what it adds to an org goal ──
+  const setGoal = (activity, amount) => ok(officer('POST', '/api/goals', { activity, material: 'Gold', amount }));
+  if (serverHas('2.3.0')) for (const [activity, amount] of [['mining', 100], ['refining', 4]]) await setGoal(activity, amount);
   await mine();
   const { id: haulId } = await ok(player('POST', '/api/salvage/hauls', { runId, label: 'Haul' }));
   await ok(player('POST', `/api/salvage/hauls/${haulId}/commit`, { location: 'ARC-L1' }));
@@ -154,6 +156,9 @@ async function check(appVersion, serverVersion) {
   const { id: contractId } = await ok(player('POST', '/api/contracts', { gameId, runId, title: 'Bounty', type: 'bounty', agreedPayout: 500 }));
   await ok(player('POST', `/api/contracts/${contractId}/complete`, {}));
   for (const type of ['mining', 'salvage', 'refining', 'hauling', 'contract']) await seen(`${type} sessions`, () => sessions(type), 1);
+  if (serverHas('2.3.0')) {
+    await seen('goals', async () => (await ok(officer('GET', '/api/goals'))).map(g => `${g.activity} ${g.progress}`).sort(), ['mining 5', 'refining 4']);
+  }
   await addShip('Vulture', 'in_game');
   await addShip('Cutlass Black');
   await seen('ships', ships, ['Cutlass Black', 'Vulture']);

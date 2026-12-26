@@ -7,7 +7,7 @@ import { buildPanel } from '../views';
 
 export const data = new SlashCommandBuilder()
   .setName('panel')
-  .setDescription('Officers: post buttons for the fleet, blueprints, leaderboard and operations in this channel');
+  .setDescription('Officers: post buttons for the fleet, blueprints, leaderboard, operations and goals in this channel');
 // As with /members: hidden from everyone else, unless officers are recognised by a role Discord can't check.
 if (!config.officerRoleId) data.setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
 

@@ -12,21 +12,21 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 |---|---|
 | **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
-| **Mining** | Ore bags, per-ore quality lines, check-in at stations |
-| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
-| **Salvaging** | Haul tracking, commit hauls to stations |
+| **Mining** | Ore bags, per-ore quality lines, check-in at stations. Buttons fill in the ores you logged most recently |
+| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory, [which method and station paid off best](#refinery-comparison) |
+| **Salvaging** | Haul tracking, commit hauls to stations. Buttons fill in the materials you logged most recently |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold. Fills itself in from the [game log](#game-log) while you trade |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
-| **Contracts** | Client contracts with agreed payout and crew splits, plus missions read from the game log |
+| **Contracts** | Client contracts with the payout you received, plus missions read from the game log |
 | **Blueprints** | Blueprints you've discovered plus the ones everyone starts with, searchable by name and sorted into categories such as armour, weapons and ship components |
-| **Inventory** | Unified view of everything you own — auto-populated from all modules |
+| **Inventory** | Unified view of everything you own — auto-populated from all modules, with what it would sell for today and the best place to sell it all |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
-| **Crew** | Members, roles, payout percentages, earnings history. Enter your in-game name in **Settings** and you are added yourself |
+| **Crew** | Members, roles, payout percentages, earnings history. Percentages leave out contract payments, because the game already splits those. Crew can join or leave during a run, and their percentage then counts for the time they were aboard, unless you give them the full share. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints, missions and cargo trades from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
-| **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
+| **Game Telemetry** | Optionally read your balance, location and ship from the running game — see [below](#game-telemetry-optional) |
 | **Org Sync** | Optionally share session activity, blueprints, and your hangar with a self-hosted [Quantum Org Server](../quantum-org-server/) |
 | **Org** | With org sync on: your org's ships and blueprints by category, and who has them |
 
@@ -201,6 +201,18 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive, 
 
 ---
 
+## Refinery comparison
+
+**What paid off best** on the **Refining** page compares refining methods and stations, from your own finished jobs. Jobs from a run's Refining tab count too.
+
+- **Against average** is what the refined material is worth after refining costs, next to your average for the same ore. A method you only use for valuable ore doesn't win because of that. An ore you always refine the same way can't be compared, so it is left out of this column.
+- Every ore has one price: what you got for it on average when you sold it with **Sell** on its refinery job, or else the best price on [UEX](#sell-prices). So one good sale doesn't make a station look better.
+- A job without a refining cost only counts for the yield and time, because it would look better than it was. Enter the cost and the amount you really got to include it.
+- A few jobs can give a wrong picture. **Refined** shows how much each result is based on.
+- Stations are compared by the name you gave them, so `ARC-L1` and `ARC-L1 Wide Forest` are listed apart. Pick one from the suggestions to keep them together.
+
+---
+
 ## Ship and blueprint lists
 
 Types, cargo and categories come from lists of the [Star Citizen Wiki](https://api.star-citizen.wiki). The app downloads them when it starts, at most once a week. If you have a ship or blueprint that isn't in them, it looks again, at most once a day. It sends nothing about you or your data. As with any website, the wiki sees your IP address.
@@ -303,7 +315,7 @@ See [`quantum-org-server/README.md`](../quantum-org-server/README.md) for how or
 
 ## Game telemetry (optional)
 
-The app can read your aUEC balance and current location from Star Citizen's local Telemetry API while you play. It is off by default.
+The app can read your aUEC balance, current location and ship from Star Citizen's local Telemetry API while you play, and whether you are mining or salvaging. It is off by default.
 
 To turn it on:
 
@@ -314,14 +326,17 @@ What it does:
 
 - Fills in your current location on runs, check-ins, purchases and sales. Anything you type yourself is kept.
 - Records your balance when a run starts and ends, and compares the change with what the run has logged.
-- Asks about money that moves during an active run, so you can log it as an expense.
+- Asks if you want to start a run when your seat has been in mining or salvage mode for a few seconds. The run gets your ship, your location and the time you began. **Change first…** opens the form to change them or add crew. After **Ignore**, it asks again once you've taken a break of half an hour. It doesn't ask during a run of that type, or a mixed one.
+- Asks about money that moves during an active run, so you can log it as an expense. **Ignore** records nothing: the message goes away, and the change is no longer listed under **Add Entry**.
 - Lists recent balance changes in **Accounting → Add Entry**, in or outside a run. Picking one fills in the type, amount, place and date.
 - Fills in the payout of a mission from the [game log](#game-log) when your balance rises right after it ends.
 
 What it doesn't do:
 
 - The API gives only the total balance, so the app can't tell what you bought. Changes made while the app or the connection is off show up in the run's balance check, but not as a prompt.
-- It doesn't use the balance or location from a test version such as PTU. It learns which version is running from the [game log](#game-log), so this needs the app to find your Game.log.
+- It doesn't use anything from a test version such as PTU. It learns which version is running from the [game log](#game-log), so this needs the app to find your Game.log.
+- The API doesn't say which ore or salvage you collect, or how much. You enter that yourself.
+- A ship that isn't under **Vehicles** isn't added, so the run starts without one. Mining by hand isn't noticed, because it has no seat.
 - It never sends actions to the game.
 
 **Your data:** the app connects only to the game on this computer. Run balances, balance changes and locations are saved in the local database and are never uploaded. Org sync never sends check-in or refinery locations, whether the game filled them in or you typed them. It does send the pickup and drop-off places you type on hauls. The passphrase is saved in the same database, unencrypted. Balances and changes are deleted with their run. For changes outside a run, only the newest 50 are kept. For questions or privacy concerns, [open an issue](https://github.com/ghostncoffee/Quantum-Ledger/issues).
@@ -336,10 +351,13 @@ This project is unofficial and independent. It is neither endorsed nor supported
 
 When you record a sale, or a purchase you want to sell on, the app shows where players got the best price for it, how long ago that was reported, and up to four other places. **Use** fills in the price and location. Nothing is filled in by itself, and you can always enter your own.
 
+**Inventory** shows what each item would sell for today and where, next to what it cost you. Above the list are two totals: selling everything at the best single place, and selling each item at its own best place. **Show more** lists up to four other single places.
+
+- Quantities count as SCU. Hand-mined gems such as Hadanite are counted in pieces, which UEX has no price for, so they aren't in the totals. Neither are items UEX doesn't know, such as weapons and armour, or raw ore that is still at a station.
 - The prices come from [UEX](https://uexcorp.space), where players report them. They can be outdated or wrong. A price that is a week old or more is marked, and one that nobody has reported for 30 days comes after the newer ones. The app doesn't know how much a place still wants to buy.
 - The app suggests nothing for things UEX has no price for. Refined and unrefined ore have separate prices, so write `Gold (Ore)` for the unrefined one.
-- The app downloads the whole price list when you fill in a sale, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
-- It needs no account and sends nothing about you or what you sell. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Suggest sell prices from UEX**.
+- The app downloads the whole price list when you fill in a sale, open **Inventory**, or compare refinery jobs with ore you haven't sold yet. It does so at most once every 3 hours, and keeps the list on your computer. Without internet it uses the saved list.
+- It needs no account and sends nothing about you or what you have. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Show sell prices from UEX**.
 
 ---
 

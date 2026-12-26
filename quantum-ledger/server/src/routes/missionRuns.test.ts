@@ -104,10 +104,10 @@ async function main(): Promise<void> {
   assert.equal(await revenue(byHand), 5000);
   assert.equal(await income(), 6230);
 
-  // Crew shares include it.
+  // Crew shares leave it out: the game already paid each player their own part.
   const member = await send('POST', '/crew', { gameId, name: 'Alpha' });
   await send('POST', `/runs/${run}/crew`, { crewMemberId: member.id, payoutType: 'percentage', payoutValue: 50 });
-  assert.equal((await send('GET', `/crew/${member.id}/history`)).summary.totalOutstanding, 600);
+  assert.equal((await send('GET', `/crew/${member.id}/history`)).summary.totalOutstanding, 0);
 
   // The balance check counts a payout that telemetry also saw once.
   const { lastInsertRowid: change } = await db.run(

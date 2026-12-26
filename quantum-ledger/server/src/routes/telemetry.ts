@@ -2,12 +2,27 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { TRADE_IN_PROGRESS } from '../lib/logTrades';
-import { telemetryStatus } from '../lib/telemetryMonitor';
+import { runOffer } from '../lib/runOffer';
+import { ignoreActivity, telemetryStatus } from '../lib/telemetryMonitor';
 
 const router = Router();
 
 router.get('/status', (_req, res) => {
   res.json(telemetryStatus());
+});
+
+// The mining or salvage run to ask about, or null
+router.get('/run-offer', async (_req, res) => {
+  try {
+    res.json(await runOffer());
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+router.post('/run-offer/ignore', (req, res) => {
+  const { type } = req.body;
+  if (type !== 'mining' && type !== 'salvage') return res.status(400).json({ error: 'type must be mining or salvage' });
+  ignoreActivity(type);
+  res.json({ ok: true });
 });
 
 // Balance changes nobody has dealt with yet. Those from outside a run have no run_id.

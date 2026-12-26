@@ -8,6 +8,7 @@ import * as fleet from './fleet';
 import * as ship from './ship';
 import * as blueprint from './blueprint';
 import * as op from './op';
+import * as goal from './goal';
 import * as me from './me';
 import * as link from './link';
 import * as token from './token';
@@ -24,4 +25,4 @@ export interface Command {
   autocomplete?: (interaction: AutocompleteInteraction) => Promise<void>;
 }
 
-export const commands: Command[] = [stats, leaderboard, fleet, ship, blueprint, op, me, servername, link, token, members, wipe, settings, panel, help];
+export const commands: Command[] = [stats, leaderboard, fleet, ship, blueprint, op, goal, me, servername, link, token, members, wipe, settings, panel, help];
