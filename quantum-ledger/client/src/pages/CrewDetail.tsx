@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { crewApi, runsApi, contractsApi } from '@/lib/api';
+import { crewApi, runsApi } from '@/lib/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -18,7 +18,7 @@ export function CrewDetail() {
   const crewId = Number(id);
   const qc = useQueryClient();
   const [showSettled, setShowSettled] = useState(false);
-  // editAmounts: keyed by `run-{rowId}` or `contract-{rowId}`
+  // editAmounts: keyed by `run-{rowId}`
   const [editAmounts, setEditAmounts] = useState<Record<string, string>>({});
 
   const { data: member } = useQuery({
@@ -37,14 +37,6 @@ export function CrewDetail() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['crew-history', crewId] });
       qc.invalidateQueries({ queryKey: ['runs'] });
-    },
-  });
-
-  const settleContract = useMutation({
-    mutationFn: ({ contractId, rowId, amount }: { contractId: number; rowId: number; amount: number }) =>
-      contractsApi.updateCrew(contractId, rowId, { payoutSettled: true, actualPayout: amount }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['crew-history', crewId] });
     },
   });
 
@@ -77,14 +69,8 @@ export function CrewDetail() {
     (contractCrew as any[]).find((c: any) => c.run_id === runId);
 
   const runHasUnsettled = (runId: number): boolean => {
-    const unsettledRunEntry = (runCrew as any[]).some(
-      (r: any) => r.run_id === runId && !r.payout_settled,
-    );
-    // Shared contract entries don't need manual settling — game auto-pays
-    const unsettledContractEntry = (contractCrew as any[]).some(
-      (c: any) => c.run_id === runId && !c.payout_settled && !c.is_shared,
-    );
-    return unsettledRunEntry || unsettledContractEntry;
+    // Contract entries don't need settling: the game pays everyone
+    return (runCrew as any[]).some((r: any) => r.run_id === runId && !r.payout_settled);
   };
 
   // Sort: unsettled runs first, then by date desc
@@ -114,23 +100,12 @@ export function CrewDetail() {
           amount: getAmount(`run-${r.id}`, r.calculated_payout ?? 0),
         }),
       );
-    const contractPromises = (contractCrew as any[])
-      .filter((c: any) => !c.payout_settled && c.contract_status === 'complete' && !c.is_shared)
-      .map((c: any) =>
-        settleContract.mutateAsync({
-          contractId: c.contract_id,
-          rowId: c.id,
-          amount: getAmount(`contract-${c.id}`, c.calculated_payout ?? 0),
-        }),
-      );
-    Promise.all([...runPromises, ...contractPromises]).catch(() => {}); // each failure has already shown its error
+    Promise.all(runPromises).catch(() => {}); // each failure has already shown its error
   };
 
-  const totalUnsettled =
-    (runCrew as any[]).filter((r: any) => !r.payout_settled).length +
-    (contractCrew as any[]).filter((c: any) => !c.payout_settled && !c.is_shared).length;
+  const totalUnsettled = (runCrew as any[]).filter((r: any) => !r.payout_settled).length;
 
-  const isBusy = settleRun.isPending || settleContract.isPending;
+  const isBusy = settleRun.isPending;
 
   return (
     <div className="space-y-4">
@@ -289,84 +264,35 @@ export function CrewDetail() {
                 })}
 
                 {/* ── Contract crew entries ── */}
-                {contractEntries.map((cc: any) => {
-                  const key = `contract-${cc.id}`;
-                  const amtStr = getAmountStr(key, cc.calculated_payout ?? 0);
-                  const isShared = !!cc.is_shared;
-                  const canSettle = !cc.payout_settled && cc.contract_status === 'complete' && !isShared;
-                  return (
-                    <div
-                      key={cc.id}
-                      className={`rounded-lg px-3 py-2.5 ${cc.payout_settled || isShared ? 'bg-[#0a0f1e]' : 'bg-[#0f1629]'}`}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap text-xs">
-                            <span className="font-semibold text-slate-400 uppercase tracking-wide">
-                              Contract
-                            </span>
-                            {cc.client_name && (
-                              <span className="text-slate-300">{cc.client_name}</span>
-                            )}
-                            {cc.contract_type && <Badge label={cc.contract_type} />}
-                            {isShared ? (
-                              <span className="text-blue-400">
-                                shared · {cc.shared_player_count} players · {fmtCurrency(cc.calculated_payout ?? 0, cc.currency)} each
-                              </span>
-                            ) : (
-                              <span className="text-slate-600">
-                                {cc.payout_type === 'percentage'
-                                  ? `${cc.payout_value}% of ${fmtCurrency(cc.contract_total ?? 0, cc.currency)}`
-                                  : fmtCurrency(cc.payout_value, cc.currency)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <Badge label={cc.contract_status} />
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {cc.payout_settled ? (
-                            <span className="text-emerald-400 text-sm font-semibold">
-                              ✓ {fmtCurrency(cc.actual_payout, cc.currency)}
-                            </span>
-                          ) : isShared ? (
-                            <span className="text-xs text-slate-500">game auto-pays</span>
-                          ) : canSettle ? (
-                            <>
-                              <MathInput
-                                className="w-28 text-xs text-right"
-                                value={amtStr}
-                                onChange={e =>
-                                  setEditAmounts(prev => ({ ...prev, [key]: e.target.value }))
-                                }
-                              />
-                              <SubmitButton
-                                size="sm"
-                                variant="secondary"
-                                problem={formProblem({ number: { amount: amtStr } })}
-                                onSubmit={() =>
-                                  settleContract.mutate({
-                                    contractId: cc.contract_id,
-                                    rowId: cc.id,
-                                    amount: Number(amtStr),
-                                  })
-                                }
-                                disabled={isBusy}
-                              >
-                                <CheckCircle size={12} /> Settle
-                              </SubmitButton>
-                            </>
-                          ) : (
-                            <span className="text-xs text-slate-500">
-                              {fmtCurrency(cc.calculated_payout ?? 0, cc.currency)} · {cc.contract_status}
-                            </span>
+                {contractEntries.map((cc: any) => (
+                  <div key={cc.id} className="rounded-lg px-3 py-2.5 bg-[#0a0f1e]">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap text-xs">
+                          <span className="font-semibold text-slate-400 uppercase tracking-wide">
+                            Contract
+                          </span>
+                          {cc.client_name && (
+                            <span className="text-slate-300">{cc.client_name}</span>
                           )}
+                          {cc.contract_type && <Badge label={cc.contract_type} />}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <Badge label={cc.contract_status} />
                         </div>
                       </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {cc.payout_settled ? (
+                          <span className="text-emerald-400 text-sm font-semibold">
+                            ✓ {fmtCurrency(cc.actual_payout, cc.currency)}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-500">paid by the game</span>
+                        )}
+                      </div>
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </Card>
           );

@@ -146,7 +146,6 @@ export const contractsApi = {
   remove: (id: number) => del(`/contracts/${id}`),
   getCrew: (id: number) => get(`/contracts/${id}/crew`),
   addCrew: (id: number, d: unknown) => post(`/contracts/${id}/crew`, d),
-  updateCrew: (contractId: number, rowId: number, d: unknown) => put(`/contracts/${contractId}/crew/${rowId}`, d),
   removeCrew: (contractId: number, rowId: number) => del(`/contracts/${contractId}/crew/${rowId}`),
 };
 
