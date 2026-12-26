@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-import { differsOnlyInVersion, moveDesktopEntries, renamedFile } from './ownFileName';
+import { differsOnlyInVersion, moveDesktopEntries, renamedFile, sameFile } from './ownFileName';
 import type { Release, ReleaseFile } from './updateCheck';
 import { ownVersion } from './version';
 
@@ -184,11 +184,9 @@ async function replacePortable(file: string, renamed: string | null, openAfter: 
     { LEDGER_NEW: file, ...(renamed && renameVariables(renamed)) },
   );
   // Without waiting first, because the app may be about to exit.
-  if (renamed) moveShortcuts(target => samePath(target, ownFile!), renamed);
+  if (renamed) moveShortcuts(target => sameFile(target, ownFile!), renamed);
   await started;
 }
-
-const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** An older version updated the app without changing the name of its file. Does that as the app closes. */
 async function correctOwnName(): Promise<void> {
@@ -199,7 +197,7 @@ async function correctOwnName(): Promise<void> {
   fs.rmSync(newFile());
   if (kind === 'portable') {
     const started = afterPortableClosed(retry(RENAME, 60, NOTHING, NOTHING), renameVariables(renamed));
-    moveShortcuts(target => samePath(target, ownFile), renamed);
+    moveShortcuts(target => sameFile(target, ownFile), renamed);
     await started;
   } else {
     fs.renameSync(ownFile, renamed);

@@ -16,13 +16,25 @@ export function renamedFile(file: string, version: string): string | null {
   return fs.existsSync(renamed) ? null : renamed;
 }
 
+/** Windows can write one folder in several ways, such as C:\\Users\\RUNNER~1 for C:\\Users\\runneradmin. */
+function fullPath(file: string): string {
+  let folder = path.dirname(file);
+  try { folder = fs.realpathSync.native(folder); } catch { /* the folder is gone */ }
+  return path.join(folder, path.basename(file)).toLowerCase();
+}
+
+/** Whether both paths are the same file on Windows, where capitals make no difference. */
+export const sameFile = (a: string, b: string): boolean => fullPath(a) === fullPath(b);
+
 /** Whether both are the same download in the same folder, apart from the version in the name. */
 export function differsOnlyInVersion(a: string, b: string): boolean {
   const withoutVersion = (file: string) => {
     const name = DOWNLOAD_NAME.exec(path.basename(file));
-    return name && path.join(path.dirname(file), name[1] + name[3]).toLowerCase();
+    return name && fullPath(path.join(path.dirname(file), name[1] + name[3]));
   };
-  return withoutVersion(a) !== null && withoutVersion(a) === withoutVersion(b) && a.toLowerCase() !== b.toLowerCase();
+  // The name comes first, because it is cheap to check for every shortcut.
+  const name = withoutVersion(a);
+  return name !== null && name === withoutVersion(b) && !sameFile(a, b);
 }
 
 /** Linux: lets the user's own menu, desktop and startup entries open the renamed file. */

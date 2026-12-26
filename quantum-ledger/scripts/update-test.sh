@@ -113,7 +113,8 @@ else
   portable_is_new() { is_release "$app" -Portable-x64.exe; }
   shortcut="$(powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')" | tr -d '\r')\\Ledger test.lnk"
   make_shortcut() { powershell -NoProfile -Command "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$shortcut'); \$s.TargetPath = '$(cygpath -w "$1")'; \$s.Arguments = '--kept'; \$s.Save()"; }
-  opens() { [ "$(powershell -NoProfile -Command "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$shortcut'); [IO.Path]::GetFileName(\$s.TargetPath) + ' ' + \$s.Arguments" | tr -d '\r')" = "$1 --kept" ]; }
+  shortcut_opens() { powershell -NoProfile -Command "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$shortcut'); [IO.Path]::GetFileName(\$s.TargetPath) + ' ' + \$s.Arguments" | tr -d '\r'; }
+  opens() { [ "$(shortcut_opens)" = "$1 --kept" ]; }
 
   # A file that still has the name of a download gets the new version in its name.
   named="$work/Quantum.Ledger-0.0.1-Portable-x64.exe"
@@ -122,7 +123,7 @@ else
   renamed_is_new() { [ ! -e "$named" ] && is_release "$work/Quantum.Ledger-$released-Portable-x64.exe" -Portable-x64.exe; }
   update "renamed portable app" renamed_is_new "$stop" "$named"
   if [ -n "${released:-}" ]; then
-    opens "Quantum.Ledger-$released-Portable-x64.exe" || fail "the shortcut doesn't open the renamed portable app"
+    opens "Quantum.Ledger-$released-Portable-x64.exe" || fail "the shortcut doesn't open the renamed portable app, but $(shortcut_opens)"
   fi
 
   # An older version left the old name behind, which is corrected on closing.
@@ -136,7 +137,7 @@ else
   wait_for "the misnamed portable app did not close" 30 is_down
   wait_for "the misnamed portable app did not get its own version in its name" 60 test -f "$named"
   [ ! -e "$misnamed" ] || fail "the misnamed portable app is still there"
-  opens "$(basename "$named")" || fail "the shortcut doesn't open the corrected portable app"
+  opens "$(basename "$named")" || fail "the shortcut doesn't open the corrected portable app, but $(shortcut_opens)"
   echo "OK: portable app corrected its name after closing"
 
   update "portable app" portable_is_new "$stop" "$app"

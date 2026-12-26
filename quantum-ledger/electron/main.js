@@ -98,7 +98,8 @@ function moveShortcuts(isOld, file) {
         const { target, icon, iconIndex } = shell.readShortcutLink(shortcut);
         if (!isOld(target)) continue;
         const ownIcon = icon && isOld(icon) ? { icon: file, iconIndex: iconIndex ?? 0 } : {};
-        shell.writeShortcutLink(shortcut, 'update', { target: file, ...ownIcon });
+        const changed = shell.writeShortcutLink(shortcut, 'update', { target: file, ...ownIcon });
+        if (!changed) console.error('[update] Could not change', shortcut);
       } catch { /* not a shortcut to a file */ }
     }
   }
