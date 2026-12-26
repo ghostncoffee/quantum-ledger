@@ -342,6 +342,8 @@ export type Membership = { canLeave: true; username: string; orgName: string } |
 // Game telemetry
 export const telemetryApi = {
   status: () => get('/telemetry/status'),
+  runOffer: () => get('/telemetry/run-offer'),
+  ignoreRunOffer: (type: string) => post('/telemetry/run-offer/ignore', { type }),
   changes: () => get('/telemetry/changes'),
   logExpense: (id: number, d: { category: string; itemName?: string }) => post(`/telemetry/changes/${id}/expense`, d),
   dismiss: (id: number) => post(`/telemetry/changes/${id}/dismiss`),

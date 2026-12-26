@@ -3,6 +3,7 @@ import { LocationInput } from '@/components/ui/LocationInput';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
+import type { RunOffer } from '@/hooks/useTelemetry';
 import { runsApi, gamesApi, vehiclesApi, crewApi } from '@/lib/api';
 import { SHIP_ORIGINS, type ShipOrigin } from '@/lib/hangar';
 import { Card } from '@/components/ui/Card';
@@ -12,10 +13,11 @@ import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { ExportModal } from '@/components/ExportModal';
 import { Modal } from '@/components/ui/Modal';
 import { Table, Th, Td, Tr } from '@/components/ui/Table';
-import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
+import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, fmtTime, RUN_TYPES, findStarCitizenGame } from '@/lib/utils';
 import { Plus, Play, CheckCircle, Trash2, Download } from 'lucide-react';
 
-export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** With `offer`, the form starts with what the game says about the run the player is already on. */
+export function NewRunModal({ open, onClose, offer }: { open: boolean; onClose: () => void; offer?: RunOffer }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: games = [] } = useQuery({ queryKey: ['games'], queryFn: gamesApi.list });
@@ -26,7 +28,8 @@ export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => v
   const scGameId = scGame?.id;
 
   const [form, setForm] = useState({
-    vehicleId: '', type: 'mining', title: '', location: '', notes: '', startNow: true,
+    vehicleId: offer?.vehicleId ? String(offer.vehicleId) : '', type: offer?.type ?? 'mining', title: '',
+    location: offer?.location ?? '', notes: '', startNow: true,
   });
   const [selectedCrew, setSelectedCrew] = useState<{ crewMemberId: number; role: string; payoutType: string; payoutValue: string }[]>([]);
 
@@ -59,7 +62,7 @@ export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => v
       title: form.title || undefined,
       location: form.location || undefined,
       notes: form.notes || undefined,
-      startedAt: form.startNow ? new Date().toISOString() : undefined,
+      startedAt: form.startNow ? offer?.startedAt ?? new Date().toISOString() : undefined,
       crew: selectedCrew.map(c => ({
         crewMemberId: c.crewMemberId,
         role: c.role || undefined,
@@ -110,7 +113,7 @@ export function NewRunModal({ open, onClose }: { open: boolean; onClose: () => v
           <div className="flex items-end gap-2">
             <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer pb-2">
               <input type="checkbox" checked={form.startNow} onChange={e => set('startNow', e.target.checked)} className="w-auto accent-blue-500" />
-              Start timer now
+              {offer ? `Count from ${fmtTime(offer.startedAt)}, when you began` : 'Start timer now'}
             </label>
           </div>
         </div>

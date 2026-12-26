@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as grpc from '@grpc/grpc-js';
+import { ActivityTracker, SESSION_GAP_MS } from './activityTracker';
 import { BalanceTracker } from './balanceTracker';
 import { decodeFrame, FrameType, STREAM_PATH } from './telemetrySchema';
 
@@ -22,13 +23,22 @@ function frame(sequence: number, balance: number, over: { mode?: string; places?
   const f = decodeFrame(frame(7, 5_000_000_000)); // more than 32 bits
   assert.deepEqual(f, {
     sequence: 7, inGame: true, gameMode: 'SC_Default',
-    player: { name: 'Pilot', balance: 5_000_000_000, location: 'New Babbage' },
+    player: { name: 'Pilot', balance: 5_000_000_000, location: 'New Babbage', activity: null }, ship: null,
   });
   assert.equal(decodeFrame(frame(1, 1, { places: NEW_BABBAGE.slice(0, 1) })).player?.location, null);
 
   const menu = FrameType.encode(FrameType.fromObject({ game: { state: 'GAME_STATE_FRONT_END' } })).finish();
   assert.equal(decodeFrame(menu).player, null);
   assert.equal(decodeFrame(menu).inGame, false);
+
+  const seated = (operator_mode: number, name: string) => decodeFrame(FrameType.encode(FrameType.fromObject({
+    actor: { state: { operator_mode } }, vehicle: { state: { name, class_name: 'MISC_Prospector' } },
+  })).finish());
+  assert.equal(seated(7, 'MISC Prospector').player?.activity, 'mining');
+  assert.equal(seated(7, 'MISC Prospector').ship, 'MISC Prospector');
+  assert.equal(seated(11, '').player?.activity, 'salvage');
+  assert.equal(seated(2, '').player?.activity, null); // flying
+  assert.equal(seated(7, 'MISC_Prospector').ship, null); // only the class name is known
 }
 
 // ─── Balance changes ─────────────────────────────────────────────────────────
@@ -70,6 +80,57 @@ function frame(sequence: number, balance: number, over: { mode?: string; places?
   assert.equal(latest(), null);
   assert.equal(t.read('Other', 10, 43_000), null);
   assert.equal(t.read('', 99, 50_000), null);
+}
+
+// ─── Mining and salvaging ────────────────────────────────────────────────────
+{
+  const t = new ActivityTracker();
+  const read = (now: number, activity: 'mining' | 'salvage' | null, location: string | null = 'Yela', balance = 100) =>
+    t.read({ activity, ship: 'MISC Prospector', location, balance }, now);
+
+  // Passing through the mode doesn't count.
+  read(0, 'mining');
+  read(4_000, 'mining');
+  read(4_500, null);
+  read(6_000, 'mining');
+  assert.equal(t.session(6_000), null);
+
+  read(11_000, 'mining');
+  const first = { at: 6_000, balance: 100 };
+  assert.deepEqual(t.session(11_000), {
+    activity: 'mining', ship: 'MISC Prospector', location: 'Yela', first, latest: first, ignored: false,
+  });
+
+  // Flying to the next rock is the same session, with a newer start. An unknown place keeps the last one.
+  read(20_000, null);
+  read(60_000, 'mining', null, 90);
+  read(65_000, 'mining', null, 90);
+  assert.deepEqual(t.session(65_000)?.first, first);
+  assert.deepEqual(t.session(65_000)?.latest, { at: 60_000, balance: 90 });
+  assert.equal(t.session(65_000)?.location, 'Yela');
+
+  // Ignoring lasts for the session, also after a short disconnect.
+  t.ignore('salvage');
+  assert.equal(t.session(65_000)?.ignored, false);
+  t.ignore('mining');
+  t.pause();
+  read(100_000, 'mining');
+  read(105_000, 'mining');
+  assert.equal(t.session(105_000)?.ignored, true);
+
+  // A long break ends it.
+  assert.equal(t.session(105_000 + SESSION_GAP_MS + 1), null);
+  const later = 105_000 + SESSION_GAP_MS + 10_000;
+  read(later - 1, null);
+  read(later, 'mining');
+  read(later + 5_000, 'mining');
+  assert.equal(t.session(later + 5_000)?.ignored, false);
+  assert.equal(t.session(later + 5_000)?.first.at, later);
+
+  // Salvaging is another session.
+  read(later + 10_000, 'salvage');
+  read(later + 15_000, 'salvage');
+  assert.equal(t.session(later + 15_000)?.activity, 'salvage');
 }
 
 // ─── Connection, against a stand-in for the game ─────────────────────────────
