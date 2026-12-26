@@ -80,6 +80,30 @@ function isReachable(url) {
   });
 }
 
+/** Changes the user's own shortcuts on the desktop, in the Start menu (also those that start with Windows) and on the taskbar. */
+function moveShortcuts(isOld, file) {
+  const appData = app.getPath('appData');
+  const folders = [
+    [app.getPath('desktop'), false],
+    [path.join(appData, 'Microsoft', 'Windows', 'Start Menu'), true],
+    [path.join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch'), true],
+  ];
+  for (const [folder, recursive] of folders) {
+    let names = [];
+    try { names = fs.readdirSync(folder, { recursive }); } catch { /* not every system has it */ }
+    for (const name of names) {
+      if (!name.toLowerCase().endsWith('.lnk')) continue;
+      const shortcut = path.join(folder, name);
+      try {
+        const { target, icon, iconIndex } = shell.readShortcutLink(shortcut);
+        if (!isOld(target)) continue;
+        const ownIcon = icon && isOld(icon) ? { icon: file, iconIndex: iconIndex ?? 0 } : {};
+        shell.writeShortcutLink(shortcut, 'update', { target: file, ...ownIcon });
+      } catch { /* not a shortcut to a file */ }
+    }
+  }
+}
+
 app.whenReady().then(async () => {
   // Data lives in the OS user-data folder so it survives app updates
   const dataDir = path.join(app.getPath('userData'), 'data');
@@ -132,6 +156,7 @@ app.whenReady().then(async () => {
       await server.startServer(PORT, clientDist ?? undefined, isPackaged ? {
         quit: () => app.quit(),
         openAfterQuit: (file) => app.relaunch({ execPath: file, args: process.argv.slice(1) }),
+        moveShortcuts,
       } : undefined);
       installOnClose = server.installOnClose;
     } catch (err) {

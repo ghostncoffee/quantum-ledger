@@ -1,0 +1,49 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+// A portable app is a file that the user opens, named after the version it was downloaded as.
+// Updates put a newer version in that file, so its name has to follow.
+
+/** The name of a download, also with the " (1)" a browser adds. Any other name was chosen by the user. */
+const DOWNLOAD_NAME = /^(Quantum[ .-]Ledger-)(\d+\.\d+\.\d+(?:-[a-z][\w.]*)?)(-Portable-(?:x64|x86_64)(?: ?\(\d+\))?\.(?:exe|AppImage))$/i;
+
+/** Where the file belongs once it contains this version, or null to leave it as it is. */
+export function renamedFile(file: string, version: string): string | null {
+  const name = DOWNLOAD_NAME.exec(path.basename(file));
+  if (!name || name[2] === version) return null;
+  const renamed = path.join(path.dirname(file), `${name[1]}${version}${name[3]}`);
+  return fs.existsSync(renamed) ? null : renamed;
+}
+
+/** Whether both are the same download in the same folder, apart from the version in the name. */
+export function differsOnlyInVersion(a: string, b: string): boolean {
+  const withoutVersion = (file: string) => {
+    const name = DOWNLOAD_NAME.exec(path.basename(file));
+    return name && path.join(path.dirname(file), name[1] + name[3]).toLowerCase();
+  };
+  return withoutVersion(a) !== null && withoutVersion(a) === withoutVersion(b) && a.toLowerCase() !== b.toLowerCase();
+}
+
+/** Linux: lets the user's own menu, desktop and startup entries open the renamed file. */
+export function moveDesktopEntries(from: string, to: string): void {
+  const home = os.homedir();
+  const folders = [
+    path.join(process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'applications'),
+    path.join(process.env.XDG_CONFIG_HOME || path.join(home, '.config'), 'autostart'),
+    path.join(home, 'Desktop'),
+  ];
+  for (const folder of folders) {
+    let names: string[] = [];
+    try { names = fs.readdirSync(folder); } catch { /* not every system has it */ }
+    for (const name of names.filter(n => n.endsWith('.desktop'))) {
+      const entry = path.join(folder, name);
+      try {
+        const text = fs.readFileSync(entry, 'utf-8');
+        if (text.includes(from)) fs.writeFileSync(entry, text.replaceAll(from, to));
+      } catch (err) {
+        console.error('[update] Could not change', entry, err);
+      }
+    }
+  }
+}

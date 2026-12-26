@@ -56,6 +56,7 @@ update() {
     echo "::warning::$name was not tested, because GitHub didn't say which version is newest"
   else
     [ "$(api updates | field canInstall)" = true ] || fail "$name can't install the newest release"
+    released="$(api updates | field version)"
     ! $is_new || fail "$name is already the newest release"
     api crew -d '{"gameId":1,"name":"Still here"}' >/dev/null || fail "$name could not save anything"
     api updates/install -d '{}' >/dev/null || fail "$name refused to download the update"
@@ -83,6 +84,7 @@ update() {
 
 # is_release <file> <ending of its name>: whether the file is the one from the newest release
 is_release() {
+  [ -f "$1" ] || return 1
   local digest
   digest="$(curl -sf https://api.github.com/repos/ghostncoffee/quantum-ledger/releases/latest |
     field "assets.find(a => a.name.endsWith('$2')).digest")"
@@ -94,9 +96,9 @@ rm -rf "$old"
   $([ "$(uname -s)" = Linux ] && echo --linux AppImage))
 
 if [ "$(uname -s)" = Linux ]; then
-  app="$work/My Ledger.AppImage"
+  app="$work/Quantum.Ledger-0.0.1-Portable-x86_64.AppImage"
   cp "$old"/*.AppImage "$app"
-  appimage_is_new() { is_release "$app" -Portable-x86_64.AppImage; }
+  appimage_is_new() { [ ! -e "$app" ] && is_release "$work/Quantum.Ledger-$released-Portable-x86_64.AppImage" -Portable-x86_64.AppImage; }
   # Works without FUSE, and on Ubuntu 24.04+, which blocks Electron's sandbox in AppImages.
   export APPIMAGE_EXTRACT_AND_RUN=1
   Xvfb :97 -screen 0 1280x800x24 >/dev/null 2>&1 &
@@ -109,6 +111,34 @@ else
   app="$work/My Ledger.exe"
   cp "$old"/*-Portable-x64.exe "$app"
   portable_is_new() { is_release "$app" -Portable-x64.exe; }
+  shortcut="$(powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')" | tr -d '\r')\\Ledger test.lnk"
+  make_shortcut() { powershell -NoProfile -Command "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$shortcut'); \$s.TargetPath = '$(cygpath -w "$1")'; \$s.Arguments = '--kept'; \$s.Save()"; }
+  opens() { [ "$(powershell -NoProfile -Command "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$shortcut'); [IO.Path]::GetFileName(\$s.TargetPath) + ' ' + \$s.Arguments" | tr -d '\r')" = "$1 --kept" ]; }
+
+  # A file that still has the name of a download gets the new version in its name.
+  named="$work/Quantum.Ledger-0.0.1-Portable-x64.exe"
+  cp "$old"/*-Portable-x64.exe "$named"
+  make_shortcut "$named"
+  renamed_is_new() { [ ! -e "$named" ] && is_release "$work/Quantum.Ledger-$released-Portable-x64.exe" -Portable-x64.exe; }
+  update "renamed portable app" renamed_is_new "$stop" "$named"
+  if [ -n "${released:-}" ]; then
+    opens "Quantum.Ledger-$released-Portable-x64.exe" || fail "the shortcut doesn't open the renamed portable app"
+  fi
+
+  # An older version left the old name behind, which is corrected on closing.
+  misnamed="$work/Quantum.Ledger-0.0.0-Portable-x64.exe"
+  cp "$old"/*-Portable-x64.exe "$misnamed"
+  make_shortcut "$misnamed"
+  "$misnamed" >"$log" 2>&1 &
+  wait_for "the misnamed portable app did not start" 90 is_up
+  sleep 5
+  taskkill //IM 'Quantum Ledger.exe'
+  wait_for "the misnamed portable app did not close" 30 is_down
+  wait_for "the misnamed portable app did not get its own version in its name" 60 test -f "$named"
+  [ ! -e "$misnamed" ] || fail "the misnamed portable app is still there"
+  opens "$(basename "$named")" || fail "the shortcut doesn't open the corrected portable app"
+  echo "OK: portable app corrected its name after closing"
+
   update "portable app" portable_is_new "$stop" "$app"
   # Windows frees the file a moment after the app has closed.
   copy_old_again() { cp "$old"/*-Portable-x64.exe "$app" 2>/dev/null; }
