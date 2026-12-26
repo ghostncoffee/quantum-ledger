@@ -347,6 +347,82 @@
       '</article>').join('');
   }
 
+  // ── Goals ──────────────────────────────────────────────────────────────────
+
+  const goalActivity = document.getElementById('goal-activity');
+  const goalError = document.getElementById('goal-error');
+  let goalMaterials = null;
+
+  const scu = n => Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+  function renderGoals(goals) {
+    document.getElementById('goals-empty').hidden = goals.length > 0;
+    document.getElementById('goals-list').innerHTML = goals.map(g => {
+      const state = g.isReached ? '<span class="pill goal-reached">Reached</span>' : g.isOver ? '<span class="pill">Ended</span>' : '';
+      const until = g.endsAt ? (g.isOver ? 'Ended ' : 'Until ') + fmtTime(g.endsAt) : 'Since ' + fmtTime(g.createdAt);
+      return '<article class="goal">' +
+        '<div class="goal-heading"><h3>' + esc(g.title) + ' ' + state + '</h3>' + (isAdmin ? button('pending', 'close-goal', g.id, 'Close') : '') + '</div>' +
+        (g.note ? '<p>' + esc(g.note) + '</p>' : '') +
+        '<progress max="' + esc(g.amount) + '" value="' + esc(Math.min(g.progress, g.amount)) + '" aria-label="' + esc(g.title) + '"></progress>' +
+        '<p class="goal-numbers"><span><strong>' + scu(g.progress) + '</strong> / ' + scu(g.amount) + ' SCU, ' +
+          Math.floor(g.progress / g.amount * 100) + '%</span><span class="hint">' + until + '</span></p>' +
+        '<p class="hint">' + (g.members.map(m => esc(m.username) + ' ' + scu(m.amount)).join(', ') || 'Nobody has logged any yet.') + '</p>' +
+      '</article>';
+    }).join('');
+  }
+
+  async function refreshGoals() {
+    try { renderGoals(await api('/api/goals')); } catch (e) { handleAuthError(e); }
+  }
+
+  async function suggestMaterials() {
+    try {
+      goalMaterials = goalMaterials || await api('/api/goals/materials');
+      document.getElementById('goal-materials').replaceChildren(...goalMaterials[goalActivity.value].map(name => new Option('', name)));
+    } catch (e) { handleAuthError(e); } // typing a name still works
+  }
+  goalActivity.addEventListener('change', suggestMaterials);
+  document.getElementById('goal-material').addEventListener('focus', suggestMaterials);
+
+  document.getElementById('goal-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const submit = form.querySelector('button');
+    const value = id => document.getElementById(id).value.trim();
+    submit.disabled = true;
+    goalError.textContent = '';
+    try {
+      await api('/api/goals', {
+        method: 'POST',
+        body: JSON.stringify({
+          activity: goalActivity.value,
+          material: value('goal-material') || null,
+          amount: Number(value('goal-amount')),
+          note: value('goal-note'),
+          endsAt: value('goal-ends') ? new Date(value('goal-ends')).toISOString() : null,
+        }),
+      });
+      form.reset();
+      refreshGoals();
+    } catch (err) {
+      if (!handleAuthError(err)) goalError.textContent = err.message;
+    } finally { submit.disabled = false; }
+  });
+
+  document.getElementById('goals-list').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-action="close-goal"]');
+    if (!btn) return;
+    if (btn.textContent === 'Close') { btn.textContent = 'Really close?'; return; } // a second click goes ahead
+    btn.disabled = true;
+    goalError.textContent = '';
+    try {
+      await api('/api/goals/' + btn.dataset.id + '/close', { method: 'POST' });
+    } catch (err) {
+      if (!handleAuthError(err)) goalError.textContent = 'Not closed: ' + err.message;
+    }
+    refreshGoals();
+  });
+
   // ── Settings ───────────────────────────────────────────────────────────────
 
   async function loadSettings() {
@@ -754,8 +830,9 @@
     return false;
   }
 
-  // Runs every 60 s — health, stats, activity feed
+  // Runs every 60 s — health, stats, activity feed, goals
   async function refreshFast() {
+    refreshGoals();
     try {
       const [health, clanStats, activity] = await Promise.all([
         api('/api/health'),

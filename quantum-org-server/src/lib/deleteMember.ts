@@ -45,7 +45,7 @@ export async function deleteMember(id: string): Promise<boolean> {
     },
     { sql: 'DELETE FROM link_requests WHERE username = ? COLLATE NOCASE OR discord_id = ?', args: [username, discordId] },
     { sql: 'DELETE FROM op_signups WHERE discord_id = ?', args: [discordId] },
-    ...['uploaded_sessions', 'activity_log', 'session_totals', 'member_ships', 'member_blueprints', 'member_tokens']
+    ...['uploaded_sessions', 'activity_log', 'session_totals', 'member_ships', 'member_blueprints', 'member_tokens', 'goal_contributions']
       .map(table => ({ sql: `DELETE FROM ${table} WHERE member_id = ?`, args: [id] })),
     { sql: 'DELETE FROM anonymous_ships WHERE owner = ?', args: [ownerHash(id)] },
     { sql: 'DELETE FROM members WHERE id = ?', args: [id] },

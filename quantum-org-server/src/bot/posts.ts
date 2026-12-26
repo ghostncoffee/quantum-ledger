@@ -5,6 +5,7 @@ import { capitalize, formatAmount, joinWithLimit, plain, truncate } from './lib/
 import { EMBED_COLOR, TYPE_EMOJI } from './lib/labels';
 import { logger } from '../lib/logger';
 import { isPostChannel, POST_PERMISSIONS } from './lib/postChannel';
+import { updateGoalPosts } from './goals';
 import { buildReminder } from './ops';
 import { registerCommands } from './register';
 import { buildRequests } from './requests';
@@ -51,6 +52,7 @@ export function startReporting(client: Client<true>): void {
         post.ids.forEach((id) => unconfirmed.add(id));
         await confirm(post.ids);
       }
+      await updateGoalPosts(client);
       report(problems.join('; '));
     } catch (err) {
       report(`Could not check for automatic posts: ${err}`);
