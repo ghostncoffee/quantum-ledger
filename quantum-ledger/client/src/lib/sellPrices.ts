@@ -26,7 +26,7 @@ const OLD_AFTER = 7 * DAY;
 const SPELLINGS: Record<string, string> = { quantanium: 'quantainium', aluminium: 'aluminum', rmc: 'recycledmaterialcomposite' };
 
 /** "Gold (Ore)", "gold ore" and "Gold (raw)" are the same thing, and "Gold" is another. */
-function commodityKey(name: string): string {
+export function commodityKey(name: string): string {
   const words = name.toLowerCase().match(/[a-z0-9]+/g) ?? [];
   const isRaw = words.length > 1 && words.some(w => w === 'raw' || w === 'ore');
   const base = words.filter(w => !isRaw || (w !== 'raw' && w !== 'ore')).map(w => SPELLINGS[w] ?? w).join('');

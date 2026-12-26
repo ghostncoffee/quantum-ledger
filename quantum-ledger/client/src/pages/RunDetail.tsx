@@ -24,7 +24,7 @@ import { Table, Th, Td, Tr } from '@/components/ui/Table';
 import { fmtCurrency, fmtLabel, fmtDuration, fmtDatetime, profitColor, EXPENSE_CATEGORIES, CONTRACT_TYPES } from '@/lib/utils';
 import { errorMessage, showError } from '@/lib/errors';
 import { formProblem, isNumber } from '@/lib/formProblem';
-import { mergeOreNames } from '@/lib/ores';
+import { mergeOreNames, REFINERY_METHODS } from '@/lib/ores';
 import { useTelemetry } from '@/hooks/useTelemetry';
 import { Plus, CheckCircle, Trash2, ChevronLeft, ChevronRight, DollarSign, Clock, Users, Star, Copy, Pencil, RotateCcw, X } from 'lucide-react';
 
@@ -629,6 +629,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
         </div>
       )}
 
+      <datalist id="refinery-methods">{REFINERY_METHODS.map(m => <option key={m} value={m} />)}</datalist>
+
       {/* ── Queue refining job — one form per station ── */}
       {Object.keys(bagsByLocation).length > 0 && (
         <Card>
@@ -670,7 +672,8 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                           onChange={e => setLF(location, { outputMaterial: e.target.value })}
                         />
                         <input
-                          placeholder="Method (e.g. Dinyx)"
+                          list="refinery-methods"
+                          placeholder="Method (e.g. Dinyx Solventation)"
                           value={lf.refineryMethod}
                           onChange={e => setLF(location, { refineryMethod: e.target.value })}
                         />
@@ -752,7 +755,7 @@ function RefiningPanel({ runId, currency }: { runId: number; currency: string })
                         </div>
                         <div>
                           <p className="text-xs text-slate-500 mb-1">Method</p>
-                          <input value={editing.refinery_method || ''} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], refinery_method: e.target.value } }))} />
+                          <input list="refinery-methods" value={editing.refinery_method || ''} onChange={e => setEditingJob(f => ({ ...f, [rj.id]: { ...f[rj.id], refinery_method: e.target.value } }))} />
                         </div>
                         <div>
                           <p className="text-xs text-slate-500 mb-1">Input SCU</p>

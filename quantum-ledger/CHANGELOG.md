@@ -13,6 +13,8 @@ All notable changes to Quantum Ledger will be documented here.
   - The pencil next to a name changes their role, share and times, or gives them their full percentage. Runs you already have don't change
 - **Buttons for recent ores and salvage materials.** When you log ore or salvage on a run, the six materials you logged most recently are one click away, also from earlier runs. The cursor then goes straight to the amount. Ore that you sent to a refinery before this version isn't among them, because the app didn't keep its name
 - **What your inventory would sell for:** Inventory shows today's value of each item and where it sells best, from the prices players report to UEX. Above the list are the best single place to sell everything and what each item would bring at its own best place. Hand-mined gems are left out, because they are counted in pieces and UEX's prices are per SCU. To turn it off, go to **Settings → Sell prices**
+- **See which refining method and station paid off best.** Once you have finished refinery jobs, **What paid off best** on the **Refining** page compares them with your average for the same ore, after costs. Look at methods, stations or both together, for one ore or a shorter period, for example since a game update
+- The app suggests the game's refining methods and your own stations when you enter a refinery job, so that the same one isn't spelled in two ways
 
 ### Changed
 - When the app asks about money that moved during a run, the button to skip it now says **Ignore** instead of **Already recorded** or **Dismiss**. It does the same as before: nothing is recorded, and the app doesn't ask about that amount again

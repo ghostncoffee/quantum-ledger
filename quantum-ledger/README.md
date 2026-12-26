@@ -13,7 +13,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Runs** | Session containers — group all activity under a single run with start/end timing and P&L. Start one from any page with **New Run** |
 | **Hauling** | Multi-leg contracts with per-leg SCU × qty, pickup → drop-off, individual leg completion |
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations. Buttons fill in the ores you logged most recently |
-| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory |
+| **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory, [which method and station paid off best](#refinery-comparison) |
 | **Salvaging** | Haul tracking, commit hauls to stations. Buttons fill in the materials you logged most recently |
 | **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
@@ -193,6 +193,18 @@ The app watches Star Citizen's `Game.log` and saves the blueprints you receive a
 
 ---
 
+## Refinery comparison
+
+**What paid off best** on the **Refining** page compares refining methods and stations, from your own finished jobs. Jobs from a run's Refining tab count too.
+
+- **Against average** is what the refined material is worth after refining costs, next to your average for the same ore. A method you only use for valuable ore doesn't win because of that. An ore you always refine the same way can't be compared, so it is left out of this column.
+- Every ore has one price: what you got for it on average when you sold it with **Sell** on its refinery job, or else the best price on [UEX](#sell-prices). So one good sale doesn't make a station look better.
+- A job without a refining cost only counts for the yield and time, because it would look better than it was. Enter the cost and the amount you really got to include it.
+- A few jobs can give a wrong picture. **Refined** shows how much each result is based on.
+- Stations are compared by the name you gave them, so `ARC-L1` and `ARC-L1 Wide Forest` are listed apart. Pick one from the suggestions to keep them together.
+
+---
+
 ## Ship and blueprint lists
 
 Types, cargo and categories come from lists of the [Star Citizen Wiki](https://api.star-citizen.wiki). The app downloads them when it starts, at most once a week. If you have a ship or blueprint that isn't in them, it looks again, at most once a day. It sends nothing about you or your data. As with any website, the wiki sees your IP address.
@@ -333,7 +345,7 @@ When you record a sale, or a purchase you want to sell on, the app shows where p
 - Quantities count as SCU. Hand-mined gems such as Hadanite are counted in pieces, which UEX has no price for, so they aren't in the totals. Neither are items UEX doesn't know, such as weapons and armour, or raw ore that is still at a station.
 - The prices come from [UEX](https://uexcorp.space), where players report them. They can be outdated or wrong. A price that is a week old or more is marked, and one that nobody has reported for 30 days comes after the newer ones. The app doesn't know how much a place still wants to buy.
 - The app suggests nothing for things UEX has no price for. Refined and unrefined ore have separate prices, so write `Gold (Ore)` for the unrefined one.
-- The app downloads the whole price list when you fill in a sale or open **Inventory**, at most once every 3 hours, and keeps it on your computer. Without internet it uses the saved list.
+- The app downloads the whole price list when you fill in a sale, open **Inventory**, or compare refinery jobs with ore you haven't sold yet. It does so at most once every 3 hours, and keeps the list on your computer. Without internet it uses the saved list.
 - It needs no account and sends nothing about you or what you have. As with any website, UEX sees your IP address. To turn it off, untick **Settings → Sell prices → Show sell prices from UEX**.
 
 ---
