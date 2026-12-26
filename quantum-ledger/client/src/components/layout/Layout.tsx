@@ -4,6 +4,7 @@ import { BalancePrompts } from './BalancePrompts';
 import { OrgWipePrompt, UnsharedShips } from './OrgWipePrompt';
 import { ErrorMessages } from './ErrorMessages';
 import { RefineryAlerts } from './RefineryAlerts';
+import { RunOfferPrompt } from './RunOfferPrompt';
 import { UpdateNotice } from './UpdateNotice';
 
 export function Layout() {
@@ -16,6 +17,7 @@ export function Layout() {
           <OrgWipePrompt />
           <UnsharedShips />
           <RefineryAlerts />
+          <RunOfferPrompt />
           <BalancePrompts />
           <Outlet />
         </div>

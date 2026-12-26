@@ -34,6 +34,10 @@ export function fmtDatetime(dt: string | null | undefined): string {
   return new Date(dt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+export function fmtTime(dt: string): string {
+  return new Date(dt).toLocaleTimeString('en-GB', { timeStyle: 'short' });
+}
+
 export function fmtDate(dt: string | null | undefined): string {
   if (!dt) return '—';
   return new Date(dt).toLocaleDateString('en-GB');

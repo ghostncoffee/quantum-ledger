@@ -5,15 +5,18 @@ import { crewPayout, staysOverlap, timeAboard } from '../lib/crewShare';
 import { CONTRACT_INCOME, LIST_COSTS, LIST_JOINS, LIST_SALES, profitToShare, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
 import { parseTime } from '../lib/time';
 import { deleteRun, previewRunDeletion } from '../lib/deleteRun';
-import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
+import { balanceAtActivityStart, balanceSince, currentBalance } from '../lib/telemetryMonitor';
 
 const router = Router();
 
-/** The in-game balance for a Star Citizen run that starts now. Backdated runs get none. */
+/** The in-game balance for a Star Citizen run that starts now, or when the player began mining or salvaging. */
 async function startBalance(gameId: number, startedAt?: string): Promise<number | null> {
-  if (startedAt && Math.abs(Date.now() - Date.parse(startedAt)) > 60_000) return null;
   const game = await db.get('SELECT name FROM games WHERE id = ?', [gameId]);
-  return game?.name === 'Star Citizen' ? currentBalance() : null;
+  if (game?.name !== 'Star Citizen') return null;
+  if (!startedAt) return currentBalance();
+  const at = Date.parse(startedAt);
+  // Other backdated runs get none.
+  return balanceAtActivityStart(at) ?? (Math.abs(Date.now() - at) > 60_000 ? null : currentBalance());
 }
 
 router.get('/', async (req, res) => {
