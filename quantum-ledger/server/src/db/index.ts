@@ -138,6 +138,14 @@ CREATE TABLE IF NOT EXISTS mining_ore_lines (
   is_inert INTEGER NOT NULL DEFAULT 0
 );
 
+-- Ores whose lines were deleted when they went to a refinery, for the buttons that offer recent ones.
+CREATE TABLE IF NOT EXISTS refined_ores (
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  material TEXT NOT NULL,
+  line_id INTEGER NOT NULL, -- the last line of this ore, which no longer exists
+  PRIMARY KEY (game_id, material)
+);
+
 CREATE TABLE IF NOT EXISTS refinery_sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   station TEXT,

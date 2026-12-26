@@ -2,6 +2,14 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Added
+- **Buttons for recent ores and salvage materials.** When you log ore or salvage on a run, the six materials you logged most recently are one click away, also from earlier runs. The cursor then goes straight to the amount. Ore that you sent to a refinery before this version isn't among them, because the app didn't keep its name
+
+### Fixed
+- A salvage haul that isn't checked in no longer shows a stray 0 next to its SCU
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed
