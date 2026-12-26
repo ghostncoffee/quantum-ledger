@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { FinishJobModal, fmtAmount, InStock, MATERIAL_LIST, MaterialNames, MaterialsPreview, UndoFinishButton, UndoneNotice, useRefreshCrafting } from '@/components/CraftingJob';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Badge } from '@/components/ui/Badge';
+import { crewAmount, RunCrewCard, RunCrewPanel } from '@/components/RunCrew';
 import { RunMissions } from '@/components/RunMissions';
 import { DeleteRunModal } from '@/components/DeleteRunModal';
 import { Modal } from '@/components/ui/Modal';
@@ -2032,125 +2033,6 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
   );
 }
 
-// ─── Sub-panel: Crew Payouts ──────────────────────────────────────────────────
-function CrewPanel({ runId, currency, sharedProfit, contractIncome, playerCrewMemberId }: {
-  runId: number;
-  currency: string;
-  /** What percentages are taken from. */
-  sharedProfit: number;
-  contractIncome: number;
-  playerCrewMemberId: number | null;
-}) {
-  const qc = useQueryClient();
-  const { data: crewList = [] } = useQuery({ queryKey: ['run-crew', runId], queryFn: () => runsApi.getCrew(runId) });
-  const { data: allCrew = [] } = useQuery({ queryKey: ['crew'], queryFn: () => crewApi.list() });
-
-  const [form, setForm] = useState({ crewMemberId: '', role: '', payoutType: 'percentage', payoutValue: '' });
-
-  const add = useMutation({
-    mutationFn: (d: unknown) => runsApi.addCrew(runId, d),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['run-crew', runId] }),
-  });
-  const settle = useMutation({
-    mutationFn: ({ id, amount }: { id: number; amount: number }) =>
-      runsApi.updateCrew(runId, id, { payoutSettled: true, actualPayout: amount }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['run-crew', runId] }),
-  });
-  const remove = useMutation({
-    mutationFn: (id: number) => runsApi.removeCrew(runId, id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['run-crew', runId] }),
-  });
-
-  const calcPayout = (c: any) => {
-    if (c.payout_type === 'percentage') return (sharedProfit * c.payout_value) / 100;
-    return c.payout_value;
-  };
-
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader><CardTitle>Add Crew Member</CardTitle></CardHeader>
-        <div className="grid grid-cols-4 gap-2">
-          <select value={form.crewMemberId} onChange={e => setForm(f => ({ ...f, crewMemberId: e.target.value }))}>
-            <option value="">Select member</option>
-            {(allCrew as any[]).map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-          <input placeholder="Role (e.g. Pilot)" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} />
-          <select value={form.payoutType} onChange={e => setForm(f => ({ ...f, payoutType: e.target.value }))}>
-            <option value="percentage">% of profit</option>
-            <option value="fixed">Fixed amount</option>
-          </select>
-          <MathInput placeholder={form.payoutType === 'percentage' ? '25 (%)' : '50000'} value={form.payoutValue} onChange={e => setForm(f => ({ ...f, payoutValue: e.target.value }))} />
-        </div>
-        <SubmitButton className="mt-2" size="sm" disabled={add.isPending} problem={form.crewMemberId ? formProblem({
-          optional: { payout: form.payoutValue },
-        }) : 'Choose a crew member.'} onSubmit={() => {
-          add.mutate({ crewMemberId: Number(form.crewMemberId), role: form.role || undefined, payoutType: form.payoutType, payoutValue: Number(form.payoutValue) || 0 }, { onSuccess: () => setForm({ crewMemberId: '', role: '', payoutType: 'percentage', payoutValue: '' }) });
-        }}><Plus size={13} /> Add</SubmitButton>
-      </Card>
-
-      <p className="text-xs text-slate-500">
-        Profit to share: <span className={profitColor(sharedProfit)}>{fmtCurrency(sharedProfit, currency)}</span>
-        {contractIncome > 0 && (
-          <> · without the {fmtCurrency(contractIncome, currency)} from contracts, because the game already pays each player their own part</>
-        )}
-      </p>
-
-      {(crewList as any[]).length > 0 && (
-        <Table>
-          <thead><tr><Th>Member</Th><Th>Role</Th><Th>Payout</Th><Th>Calculated</Th><Th>Settled</Th><Th /></tr></thead>
-          <tbody>
-            {[...(crewList as any[])]
-              .sort((a, b) => {
-                // Player row first
-                const aIsPlayer = a.crew_member_id === playerCrewMemberId;
-                const bIsPlayer = b.crew_member_id === playerCrewMemberId;
-                if (aIsPlayer && !bIsPlayer) return -1;
-                if (!aIsPlayer && bIsPlayer) return 1;
-                return 0;
-              })
-              .map((c: any) => {
-                const calc = calcPayout(c);
-                const isPlayer = c.crew_member_id === playerCrewMemberId;
-                return (
-                  <Tr key={c.id} className={isPlayer ? 'bg-amber-900/10' : ''}>
-                    <Td className="font-medium text-slate-200">
-                      <span className="flex items-center gap-1.5">
-                        <Link
-                          to={`/crew/${c.crew_member_id}`}
-                          className="hover:text-blue-300 transition-colors"
-                        >
-                          {c.member_name}
-                        </Link>
-                        {isPlayer && (
-                          <span className="inline-flex items-center gap-0.5 text-xs px-1 py-0.5 rounded bg-amber-500/20 text-amber-400">
-                            <Star size={9} className="fill-amber-400" /> you
-                          </span>
-                        )}
-                      </span>
-                    </Td>
-                    <Td className="text-slate-500">{c.role || '—'}</Td>
-                    <Td>{c.payout_type === 'percentage' ? `${c.payout_value}% of profit` : fmtCurrency(c.payout_value, currency)}</Td>
-                    <Td className={isPlayer ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>{fmtCurrency(calc, currency)}</Td>
-                    <Td>
-                      {c.payout_settled
-                        ? <span className="text-emerald-400 text-xs">✓ {fmtCurrency(c.actual_payout, currency)}</span>
-                        : <Button size="sm" variant="secondary" onClick={() => settle.mutate({ id: c.id, amount: calc })}>
-                            <CheckCircle size={12} /> Mark paid
-                          </Button>
-                      }
-                    </Td>
-                    <Td><Button variant="danger" size="sm" onClick={() => remove.mutate(c.id)}><Trash2 size={12} /></Button></Td>
-                  </Tr>
-                );
-              })}
-          </tbody>
-        </Table>
-      )}
-    </div>
-  );
-}
-
 // ─── Your part of a shared contract ───────────────────────────────────────────
 function ContractYourCut({ contractTotal, currency, sharedPlayerCount }: {
   contractTotal: number;
@@ -2720,7 +2602,7 @@ function BalanceCheck({ start, latest, logged, active, currency }: {
 }
 
 // ─── Main RunDetail page ──────────────────────────────────────────────────────
-const TABS = ['overview', 'mining', 'refining', 'salvage', 'trading', 'hauling', 'crafting', 'contracts', 'expenses', 'crew'] as const;
+const TABS = ['overview', 'crew', 'mining', 'refining', 'salvage', 'trading', 'hauling', 'crafting', 'contracts', 'expenses'] as const;
 type Tab = typeof TABS[number];
 
 export function RunDetail() {
@@ -2772,20 +2654,16 @@ export function RunDetail() {
   const playerCrewMember = (allCrew as any[]).find((m: any) => m.is_player === 1);
   const playerCrewMemberId: number | null = playerCrewMember?.id ?? null;
 
-  const calcRunCrewPayout = (c: any) =>
-    c.payout_type === 'percentage' ? (r.sharedProfit * c.payout_value) / 100 : c.payout_value;
-
   const nonPlayerRunCrew = (r.crew || []).filter((c: any) => c.crew_member_id !== playerCrewMemberId);
-  const playerRunCrewEntry = playerCrewMemberId
-    ? (r.crew || []).find((c: any) => c.crew_member_id === playerCrewMemberId)
-    : null;
+  // More than one if the player left and came back
+  const playerRunCrew = (r.crew || []).filter((c: any) => c.crew_member_id === playerCrewMemberId);
 
   const otherCrewTotal = nonPlayerRunCrew.reduce(
-    (s: number, c: any) => s + calcRunCrewPayout(c), 0
+    (s: number, c: any) => s + crewAmount(c), 0
   );
   // My net: if I have an explicit payout entry use that, plus what isn't shared; otherwise take the remainder after paying others
-  const myNet = playerRunCrewEntry
-    ? r.profit - r.sharedProfit + calcRunCrewPayout(playerRunCrewEntry)
+  const myNet = playerRunCrew.length
+    ? r.profit - r.sharedProfit + playerRunCrew.reduce((s: number, c: any) => s + crewAmount(c), 0)
     : r.profit - otherCrewTotal;
 
   const unsettledOtherCrew = nonPlayerRunCrew.filter((c: any) => !c.payout_settled);
@@ -2842,7 +2720,7 @@ export function RunDetail() {
           label={r.durationHours ? `${currency}/hr` : 'Crew'}
           value={r.durationHours
             ? fmtCurrency(Math.round(r.profit / r.durationHours), currency)
-            : `${(r.crew || []).length} member(s)`}
+            : `${(r.crew || []).filter((c: any) => !c.left_at).length} member(s)`}
           sub={r.durationHours ? fmtDuration(r.durationHours) : undefined}
         />
       </div>
@@ -2939,30 +2817,14 @@ export function RunDetail() {
                 </Card>
               ) : (
                 <Card>
-                  <CardHeader><CardTitle>Crew ({(r.crew || []).length})</CardTitle></CardHeader>
-                  {(r.crew || []).length === 0 ? (
-                    <p className="text-sm text-slate-500">No crew assigned.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {(r.crew || []).map((c: any) => (
-                        <div key={c.id} className="flex items-center justify-between rounded-lg bg-[#0f1629] px-3 py-2">
-                          <div>
-                            <span className="text-sm font-medium text-slate-200">{c.member_name}</span>
-                            {c.role && <span className="ml-2 text-xs text-slate-500">{c.role}</span>}
-                          </div>
-                          <span className="text-xs text-amber-400">
-                            {c.payout_type === 'percentage' ? `${c.payout_value}%` : fmtCurrency(c.payout_value, currency)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <p className="text-xs text-slate-600 mt-3 pt-2 border-t border-[#1e2d4f]">
+                  <CardHeader><CardTitle>My Earnings</CardTitle></CardHeader>
+                  <p className="text-sm text-slate-500">
                     <Link to="/crew" className="text-blue-500 hover:text-blue-400">Mark yourself on the Crew page</Link> to see your personal earnings.
                   </p>
                 </Card>
               )}
             </div>
+            <RunCrewCard run={r} playerCrewMemberId={playerCrewMemberId} onManage={() => setTab('crew')} />
           </div>
         )}
         {tab === 'mining' && <MiningPanel runId={runId} currency={currency} />}
@@ -2978,7 +2840,7 @@ export function RunDetail() {
           </div>
         )}
         {tab === 'expenses' && <ExpensesPanel runId={runId} currency={currency} />}
-        {tab === 'crew' && <CrewPanel runId={runId} currency={currency} sharedProfit={r.sharedProfit} contractIncome={r.contractIncome} playerCrewMemberId={playerCrewMemberId} />}
+        {tab === 'crew' && <RunCrewPanel run={r} playerCrewMemberId={playerCrewMemberId} />}
       </div>
 
       {deleteOpen && <DeleteRunModal run={r} onClose={() => setDeleteOpen(false)} onDeleted={() => navigate('/runs')} />}

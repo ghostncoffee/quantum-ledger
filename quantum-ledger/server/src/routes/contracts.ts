@@ -68,8 +68,8 @@ router.post('/', async (req, res) => {
     );
     const contractId = result.lastInsertRowid;
 
-    // Auto-populate contract_crew from run's current crew
-    const runCrew = await db.all('SELECT * FROM run_crew WHERE run_id = ?', [runId]);
+    // Auto-populate contract_crew from run's current crew, without those who left
+    const runCrew = await db.all('SELECT * FROM run_crew WHERE run_id = ? AND left_at IS NULL', [runId]);
     for (const member of runCrew as any[]) {
       await db.run(
         'INSERT INTO contract_crew (contract_id, crew_member_id, role, payout_type, payout_value) VALUES (?, ?, ?, ?, ?)',

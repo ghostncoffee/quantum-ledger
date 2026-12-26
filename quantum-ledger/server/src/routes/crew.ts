@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
+import { crewPayout } from '../lib/crewShare';
 import { CONTRACT_INCOME, LIST_COSTS, LIST_JOINS, LIST_SALES, profitToShare } from '../lib/totals';
 
 const router = Router();
@@ -59,9 +60,9 @@ router.get('/:id/history', async (req, res) => {
     const runCrewRows = await db.all(`
       SELECT
         rc.id, rc.run_id, rc.role, rc.payout_type, rc.payout_value,
-        rc.payout_settled, rc.actual_payout,
+        rc.payout_settled, rc.actual_payout, rc.joined_at, rc.left_at, rc.full_share,
         r.title as run_title, r.type as run_type, r.status as run_status,
-        r.created_at as run_created_at, r.started_at,
+        r.created_at as run_created_at, r.started_at, r.ended_at,
         g.name as game_name, g.currency,
         ${CONTRACT_INCOME('r.id')} as contract_income,
         ${LIST_SALES} + ${CONTRACT_INCOME('r.id')} - ${LIST_COSTS} as run_profit
@@ -90,9 +91,7 @@ router.get('/:id/history', async (req, res) => {
 
     const runCrew = (runCrewRows as any[]).map((rc: any) => ({
       ...rc,
-      calculated_payout: rc.payout_type === 'percentage'
-        ? (profitToShare(rc.run_profit, rc.contract_income) * rc.payout_value) / 100
-        : rc.payout_value,
+      calculated_payout: crewPayout(rc, rc, profitToShare(rc.run_profit, rc.contract_income)),
     }));
 
     // The game pays everyone on a contract, so those are never outstanding. What was settled by hand in

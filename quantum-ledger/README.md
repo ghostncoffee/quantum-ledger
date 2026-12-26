@@ -23,7 +23,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Inventory** | Unified view of everything you own — auto-populated from all modules |
 | **Locations** | What you have stored, waiting or due at each place |
 | **Accounting** | Full ledger, run P&L reports, expense tracking, [profit charts and CSV export](#profit-charts-and-csv-export) |
-| **Crew** | Members, roles, payout percentages, earnings history. Percentages leave out contract payments, because the game already splits those. Enter your in-game name in **Settings** and you are added yourself |
+| **Crew** | Members, roles, payout percentages, earnings history. Percentages leave out contract payments, because the game already splits those. Crew can join or leave during a run, and their percentage then counts for the time they were aboard, unless you give them the full share. Enter your in-game name in **Settings** and you are added yourself |
 | **Vehicles** | Your ships with type, crew size, SCU capacity and whether each is a pledge or was bought in game. Added by hand or imported from a HangarXPLOR `.json` file — see [below](#importing-your-hangar) |
 | **Game Log** | Reads blueprints and missions from Star Citizen's Game.log while you play, or from older logs you choose — see [below](#game-log) |
 | **Game Telemetry** | Optionally read your balance and location from the running game — see [below](#game-telemetry-optional) |
@@ -56,7 +56,7 @@ On Ubuntu 24.04 and newer, the `.deb` is the easier choice. To use the portable 
 > - **Linux**: `~/.config/Quantum Ledger/data/`
 > - **macOS**: `~/Library/Application Support/Quantum Ledger/data/`
 >
-> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-5.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
+> Before an update that changes the database, the app saves a copy there, such as `backup-before-update-6.db`. To go back, close the app, move `game-ledger.db` away, rename the copy to `game-ledger.db`, and install the version you had. What you entered since the update isn't in the copy.
 
 ### Back up and restore
 
