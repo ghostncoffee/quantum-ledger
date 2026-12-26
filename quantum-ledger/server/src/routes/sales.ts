@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryOut } from '../lib/inventory';
+import { deleteCargoSale, updateEntryStatus } from '../lib/trading';
 
 const router = Router();
 
@@ -13,12 +14,13 @@ router.get('/run/:runId', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { runId, refiningJobId, tradingEntryId, contractId, commodity, quantitySold, pricePerUnit, location, soldAt } = req.body;
+  const { runId, refiningJobId, tradingEntryId, contractId, commodity, quantitySold, pricePerUnit, totalRevenue: exactTotal, location, soldAt } = req.body;
   if (!commodity || quantitySold == null || pricePerUnit == null) {
     return res.status(400).json({ error: 'commodity, quantitySold, pricePerUnit required' });
   }
   try {
-    const totalRevenue = quantitySold * pricePerUnit;
+    // A price per box, divided over its SCU, can be rounded. So a sale in boxes comes with its exact total.
+    const totalRevenue = Number.isFinite(exactTotal) ? exactTotal : quantitySold * pricePerUnit;
     const result = await db.run(`
       INSERT INTO sales (run_id, refining_job_id, trading_entry_id, contract_id, commodity, quantity_sold, price_per_unit, total_revenue, location, sold_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -26,14 +28,7 @@ router.post('/', async (req, res) => {
         commodity, quantitySold, pricePerUnit, totalRevenue,
         location ?? null, soldAt ?? new Date().toISOString()]);
 
-    if (tradingEntryId) {
-      const te = await db.get('SELECT quantity_bought FROM trading_entries WHERE id = ?', [tradingEntryId]);
-      if (te) {
-        const sold = await db.get('SELECT COALESCE(SUM(quantity_sold),0) as t FROM sales WHERE trading_entry_id = ?', [tradingEntryId]);
-        const status = (sold?.t ?? 0) >= te.quantity_bought ? 'sold' : 'partial';
-        await db.run('UPDATE trading_entries SET status = ? WHERE id = ?', [status, tradingEntryId]);
-      }
-    }
+    if (tradingEntryId) await updateEntryStatus(Number(tradingEntryId));
 
     // Auto-reduce inventory for the commodity sold
     if (runId) {
@@ -67,7 +62,9 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM sales WHERE id = ?', [req.params.id]);
+    const sale = await db.get('SELECT trading_entry_id FROM sales WHERE id = ?', [req.params.id]);
+    if (sale?.trading_entry_id != null) await deleteCargoSale(Number(req.params.id));
+    else await db.run('DELETE FROM sales WHERE id = ?', [req.params.id]);
     res.json({ ok: true });
   } catch (e: unknown) { routeError(res, e); }
 });
