@@ -15,7 +15,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release notes.
 | **Mining** | Ore bags, per-ore quality lines, check-in at stations. Buttons fill in the ores you logged most recently |
 | **Refining** | Session queuing with timers and an alert on every page when a job is ready, actual vs expected yield, auto-adds output to inventory, [which method and station paid off best](#refinery-comparison) |
 | **Salvaging** | Haul tracking, commit hauls to stations. Buttons fill in the materials you logged most recently |
-| **Trading** | Buy by boxes × SCU, cost tracking, auto-adds to inventory until sold |
+| **Trading** | Buy and sell by boxes × SCU, cost tracking, auto-adds to inventory until sold |
 | **Sell prices** | Suggests a price and the best places to sell when you record a sale — see [below](#sell-prices) |
 | **Crafting** | Pick a blueprint and its materials are filled in, next to what you have. Finishing a job can update your inventory — see [below](#crafting) |
 | **Contracts** | Client contracts with the payout you received, plus missions read from the game log |
