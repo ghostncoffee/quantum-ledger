@@ -3,6 +3,7 @@ import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { syncSession } from '../lib/clanSync';
+import { recentMaterials } from '../lib/recentMaterials';
 
 const router = Router();
 
@@ -18,6 +19,13 @@ router.get('/run/:runId', async (req, res) => {
       lines: await db.all('SELECT * FROM salvage_lines WHERE haul_id = ? ORDER BY id', [h.id]),
     })));
     res.json(result);
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// The materials to offer as buttons when logging salvage on a run
+router.get('/run/:runId/recent', async (req, res) => {
+  try {
+    res.json(await recentMaterials('salvage', req.params.runId));
   } catch (e: unknown) { routeError(res, e); }
 });
 

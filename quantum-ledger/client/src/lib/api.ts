@@ -62,6 +62,7 @@ export const runsApi = {
 // Mining
 export const miningApi = {
   getPipeline: (runId: number) => get(`/mining/run/${runId}`),
+  getRecent: (runId: number) => get(`/mining/run/${runId}/recent`),
   getCommitted: (gameId?: number) => get('/mining/committed', gameId ? { gameId } : undefined),
   // Bags
   addBag: (d: unknown) => post('/mining/bags', d),
@@ -206,6 +207,7 @@ export const inventoryApi = {
 // Salvage
 export const salvageApi = {
   getForRun: (runId: number) => get(`/salvage/run/${runId}`),
+  getRecent: (runId: number) => get(`/salvage/run/${runId}/recent`),
   getHauls: (gameId?: number) => get('/salvage/hauls', gameId ? { gameId } : undefined),
   addHaul: (d: unknown) => post('/salvage/hauls', d),
   updateHaul: (id: number, d: unknown) => put(`/salvage/hauls/${id}`, d),
