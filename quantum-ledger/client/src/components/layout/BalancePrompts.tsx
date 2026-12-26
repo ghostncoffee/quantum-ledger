@@ -46,7 +46,7 @@ function Prompt({ change, onDone }: { change: BalanceChange; onDone: () => void 
         </>
       )}
       <Button size="sm" variant="secondary" disabled={busy} onClick={() => dismiss.mutate()}>
-        {spent ? 'Already recorded' : 'Dismiss'}
+        Ignore
       </Button>
     </div>
   );
@@ -73,7 +73,7 @@ export function BalancePrompts() {
         <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
           <span>{changes.length - SHOWN} more</span>
           <Button size="sm" variant="ghost" disabled={dismissAll.isPending} onClick={() => dismissAll.mutate()}>
-            Dismiss all {changes.length}
+            Ignore all {changes.length}
           </Button>
         </div>
       )}

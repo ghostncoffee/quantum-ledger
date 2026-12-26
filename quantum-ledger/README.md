@@ -306,7 +306,7 @@ What it does:
 
 - Fills in your current location on runs, check-ins, purchases and sales. Anything you type yourself is kept.
 - Records your balance when a run starts and ends, and compares the change with what the run has logged.
-- Asks about money that moves during an active run, so you can log it as an expense.
+- Asks about money that moves during an active run, so you can log it as an expense. **Ignore** records nothing: the message goes away, and the change is no longer listed under **Add Entry**.
 - Lists recent balance changes in **Accounting → Add Entry**, in or outside a run. Picking one fills in the type, amount, place and date.
 - Fills in the payout of a mission from the [game log](#game-log) when your balance rises right after it ends.
 
