@@ -2,6 +2,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { BLUEPRINT_KEYS } from './blueprintCategories';
 import { findShip, toKey, type ShipType } from './ships';
 
 // Ships and blueprints as listed by the Star Citizen Wiki, kept in the data folder. They are
@@ -259,6 +260,10 @@ export const shipType = (ship: { name: string; type: string }): string =>
 export const shipCargo = (ship: { name: string; scu_capacity?: number | null }): number | null =>
   ship.scu_capacity || (findShip(ship.name)?.scu ?? (ships.find(ship.name)?.cargo || null));
 
+/** For when the wiki can't be reached and no list was ever saved, such as on a server without internet. */
+const SHIPPED_CATEGORIES = new Map(Object.entries(BLUEPRINT_KEYS).flatMap(([category, keys]) =>
+  keys.trim().split(/\s+/).map(key => [key, category as BlueprintCategory] as const)));
+
 /**
  * The wiki has no blueprints for scopes and some other attachments, but their names say what they are,
  * such as "TS-25 Basara (2.5x Telescopic)" and "Tacit Suppressor2".
@@ -266,4 +271,4 @@ export const shipCargo = (ship: { name: string; scu_capacity?: number | null }):
 const ATTACHMENT_NAME = /\(\d+(\.\d+)?x [a-z ]+\)$|\(\d+ cap\)$|\b(suppressor|compensator|stabilizer|flash hider)\s?\d?$|\b(flashlight|laser pointer)\b|\battachment$/i;
 
 export const blueprintCategory = (name: string): BlueprintCategory =>
-  blueprints.find(name)?.category ?? (ATTACHMENT_NAME.test(name.trim()) ? 'attachment' : 'other');
+  blueprints.find(name)?.category ?? SHIPPED_CATEGORIES.get(blueprintKey(name)) ?? (ATTACHMENT_NAME.test(name.trim()) ? 'attachment' : 'other');

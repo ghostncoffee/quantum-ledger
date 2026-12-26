@@ -2,6 +2,11 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Fixed
+- Blueprints get their category when the app has never been able to download the Star Citizen Wiki's list. The categories of all blueprints known at the time of a release now come with the app
+
 ## [2.2.0] — 2026-12-23
 
 ### Before you update

@@ -164,7 +164,7 @@ Visit the server's root URL in a browser (e.g. `http://localhost:3100/`) to open
 | **Activity** | Incoming activity feed (last 50 entries) |
 | **Members** | Approved members. Admins also see who is waiting and who was removed, and can add, approve, remove, restore, create personal tokens and delete someone's data |
 | **Ships** | Aggregated org hangar — one row per unique ship model with its count and owners. Filter by type, or click a heading to sort |
-| **Blueprints** | Blueprint catalogue with category, owner count and member list. Categories come from the [Star Citizen Wiki](https://api.star-citizen.wiki), which the server asks at most once a week, or once a day while a member has a ship or blueprint it doesn't know |
+| **Blueprints** | Blueprint catalogue with category, owner count and member list. Categories come from the [Star Citizen Wiki](https://api.star-citizen.wiki), which the server asks at most once a week, or once a day while a member has a ship or blueprint it doesn't know. Without internet, the server uses the blueprint categories it came with |
 | **Operations** | Upcoming operations with their sign-ups, planned with `/op create` in Discord. The bot reminds everyone who signed up |
 | **Settings** | Org name, starting with Windows (`.exe` only), the address members connect to, member tokens, anonymous fleet, game wipe, the Discord bot and its posts (admin only) |
 
