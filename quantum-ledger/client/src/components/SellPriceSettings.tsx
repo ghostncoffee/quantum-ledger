@@ -34,7 +34,7 @@ export function SellPriceSettings({ settings }: { settings: any }) {
     >
       <p className="text-xs text-slate-500">
         Players report these prices, so they can be outdated. The app downloads the whole price list from uexcorp.space
-        when you fill in a sale or open Inventory, at most once every 3 hours. It sends nothing about you or what you have.
+        when you fill in a sale, open Inventory, or compare refinery jobs with ore you haven't sold yet, at most once every 3 hours. It sends nothing about you or what you have.
       </p>
     </SettingsSection>
   );

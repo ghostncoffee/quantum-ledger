@@ -150,7 +150,8 @@ router.post('/bags/:id/commit', async (req, res) => {
       session_type: 'mining',
       occurred_at: new Date().toISOString(),
       data: {
-        entry_id: `mining:${req.params.id}:${bag?.created_at}`, // checking the bag in again replaces it in org goals
+        // Checking the bag in again replaces it in org goals, unless a refinery took the ore and this is a new load.
+        entry_id: `mining:${req.params.id}:${bag?.created_at}${bag?.loads_refined ? `:${bag.loads_refined}` : ''}`,
         bag_label: bag?.label ?? null,
         run_title: bag?.run_title ?? null,
         ore_lines: (lines as any[]).map((l: any) => ({
@@ -375,7 +376,7 @@ router.post('/refining/sessions', async (req, res) => {
         );
         if ((rem?.c ?? 0) === 0) {
           await db.run(
-            'UPDATE mining_bags SET committed = 0, committed_location = NULL, committed_at = NULL WHERE id = ?',
+            'UPDATE mining_bags SET committed = 0, committed_location = NULL, committed_at = NULL, loads_refined = loads_refined + 1 WHERE id = ?',
             [bag_id]
           );
         }

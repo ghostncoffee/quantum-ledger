@@ -77,6 +77,15 @@ async function main(): Promise<void> {
   await settle();
   assert.deepEqual(uploads.slice(4).map(u => u.data.entry_id), ids.slice(0, 2));
 
+  // Once a refinery took all its ore, the bag is filled again. That is new ore, so goals count it too.
+  const [ore] = await db.all('SELECT id FROM mining_ore_lines WHERE bag_id = ? AND is_inert = 0', [bagId]);
+  await send('POST', '/mining/refining/sessions', { gameId: game.id, lines: [{ bagId, inputQuantity: 5, outputMaterial: 'Gold', oreLineIds: [ore.id] }] });
+  await send('POST', `/mining/bags/${bagId}/lines`, { runId, material: 'Gold', scu: 7 });
+  await send('POST', `/mining/bags/${bagId}/commit`, {});
+  await settle();
+  assert.equal(uploads.length, 7);
+  assert.ok(!ids.includes(uploads[6].data.entry_id));
+
   console.log('session uploads: ok');
 }
 
