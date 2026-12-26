@@ -4,6 +4,7 @@ import { REFINERY_FEES } from '../lib/totals';
 import { db } from '../db';
 import { inventoryIn, inventoryOut } from '../lib/inventory';
 import { NOT_WIPED } from '../lib/wipe';
+import { dayOf } from '../lib/time';
 import { syncSession } from '../lib/clanSync';
 
 const router = Router();
@@ -255,6 +256,35 @@ router.get('/refining/sessions', async (req, res) => {
       ...s,
       lines: bySession[s.id] || [],
       sale_revenue: (bySession[s.id] || []).reduce((sum: number, l: any) => sum + (l.sale_revenue || 0), 0),
+    })));
+  } catch (e: unknown) { routeError(res, e); }
+});
+
+// Every finished material with its share of the fee, to compare refining methods and stations.
+// Deleting a session leaves its materials behind without one. Those don't count here, unlike jobs
+// from a run's Refining tab, which never had a session but do have a completion time.
+router.get('/refining/finished', async (_req, res) => {
+  try {
+    const rows = await db.all(`
+      SELECT rj.id, rj.session_id, f.fee,
+        COALESCE(NULLIF(rs.station, ''), rj.refinery_name) AS station,
+        COALESCE(NULLIF(rs.method, ''), rj.refinery_method) AS method,
+        rj.output_material AS material, rj.input_quantity AS input, rj.output_quantity AS output,
+        COALESCE(rs.duration_minutes, rj.duration_minutes) AS minutes,
+        COALESCE(f.time, rj.completed_at) AS time,
+        (SELECT COALESCE(SUM(quantity_sold), 0) FROM sales WHERE refining_job_id = rj.id) AS sold,
+        (SELECT COALESCE(SUM(total_revenue), 0) FROM sales WHERE refining_job_id = rj.id) AS revenue
+      FROM refining_jobs rj
+      JOIN ${REFINERY_FEES} f ON f.id = rj.id
+      LEFT JOIN refinery_sessions rs ON rs.id = rj.session_id
+      WHERE (rj.status = 'done' OR rs.status = 'done') AND (rs.id IS NOT NULL OR rj.completed_at IS NOT NULL)
+        AND rj.input_quantity > 0 AND rj.output_quantity IS NOT NULL
+      ORDER BY rj.id DESC
+    `);
+    res.json((rows as any[]).map(({ id, session_id, time, ...r }) => ({
+      ...r,
+      job: session_id ? `session-${session_id}` : `job-${id}`,
+      day: time ? dayOf(time) : null,
     })));
   } catch (e: unknown) { routeError(res, e); }
 });

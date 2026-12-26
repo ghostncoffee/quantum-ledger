@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { DayTotals } from './profit';
+import type { FinishedOre } from './refineryComparison';
 import type { SellPrices } from './sellPrices';
 
 // X-Quantum-Ledger marks requests as coming from the app itself — the server
@@ -86,6 +87,7 @@ export const miningApi = {
 // Refinery sessions (grouped jobs) — routes live under /api/mining/refining/sessions
 export const refinerySessionsApi = {
   list: () => get('/mining/refining/sessions'),
+  finished: (): Promise<FinishedOre[]> => get('/mining/refining/finished'),
   create: (d: unknown) => post('/mining/refining/sessions', d),
   update: (id: number, d: unknown) => put(`/mining/refining/sessions/${id}`, d),
   remove: (id: number) => del(`/mining/refining/sessions/${id}`),

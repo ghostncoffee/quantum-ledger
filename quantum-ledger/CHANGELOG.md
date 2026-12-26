@@ -2,6 +2,12 @@
 
 All notable changes to Quantum Ledger will be documented here.
 
+## [Unreleased]
+
+### Added
+- **See which refining method and station paid off best.** Once you have finished refinery jobs, **What paid off best** on the **Refining** page compares them with your average for the same ore, after costs. Look at methods, stations or both together, for one ore or a shorter period, for example since a game update
+- The app suggests the game's refining methods and your own stations when you enter a refinery job, so that the same one isn't spelled in two ways
+
 ## [2.2.1] — 2026-12-26
 
 ### Fixed
