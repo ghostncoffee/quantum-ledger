@@ -2,8 +2,7 @@ import { Router } from 'express';
 import { routeError } from '../lib/routeError';
 import { db } from '../db';
 import { crewPayout, staysOverlap, timeAboard } from '../lib/crewShare';
-import { MISSION_INCOME } from '../lib/payouts';
-import { LIST_COSTS, LIST_JOINS, LIST_SALES, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
+import { CONTRACT_INCOME, LIST_COSTS, LIST_JOINS, LIST_SALES, profitToShare, RUN_COSTS, RUN_FEES, RUN_SALES } from '../lib/totals';
 import { parseTime } from '../lib/time';
 import { deleteRun, previewRunDeletion } from '../lib/deleteRun';
 import { balanceSince, currentBalance } from '../lib/telemetryMonitor';
@@ -28,15 +27,7 @@ router.get('/', async (req, res) => {
         v.name as vehicle_name,
         v.type as vehicle_type,
         ${LIST_SALES}
-          + COALESCE((SELECT SUM(hj.agreed_payout + COALESCE(hj.bonus_payout, 0))
-                      FROM hauling_jobs hj WHERE hj.run_id = r.id AND hj.status = 'delivered'), 0)
-          + COALESCE((SELECT SUM(
-              CASE WHEN is_shared = 1 AND shared_player_count > 0
-                THEN (agreed_payout + COALESCE(bonus_payout, 0)) / shared_player_count
-                ELSE (agreed_payout + COALESCE(bonus_payout, 0))
-              END)
-              FROM contracts WHERE run_id = r.id AND status = 'complete'), 0)
-          + ${MISSION_INCOME('r.id')}
+          + ${CONTRACT_INCOME('r.id')}
           as total_revenue,
         ${LIST_COSTS} as total_expenses,
         (SELECT COUNT(DISTINCT crew_member_id) FROM run_crew WHERE run_id = r.id) as crew_count,
@@ -84,27 +75,19 @@ router.get('/:id', async (req, res) => {
     const contracts = await db.all('SELECT * FROM contracts WHERE run_id = ? ORDER BY id', [req.params.id]);
 
     const salesRevenue = (sales as any[]).reduce((s: number, r: any) => s + r.total_revenue, 0);
-    const haulingRevenue = (haulingJobs as any[])
-      .filter((j: any) => j.status === 'delivered')
-      .reduce((s: number, j: any) => s + j.agreed_payout + (j.bonus_payout || 0), 0);
-    const contractRevenue = (contracts as any[])
-      .filter((c: any) => c.status === 'complete')
-      .reduce((s: number, c: any) => {
-        const total = c.agreed_payout + (c.bonus_payout || 0);
-        return s + (c.is_shared && c.shared_player_count > 0 ? total / c.shared_player_count : total);
-      }, 0);
-    const { missionRevenue } = await db.get(`SELECT ${MISSION_INCOME('?')} AS missionRevenue`, [req.params.id]);
-    const revenue = salesRevenue + haulingRevenue + contractRevenue + missionRevenue;
+    const { contractIncome } = await db.get(`SELECT ${CONTRACT_INCOME('?1')} AS contractIncome`, [req.params.id]);
+    const revenue = salesRevenue + contractIncome;
     const { costs } = await db.get(`SELECT ${RUN_COSTS('?1')} AS costs`, [req.params.id]);
     const fees = await db.all(`SELECT f.fee, f.time FROM ${RUN_FEES('?')}`, [req.params.id]);
     const refineryFees = fees.reduce((s: number, f: any) => s + f.fee, 0);
     const { cargoCost } = await db.get(
       'SELECT COALESCE(SUM(total_cost), 0) AS cargoCost FROM trading_entries WHERE run_id = ?', [req.params.id]);
     const profit = revenue - costs;
+    const sharedProfit = profitToShare(profit, contractIncome);
     const crew = crewRows.map(c => ({
       ...c,
       time_aboard: timeAboard(c, run),
-      calculated_payout: crewPayout(c, run, profit),
+      calculated_payout: crewPayout(c, run, sharedProfit),
     }));
 
     // What the player's balance should have moved by, for comparison with the game's own figure.
@@ -132,7 +115,7 @@ router.get('/:id', async (req, res) => {
       durationHours = Math.round((ms / 3600000) * 100) / 100;
     }
 
-    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, durationHours, loggedChange, latestBalance });
+    res.json({ ...run, crew, expenses, sales, haulingJobs, contracts, revenue, costs, cargoCost, refineryFees, profit, contractIncome, sharedProfit, durationHours, loggedChange, latestBalance });
   } catch (e: unknown) { routeError(res, e); }
 });
 

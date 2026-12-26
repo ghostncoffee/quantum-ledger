@@ -1187,6 +1187,7 @@ function HaulingPanel({ runId, currency }: { runId: number; currency: string }) 
       {/* ── Add Contract Form ── */}
       <Card>
         <CardHeader><CardTitle>Add Hauling Contract</CardTitle></CardHeader>
+        <GamePaysNote />
 
         {/* Job-level fields */}
         <div className="grid grid-cols-3 gap-2 mb-3">
@@ -2032,73 +2033,46 @@ function ExpensesPanel({ runId, currency }: { runId: number; currency: string })
   );
 }
 
-// ─── Contract "your cut" summary (always visible, shares query key with expanded section) ──
-function ContractYourCut({ contractId, contractTotal, currency, playerCrewMemberId, isShared, sharedPlayerCount }: {
-  contractId: number;
+// ─── Your part of a shared contract ───────────────────────────────────────────
+function ContractYourCut({ contractTotal, currency, sharedPlayerCount }: {
   contractTotal: number;
   currency: string;
-  playerCrewMemberId: number | null;
-  isShared: boolean;
-  sharedPlayerCount: number | null;
+  sharedPlayerCount: number;
 }) {
-  const { data: crew = [] } = useQuery({
-    queryKey: ['contract-crew', contractId],
-    queryFn: () => contractsApi.getCrew(contractId),
-    enabled: !!playerCrewMemberId && !isShared,
-  });
-
-  if (!playerCrewMemberId) return null;
-
-  // Shared contract: game splits equally, user gets 1/N
-  if (isShared && sharedPlayerCount && sharedPlayerCount > 0) {
-    const myCut = contractTotal / sharedPlayerCount;
-    return (
-      <div className="flex items-center gap-1.5 text-xs">
-        <Star size={10} className="fill-amber-400 text-amber-400 shrink-0" />
-        <span className="text-slate-500">Your cut:</span>
-        <span className={`font-semibold ${profitColor(myCut)}`}>{fmtCurrency(myCut, currency)}</span>
-        <span className="text-slate-600">· game splits {sharedPlayerCount} ways</span>
-      </div>
-    );
-  }
-
-  const calcPayout = (c: any) =>
-    c.payout_type === 'percentage' ? (contractTotal * c.payout_value) / 100 : c.payout_value;
-
-  const nonPlayerCrew = (crew as any[]).filter((c: any) => c.crew_member_id !== playerCrewMemberId);
-  const playerEntry = (crew as any[]).find((c: any) => c.crew_member_id === playerCrewMemberId);
-  const othersPaid = nonPlayerCrew.reduce((s: number, c: any) => s + calcPayout(c), 0);
-  const myCut = playerEntry ? calcPayout(playerEntry) : contractTotal - othersPaid;
-
+  const myCut = contractTotal / sharedPlayerCount;
   return (
     <div className="flex items-center gap-1.5 text-xs">
       <Star size={10} className="fill-amber-400 text-amber-400 shrink-0" />
       <span className="text-slate-500">Your cut:</span>
       <span className={`font-semibold ${profitColor(myCut)}`}>{fmtCurrency(myCut, currency)}</span>
-      {othersPaid > 0 && (
-        <span className="text-slate-600">· paying out {fmtCurrency(othersPaid, currency)} to crew</span>
-      )}
+      <span className="text-slate-600">· game splits {sharedPlayerCount} ways</span>
     </div>
   );
 }
 
+/** Contract payments aren't shared again with the run's crew. */
+function GamePaysNote() {
+  return (
+    <p className="text-xs text-slate-500 mb-3">
+      The game pays each player their own part, so enter what you receive. It isn't shared again with the run's crew.
+    </p>
+  );
+}
+
 // ─── Sub-panel: Contract crew ─────────────────────────────────────────────────
-function ContractCrewSection({
-  contractId, contractTotal, currency, runCrew, playerCrewMemberId, isShared,
-}: {
+/** Who was on the contract. The game pays them, so there is nothing to settle. */
+function ContractCrewSection({ contractId, currency, runCrew, playerCrewMemberId }: {
   contractId: number;
-  contractTotal: number;
   currency: string;
   runCrew: any[];
   playerCrewMemberId: number | null;
-  isShared: boolean;
 }) {
   const qc = useQueryClient();
   const { data: crew = [] } = useQuery({
     queryKey: ['contract-crew', contractId],
     queryFn: () => contractsApi.getCrew(contractId),
   });
-  const [addForm, setAddForm] = useState({ crewMemberId: '', payoutType: 'percentage', payoutValue: '' });
+  const [crewMemberId, setCrewMemberId] = useState('');
 
   const addCrew = useMutation({
     mutationFn: (d: unknown) => contractsApi.addCrew(contractId, d),
@@ -2108,84 +2082,41 @@ function ContractCrewSection({
     mutationFn: (rowId: number) => contractsApi.removeCrew(contractId, rowId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['contract-crew', contractId] }),
   });
-  const settleCrew = useMutation({
-    mutationFn: ({ rowId, amount }: { rowId: number; amount: number }) =>
-      contractsApi.updateCrew(contractId, rowId, { payoutSettled: true, actualPayout: amount }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['contract-crew', contractId] }),
-  });
-
-  const calcPayout = (c: any) =>
-    c.payout_type === 'percentage' ? (contractTotal * c.payout_value) / 100 : c.payout_value;
 
   return (
     <div className="space-y-1.5">
-      {(crew as any[]).map((c: any) => {
-        const calc = calcPayout(c);
-        return (
-          <div key={c.id} className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 ${c.crew_member_id === playerCrewMemberId ? 'bg-amber-900/15' : 'bg-[#0f1629]'}`}>
-            <div>
-              <span className="text-slate-200 font-medium">{c.member_name}</span>
-              {c.crew_member_id === playerCrewMemberId && (
-                <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs px-1 py-0.5 rounded bg-amber-500/20 text-amber-400">
-                  <Star size={9} className="fill-amber-400" /> you
-                </span>
-              )}
-              {c.role && <span className="ml-1.5 text-xs text-slate-500">{c.role}</span>}
-              <span className="ml-2 text-xs text-slate-500">
-                {c.payout_type === 'percentage' ? `${c.payout_value}% of contract` : fmtCurrency(c.payout_value, currency)}
-                {' → '}<span className="text-amber-400">{fmtCurrency(calc, currency)}</span>
+      {(crew as any[]).map((c: any) => (
+        <div key={c.id} className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 ${c.crew_member_id === playerCrewMemberId ? 'bg-amber-900/15' : 'bg-[#0f1629]'}`}>
+          <div>
+            <span className="text-slate-200 font-medium">{c.member_name}</span>
+            {c.crew_member_id === playerCrewMemberId && (
+              <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs px-1 py-0.5 rounded bg-amber-500/20 text-amber-400">
+                <Star size={9} className="fill-amber-400" /> you
               </span>
-            </div>
-            <div className="flex items-center gap-1">
-              {c.payout_settled
-                ? <span className="text-emerald-400 text-xs mr-1">✓ {fmtCurrency(c.actual_payout, currency)}</span>
-                : isShared
-                  ? <span className="text-xs text-slate-500 mr-1">game auto-pays</span>
-                  : <Button size="sm" variant="secondary" onClick={() => settleCrew.mutate({ rowId: c.id, amount: calc })}>
-                      <CheckCircle size={11} /> Settle
-                    </Button>
-              }
-              <Button size="sm" variant="danger" onClick={() => removeCrew.mutate(c.id)}><Trash2 size={11} /></Button>
-            </div>
+            )}
+            {c.role && <span className="ml-1.5 text-xs text-slate-500">{c.role}</span>}
           </div>
-        );
-      })}
+          <div className="flex items-center gap-1">
+            {c.payout_settled
+              ? <span className="text-emerald-400 text-xs mr-1">✓ {fmtCurrency(c.actual_payout, currency)}</span>
+              : <span className="text-xs text-slate-500 mr-1">paid by the game</span>}
+            <Button size="sm" variant="danger" onClick={() => removeCrew.mutate(c.id)}><Trash2 size={11} /></Button>
+          </div>
+        </div>
+      ))}
 
       {/* Add from run crew pool */}
       <div className="flex gap-2 flex-wrap pt-1">
-        <select
-          className="text-xs"
-          value={addForm.crewMemberId}
-          onChange={e => setAddForm(f => ({ ...f, crewMemberId: e.target.value }))}
-        >
+        <select className="text-xs" value={crewMemberId} onChange={e => setCrewMemberId(e.target.value)}>
           <option value="">Add from run crew…</option>
           {runCrew.map((m: any) => (
             <option key={m.id} value={m.crew_member_id}>{m.member_name}</option>
           ))}
         </select>
-        <select
-          className="text-xs w-32"
-          value={addForm.payoutType}
-          onChange={e => setAddForm(f => ({ ...f, payoutType: e.target.value }))}
-        >
-          <option value="percentage">% of contract</option>
-          <option value="fixed">Fixed amount</option>
-        </select>
-        <input
-          type="number"
-          className="text-xs w-20"
-          placeholder={addForm.payoutType === 'percentage' ? '% share' : 'Amount'}
-          value={addForm.payoutValue}
-          onChange={e => setAddForm(f => ({ ...f, payoutValue: e.target.value }))}
-        />
         <SubmitButton size="sm" variant="secondary" problem={!runCrew.length
           ? "Nobody is on this run yet. Add them on the run's Crew tab first."
-          : addForm.crewMemberId ? null : 'Choose a crew member.'} disabled={addCrew.isPending} onSubmit={() => {
-          addCrew.mutate({
-            crewMemberId: Number(addForm.crewMemberId),
-            payoutType: addForm.payoutType,
-            payoutValue: Number(addForm.payoutValue) || 0,
-          }, { onSuccess: () => setAddForm({ crewMemberId: '', payoutType: 'percentage', payoutValue: '' }) });
+          : crewMemberId ? null : 'Choose a crew member.'} disabled={addCrew.isPending} onSubmit={() => {
+          addCrew.mutate({ crewMemberId: Number(crewMemberId) }, { onSuccess: () => setCrewMemberId('') });
         }}><Plus size={11} /> Add</SubmitButton>
       </div>
     </div>
@@ -2259,6 +2190,7 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
       {/* Add contract form */}
       <Card>
         <CardHeader><CardTitle>Add Contract</CardTitle></CardHeader>
+        <GamePaysNote />
         <datalist id="contract-clients">
           {(clientSuggestions as string[]).map(name => <option key={name} value={name} />)}
         </datalist>
@@ -2285,7 +2217,7 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
                 onChange={e => setForm(f => ({ ...f, isShared: e.target.checked }))}
               />
               <span className="text-sm text-slate-300">Shared contract</span>
-              <span className="text-xs text-slate-500">(game auto-splits payout equally)</span>
+              <span className="text-xs text-slate-500">(the amount is for everyone: count only my part)</span>
             </label>
             {form.isShared && (
               <div className="flex items-center gap-2">
@@ -2389,15 +2321,9 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
               <div><p className="text-xs text-slate-500">Total</p><p className="text-emerald-400 font-semibold">{fmtCurrency(total, currency)}</p></div>
             </div>
 
-            {/* Your cut (always visible when player is defined) */}
-            <ContractYourCut
-              contractId={c.id}
-              contractTotal={total}
-              currency={currency}
-              playerCrewMemberId={playerCrewMemberId}
-              isShared={isShared}
-              sharedPlayerCount={sharedN}
-            />
+            {isShared && sharedN != null && sharedN > 0 && (
+              <ContractYourCut contractTotal={total} currency={currency} sharedPlayerCount={sharedN} />
+            )}
 
             {/* Crew section (collapsible) */}
             <div className="border-t border-[#1e2d4f] pt-2 mt-2">
@@ -2412,11 +2338,9 @@ function ContractsPanel({ runId, currency, gameId, playerCrewMemberId }: {
               {crewExpanded && (
                 <ContractCrewSection
                   contractId={c.id}
-                  contractTotal={total}
                   currency={currency}
                   runCrew={runCrew as any[]}
                   playerCrewMemberId={playerCrewMemberId}
-                  isShared={isShared}
                 />
               )}
             </div>
@@ -2737,9 +2661,9 @@ export function RunDetail() {
   const otherCrewTotal = nonPlayerRunCrew.reduce(
     (s: number, c: any) => s + crewAmount(c), 0
   );
-  // My net: if I have an explicit payout entry use that; otherwise take the remainder after paying others
+  // My net: if I have an explicit payout entry use that, plus what isn't shared; otherwise take the remainder after paying others
   const myNet = playerRunCrew.length
-    ? playerRunCrew.reduce((s: number, c: any) => s + crewAmount(c), 0)
+    ? r.profit - r.sharedProfit + playerRunCrew.reduce((s: number, c: any) => s + crewAmount(c), 0)
     : r.profit - otherCrewTotal;
 
   const unsettledOtherCrew = nonPlayerRunCrew.filter((c: any) => !c.payout_settled);

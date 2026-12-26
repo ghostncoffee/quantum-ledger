@@ -160,8 +160,13 @@ export function RunCrewPanel({ run, playerCrewMemberId }: RunCrewProps) {
       </Card>
 
       <p className="text-xs text-slate-500">
-        Run profit: <span className={profitColor(run.profit)}>{fmtCurrency(run.profit, currency)}</span>.
-        {' '}Someone who joins late or leaves early gets their percentage for the part of the run they were aboard. The pencil changes that.
+        Profit to share: <span className={profitColor(run.sharedProfit)}>{fmtCurrency(run.sharedProfit, currency)}</span>
+        {run.contractIncome > 0 && (
+          <> · without the {fmtCurrency(run.contractIncome, currency)} from contracts, because the game already pays each player their own part</>
+        )}
+      </p>
+      <p className="text-xs text-slate-500">
+        Someone who joins late or leaves early gets their percentage for the part of the run they were aboard. The pencil changes that.
       </p>
 
       {crew.length > 0 && (
